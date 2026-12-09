@@ -1,6 +1,7 @@
 # DamLink — Guide de développement des microservices
 
 > Version 1.0 — 08/12/2026 — validée par le chef d'équipe ; à présenter à l'équipe.
+> v1.2 — 09/12/2026 — MS6 `quality-service` retiré du périmètre : 3 appels synchrones, 8 événements, scénario final sans MS6.
 > v1.1 — 09/12/2026 — profil de test, annexes alignées sur le modèle `services/_template-service`, délais Eureka de développement, arrêt propre des services H2 (voir l'historique en fin de document).
 > Référence fonctionnelle : document « DamLink — Conception des microservices » (fiches MS1 à MS7, événements, résilience).
 > Ce guide reprend la méthode, les conventions et l'architecture des ateliers AWD (Workshops 1 à 6) et les applique au mini-projet.
@@ -60,7 +61,7 @@ Chaque membre doit pouvoir développer son microservice **seul**, en suivant ce 
 | MS3 | `lab-service` — Laboratoire | _à attribuer_ | H2 (fichier) | 8083 | LAB-SERVICE | `/api/v1/analyses/**` |
 | MS4 | `stock-service` — Stock | Amin (chef d'équipe) | MySQL `damlink_stock` | 8084 | STOCK-SERVICE | `/api/v1/units/**`, `/api/v1/orders/**`, `/api/v1/centers/**` |
 | MS5 | `transfusion-service` — Transfusion | _à attribuer_ | MySQL `damlink_transfusion` | 8085 | TRANSFUSION-SERVICE | `/api/v1/hospitals/**`, `/api/v1/patients/**`, `/api/v1/transfusions/**` |
-| MS6 | `quality-service` — Réclamations & Feedback | _à attribuer_ | MongoDB `damlink_quality` | 8086 | QUALITY-SERVICE | `/api/v1/complaints/**`, `/api/v1/feedbacks/**` |
+| ~~MS6~~ | ~~`quality-service` — Réclamations & Feedback~~ | **supprimé le 09/12** | ~~MongoDB `damlink_quality`~~ | ~~8086~~ | ~~QUALITY-SERVICE~~ | ~~`/api/v1/complaints/**`, `/api/v1/feedbacks/**`~~ |
 | MS7 | `geo-service` — Géo-urgence (commun) | _équipe, coordinateur à désigner_ | PostgreSQL + PostGIS `damlink_geo` | 8087 | GEO-SERVICE | `/api/v1/geo/**` |
 
 | Infrastructure | Port | Rôle |
@@ -376,15 +377,13 @@ Le jeton de l'utilisateur est relayé par Feign (annexe A6). Un endpoint « inte
 
 ## 11. Communication synchrone
 
-### 11.1 Les 5 appels prévus (conception, section 5)
+### 11.1 Les 3 appels prévus (conception, section 5, sans MS6 supprimé le 09/12)
 
 | Appelant → appelé | Endpoint | Repli si l'appelé est en panne |
 |---|---|---|
 | MS2 → MS1 | `GET /api/v1/donors/{id}/eligibility` | Rendez-vous créé « en attente de vérification » |
 | MS4 → MS5 | `GET /api/v1/hospitals/{id}` | Commande refusée, 503 |
 | MS5 → MS4 | `GET /api/v1/units/{code}` | Transfusion refusée, 503 |
-| MS6 → MS2 | `GET /api/v1/appointments/{id}` | Réclamation enregistrée « à vérifier » |
-| MS6 → MS4 | `GET /api/v1/orders/{id}` | Réclamation enregistrée « à vérifier » |
 
 Aucun autre appel synchrone sans accord de l'équipe.
 
@@ -426,20 +425,18 @@ Aucun autre appel synchrone sans accord de l'équipe.
 
 Le contenu exact de chaque `payload` est défini dans `docs/contracts/events.md` par le producteur, **avant** que le consommateur commence. Règle d'évolution : on ajoute des champs, on n'en retire ni n'en renomme jamais sans passer par `version: 2`.
 
-### 12.3 Les 10 événements
+### 12.3 Les 8 événements
 
 | Événement | Producteur | Consommateurs |
 |---|---|---|
 | `donor.registered`, `donor.updated` | MS1 | MS7 |
 | `donor.eligibility.changed` | MS1 | MS7 |
-| `donation.collected` | MS2 | MS3, MS1, MS6 |
+| `donation.collected` | MS2 | MS3, MS1 |
 | `bag.qualified` | MS3 | MS4 |
 | `bag.rejected` | MS3 | MS1 |
 | `stock.level.critical` | MS4 | MS7 |
-| `order.delivered` | MS4 | MS6 |
 | `transfusion.recorded` | MS5 | MS4 |
 | `transfusion.reaction.reported` | MS5 | MS3, MS1 |
-| `complaint.unit.reported` | MS6 | MS4 |
 
 ### 12.4 Fiabilité
 
@@ -616,12 +613,12 @@ Un microservice est terminé quand **toutes** les cases sont cochées :
 ### 19.3 Scénario de bout en bout (démonstration finale)
 
 1. `donor1` prend rendez-vous (MS2 → MS1, éligibilité).
-2. `agent1` enregistre le prélèvement → `donation.collected` (MS3 crée l'analyse, MS1 recalcule l'éligibilité, MS6 crée une invitation).
+2. `agent1` enregistre le prélèvement → `donation.collected` (MS3 crée l'analyse, MS1 recalcule l'éligibilité).
 3. `lab1` saisit les résultats et qualifie la poche → `bag.qualified` (MS4 met l'unité en stock).
-4. `hospital1` commande → `stock1` réserve puis délivre → `order.delivered` (MS6 invite l'hôpital à donner son avis).
+4. `hospital1` commande 2 poches O_NEG → `stock1` réserve (FEFO) puis délivre ; les unités passent `DELIVERED` au nom de l'hôpital 1.
 5. `hospital1` enregistre la transfusion (MS5 → MS4) → `transfusion.recorded`.
-6. `hospital1` dépose un avis à 1/5 → réclamation créée automatiquement → `quality1` la traite et la résout → invitation à noter le traitement.
-7. Le stock O- passe sous le seuil → `stock.level.critical` → MS7 crée une alerte, que `donor2` voit (`/geo/alerts/me`).
+6. `stock1` met en quarantaine une unité suspecte (`PATCH /units/{code}/status`), puis la détruit ou lève la quarantaine ; chaque geste est visible dans `/units/{code}/movements`.
+7. La réservation de l'étape 4 fait passer le stock O_NEG de Tunis sous le seuil → `stock.level.critical` → MS7 crée une alerte, que `donor1` (O_NEG, près de Tunis) voit (`/geo/alerts/me`) ; `donor2` (A_POS) ne la voit pas.
 
 ---
 
@@ -1161,5 +1158,6 @@ Prérequis : <base>, RabbitMQ, Keycloak, Eureka, Config Server.
 |---|---|---|
 | 1.0 | 08/12/2026 | Version initiale |
 | 1.1 | 09/12/2026 | Phase I-4 (modèle `services/_template-service`) : §7.4 vérification ASCII des `.properties` ; §9 codes `VALIDATION_ERROR` et `MALFORMED_JSON` ; §13.2 réécrit (`application-test.properties` + `@ServiceIntegrationTest`, plus jamais d'`application.properties` de test) ; A1 H2 runtime, Lombok, springdoc 2.8.13 confirmée ; A3 chaîne console H2 en profil dev, `CurrentUser.username()` et `roles()` ; A5 `GlobalExceptionHandler` étend `ResponseEntityExceptionHandler`, validation, JSON illisible, `RemoteAccessDeniedException` ; A6 renvoi vers l'exemple du modèle ; A7 désérialisation générique confirmée ; A8 `@ServiceIntegrationTest`. Phase I-5 (livraison de l'infrastructure v1) : §7.3 délais de découverte de développement (`lease-renewal-interval-in-seconds=5`, `registry-fetch-interval-seconds=5`, `spring.cloud.loadbalancer.cache.ttl=5s` sur la Gateway, `use-read-only-response-cache=false` sur le serveur Eureka) ; §8 URL H2 avec `DB_CLOSE_ON_EXIT=TRUE`, arrêt propre des services H2 et *Working directory* ; mauvais mot de passe Keycloak = 400 `invalid_grant` (RFC 6749), et non 401 |
+| 1.2 | 09/12/2026 | Décision d'équipe : MS6 `quality-service` supprimé. §2.1 ligne MS6 barrée ; §11.1 appels MS6 → MS2 et MS6 → MS4 retirés (3 appels) ; §12.3 8 événements (`order.delivered`, `complaint.unit.reported` retirés, MS6 retiré de `donation.collected`) ; §19.3 étapes 4 et 6 sans MS6, étape 7 avec `donor1` |
 
 *Toute modification de ce guide passe par une PR relue par le chef d'équipe et annoncée à toute l'équipe.*

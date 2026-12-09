@@ -1,7 +1,7 @@
 # DamLink — réseau de don de sang et de gestion des poches
 
-> **État : I-1+I-2+I-3 faits : Eureka, Config Server, Gateway, realm Keycloak `damlink` scripté.**
-> `infrastructure/` contient les trois composants exécutables (voir leur README), `config-repo/` les paramètres communs et métier, et `keycloak/` les scripts rejouables du realm (7 rôles, 3 clients, 9 utilisateurs de démonstration, claim `hospital_id` : voir [keycloak/README.md](keycloak/README.md)). Aucun microservice métier n'est encore exécutable. Preuves : `docs/verification/infrastructure/`.
+> **État : I-1 à I-4 faits : Eureka, Config Server, Gateway, realm Keycloak `damlink` scripté, modèle de microservice `services/_template-service`.**
+> `infrastructure/` contient les trois composants exécutables (voir leur README), `config-repo/` les paramètres communs et métier, et `keycloak/` les scripts rejouables du realm (7 rôles, 3 clients, 9 utilisateurs de démonstration, claim `hospital_id` : voir [keycloak/README.md](keycloak/README.md)). [`services/_template-service`](services/_template-service/README.md) est le point de départ de chaque service (sécurité, erreurs, Feign, RabbitMQ, tests ; section « Copier ce modèle »). Aucun microservice métier n'est encore exécutable. Preuves : `docs/verification/infrastructure/`.
 
 DamLink suit le parcours d'une poche de sang, du donneur jusqu'au patient transfusé.
 Cinq microservices suivent les étapes de la poche : Donneurs, Collectes, Laboratoire, Stock et Transfusion.
@@ -31,7 +31,7 @@ Mini-projet AWD MT-41, équipe de 6 : Java 17, Spring Boot 3.5.6, Spring Cloud 2
 | Keycloak 26 ([`keycloak/`](keycloak/README.md)) | 8089 | Realm `damlink`, 7 rôles de realm, clients `damlink-web` / `damlink-postman` / `damlink-gateway` | Amin |
 | RabbitMQ | 5672 / 15672 | Exchange topic `damlink.events`, DLX `damlink.events.dlx` | Amin |
 | Front Angular (`damlink-web`) | 4200 | Interface des 7 rôles | équipe |
-| `_template-service` | 8099 | Réservé aux vérifications du modèle de service | Amin |
+| [`_template-service`](services/_template-service/README.md) | 8099 | Modèle de microservice à copier ; lancé seulement pour les vérifications | Amin |
 
 ## Ordre de démarrage
 
@@ -47,6 +47,7 @@ Mini-projet AWD MT-41, équipe de 6 : Java 17, Spring Boot 3.5.6, Spring Cloud 2
 - [Guide de développement](GUIDE-DEVELOPPEMENT.md) : conventions, structure, sécurité, Feign, RabbitMQ, tests, phases. **C'est la règle du projet.**
 - [Conception des microservices (v2)](docs/architecture/conception-v2.md) : fiches MS1–MS7, événements, résilience.
 - [Keycloak](keycloak/README.md) : realm `damlink`, utilisateurs de démonstration, obtention d'un jeton.
+- [Modèle de microservice](services/_template-service/README.md) : comment copier `_template-service`, checklist de la phase 1, profil de test.
 - [Contrats des services](docs/contracts/) : [modèle de contrat](docs/contracts/_modele-contrat.md), [catalogue des événements](docs/contracts/events.md), [données de démonstration](docs/contracts/demo-data.md).
 
 ## Règles Git

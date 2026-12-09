@@ -1,0 +1,54 @@
+{
+    "name":  "stock-service",
+    "profiles":  [
+                     "default"
+                 ],
+    "label":  null,
+    "version":  null,
+    "state":  null,
+    "propertySources":  [
+                            {
+                                "name":  "file:../../config-repo/stock-service.properties",
+                                "source":  {
+                                               "damlink.stock.critical-threshold.O_POS":  "20",
+                                               "damlink.stock.critical-threshold.O_NEG":  "10",
+                                               "damlink.stock.critical-threshold.A_POS":  "15",
+                                               "damlink.stock.critical-threshold.A_NEG":  "5",
+                                               "damlink.stock.critical-threshold.B_POS":  "10",
+                                               "damlink.stock.critical-threshold.B_NEG":  "3",
+                                               "damlink.stock.critical-threshold.AB_POS":  "5",
+                                               "damlink.stock.critical-threshold.AB_NEG":  "2",
+                                               "damlink.stock.expiry-check-cron":  "0 0 * * * *",
+                                               "damlink.stock.default-center-id":  "1"
+                                           }
+                            },
+                            {
+                                "name":  "file:../../config-repo/application.properties",
+                                "source":  {
+                                               "eureka.client.service-url.defaultZone":  "http://localhost:8761/eureka/",
+                                               "eureka.client.healthcheck.enabled":  "true",
+                                               "eureka.instance.prefer-ip-address":  "false",
+                                               "management.endpoints.web.exposure.include":  "health,info,metrics",
+                                               "management.endpoint.health.show-details":  "always",
+                                               "management.info.env.enabled":  "true",
+                                               "spring.security.oauth2.resourceserver.jwt.issuer-uri":  "http://localhost:8089/realms/damlink",
+                                               "spring.rabbitmq.host":  "localhost",
+                                               "spring.rabbitmq.port":  "5672",
+                                               "spring.rabbitmq.username":  "guest",
+                                               "spring.rabbitmq.password":  "guest",
+                                               "spring.rabbitmq.listener.simple.retry.enabled":  "true",
+                                               "spring.rabbitmq.listener.simple.retry.max-attempts":  "3",
+                                               "spring.rabbitmq.listener.simple.retry.initial-interval":  "1s",
+                                               "spring.rabbitmq.listener.simple.retry.multiplier":  "2",
+                                               "spring.rabbitmq.listener.simple.default-requeue-rejected":  "false",
+                                               "spring.cloud.openfeign.circuitbreaker.enabled":  "true",
+                                               "spring.cloud.openfeign.client.config.default.connect-timeout":  "2000",
+                                               "spring.cloud.openfeign.client.config.default.read-timeout":  "3000",
+                                               "resilience4j.circuitbreaker.configs.default.sliding-window-size":  "10",
+                                               "resilience4j.circuitbreaker.configs.default.failure-rate-threshold":  "50",
+                                               "resilience4j.circuitbreaker.configs.default.wait-duration-in-open-state":  "10s",
+                                               "resilience4j.timelimiter.configs.default.timeout-duration":  "4s"
+                                           }
+                            }
+                        ]
+}

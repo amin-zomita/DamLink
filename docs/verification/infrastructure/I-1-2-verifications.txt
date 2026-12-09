@@ -1,0 +1,73 @@
+DamLink - phase I-1+I-2 (Eureka, Config Server, Gateway) - vérifications du 2026-12-09
+Contexte : eureka-server, config-server puis gateway-service lancés par mvnw spring-boot:run depuis leur dossier.
+Keycloak (8089) ARRÊTÉ pendant toute la vérification ; RabbitMQ démarré mais non utilisé.
+Commandes exécutées sous PowerShell avec curl.exe. Réponse complète du point 2 : I-1-2-config-stock-service.json.
+Tests : mvnw test vert dans les 3 projets (eureka-server 1/1, config-server 2/2, gateway-service 3/3), aucun service démarré.
+
+Point 8 : la Gateway a démarré Keycloak arrêté (log : 'Started GatewayServiceApplication in 5.311 seconds')
+avec issuer-uri seul -> décodeur JWT paresseux, jwk-set-uri non nécessaire. Le 401 du point 4 est aussi obtenu Keycloak arrêté.
+Point 7 : le préflight est traité par le globalcors de la Gateway ; .cors() dans la chaîne de sécurité n'a pas été nécessaire.
+
+Commandes :
+  1. curl.exe -s -o NUL -w "%{http_code}" http://localhost:8761 ; curl.exe -s -H "Accept: application/json" http://localhost:8761/eureka/apps
+  2. curl.exe -s http://localhost:8888/stock-service/default
+  3. curl.exe -s http://localhost:8888/template-service/default
+  4. curl.exe -s -o NUL -w "%{http_code}" http://localhost:8090/api/v1/units
+  5. curl.exe -s http://localhost:8090/actuator/health
+  6. curl.exe -s http://localhost:8090/actuator/gateway/routes
+  7. curl.exe -s -i -X OPTIONS http://localhost:8090/api/v1/units -H "Origin: http://localhost:4200" -H "Access-Control-Request-Method: GET"
+  8. Get-NetTCPConnection -LocalPort 8089 -State Listen
+
+Résultats :
+### 1. Eureka
+curl.exe -s -o NUL -w "%{http_code}" http://localhost:8761  -> 200
+  CONFIG-SERVER DESKTOP-GL53AQM:config-server:8888 status=UP
+  GATEWAY-SERVICE DESKTOP-GL53AQM:gateway-service:8090 status=UP
+
+### 2. Config stock-service
+  propertySource: file:../../config-repo/stock-service.properties (10 cles)
+  propertySource: file:../../config-repo/application.properties (23 cles)
+  seuils: O_POS=20, O_NEG=10, A_POS=15, A_NEG=5, B_POS=10, B_NEG=3, AB_POS=5, AB_NEG=2
+  eureka.client.service-url.defaultZone=http://localhost:8761/eureka/
+
+### 3. Config template-service
+  {"name":"template-service","profiles":["default"],"label":null,"version":null,"state":null,"propertySources":[{"name":"file:../../config-repo/template-service.properties","source":{"damlink.template.ping-message":"Configuration lue depuis le Config Server"}},{"name":"file:../../config-repo/application.properties","source":{"eureka.client.service-url.defaultZone":"http://localhost:8761/eureka/","eureka.client.healthcheck.enabled":"true","eureka.instance.prefer-ip-address":"false","management.endpoints.web.exposure.include":"health,info,metrics","management.endpoint.health.show-details":"always","management.info.env.enabled":"true","spring.security.oauth2.resourceserver.jwt.issuer-uri":"http://localhost:8089/realms/damlink","spring.rabbitmq.host":"localhost","spring.rabbitmq.port":"5672","spring.rabbitmq.username":"guest","spring.rabbitmq.password":"guest","spring.rabbitmq.listener.simple.retry.enabled":"true","spring.rabbitmq.listener.simple.retry.max-attempts":"3","spring.rabbitmq.listener.simple.retry.initial-interval":"1s","spring.rabbitmq.listener.simple.retry.multiplier":"2","spring.rabbitmq.listener.simple.default-requeue-rejected":"false","spring.cloud.openfeign.circuitbreaker.enabled":"true","spring.cloud.openfeign.client.config.default.connect-timeout":"2000","spring.cloud.openfeign.client.config.default.read-timeout":"3000","resilience4j.circuitbreaker.configs.default.sliding-window-size":"10","resilience4j.circuitbreaker.configs.default.failure-rate-threshold":"50","resilience4j.circuitbreaker.configs.default.wait-duration-in-open-state":"10s","resilience4j.timelimiter.configs.default.timeout-duration":"4s"}}]}
+
+### 4. GET /api/v1/units sans jeton
+  code=401
+
+### 5. /actuator/health
+  {"status":"UP","components":{"discoveryComposite":{"status":"UP","components":{"discoveryClient":{"status":"UP","details":{"services":[]}},"eureka":{"description":"Eureka discovery client has not yet successfully connected to a Eureka server","status":"UP","details":{"applications":{}}}}},"diskSpace":{"status":"UP","details":{"total":255114342400,"free":33483763712,"threshold":10485760,"path":"C:\\Users\\Amine\\Desktop\\DamLink\\infrastructure\\gateway-service\\.","exists":true}},"ping":{"status":"UP"},"reactiveDiscoveryClients":{"status":"UP","components":{"Simple Reactive Discovery Client":{"status":"UP","details":{"services":[]}},"Spring Cloud Eureka Reactive Discovery Client":{"status":"UP","details":{"services":[]}}}},"refreshScope":{"status":"UP"},"ssl":{"status":"UP","details":{"validChains":[],"invalidChains":[]}}}}
+
+### 6. /actuator/gateway/routes
+  nombre de routes = 8
+  donor-service -> lb://donor-service : (RouteDefinitionRouteLocator$$Lambda$1340/0x000002c0016d8ca0 && Paths: [/api/v1/donors/**], match trailing slash: true)
+  collection-service -> lb://collection-service : (RouteDefinitionRouteLocator$$Lambda$1340/0x000002c0016d8ca0 && Paths: [/api/v1/campaigns/**, /api/v1/sites/**, /api/v1/appointments/**, /api/v1/donations/**], match trailing slash: true)
+  lab-service -> lb://lab-service : (RouteDefinitionRouteLocator$$Lambda$1340/0x000002c0016d8ca0 && Paths: [/api/v1/analyses/**], match trailing slash: true)
+  stock-service -> lb://stock-service : (RouteDefinitionRouteLocator$$Lambda$1340/0x000002c0016d8ca0 && Paths: [/api/v1/units/**, /api/v1/orders/**, /api/v1/centers/**], match trailing slash: true)
+  transfusion-service -> lb://transfusion-service : (RouteDefinitionRouteLocator$$Lambda$1340/0x000002c0016d8ca0 && Paths: [/api/v1/hospitals/**, /api/v1/patients/**, /api/v1/transfusions/**], match trailing slash: true)
+  quality-service -> lb://quality-service : (RouteDefinitionRouteLocator$$Lambda$1340/0x000002c0016d8ca0 && Paths: [/api/v1/complaints/**, /api/v1/feedbacks/**], match trailing slash: true)
+  geo-service -> lb://geo-service : (RouteDefinitionRouteLocator$$Lambda$1340/0x000002c0016d8ca0 && Paths: [/api/v1/geo/**], match trailing slash: true)
+  template-service -> lb://template-service : (RouteDefinitionRouteLocator$$Lambda$1340/0x000002c0016d8ca0 && Paths: [/api/v1/template/**], match trailing slash: true)
+
+### 7. Preflight CORS
+  HTTP/1.1 200 OK
+  Vary: Origin
+  Vary: Access-Control-Request-Method
+  Vary: Access-Control-Request-Headers
+  Access-Control-Allow-Origin: http://localhost:4200
+  Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+  Access-Control-Allow-Credentials: true
+  Access-Control-Max-Age: 3600
+  Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+  Pragma: no-cache
+  Expires: 0
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  X-XSS-Protection: 0
+  Referrer-Policy: no-referrer
+  content-length: 0
+  
+
+### 8. Keycloak (8089) a l'ecoute ?
+  False

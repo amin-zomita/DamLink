@@ -85,8 +85,24 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 - **Producteur** : MS1 `donor-service`
 - **Déclencheur** : inscription d'un donneur (`donor.registered`) ; modification de son profil, notamment groupe sanguin, ville ou position (`donor.updated`).
 - **Consommateurs et effet** :
-  - MS7 `geo-service` — files `geo-service.donor.registered`, `geo-service.donor.updated` : création ou mise à jour de la copie de localisation du donneur (`DonorLocation`).
-- **Payload** : à définir par le producteur (phase 0).
+  - MS7 `geo-service` — files `geo-service.donor.registered`, `geo-service.donor.updated` (et leurs `.dlq`) : création ou mise à jour de la copie de localisation du donneur (`DonorLocation`).
+- **Payload** : **proposition du consommateur MS7, à confirmer par MS1** (contrat [geo-service.md](geo-service.md) §7.2). État courant du donneur ; même payload pour `donor.registered`, `donor.updated` et `donor.eligibility.changed`.
+
+| Champ | Type | Obligatoire | Remarque |
+|---|---|---|---|
+| `donorId` | entier | oui | identifiant MS1 |
+| `keycloakUsername` | texte | non | `preferred_username` du compte du donneur (demo-data §4) ; null sans compte |
+| `bloodGroup` | `BloodGroup` | oui | |
+| `latitude`, `longitude` | décimal (WGS84) | non | l'une des deux absente → le donneur n'a pas de position et n'apparaît dans aucune recherche |
+| `eligible` | booléen | oui | |
+| `nextEligibleDate` | date ISO | non | |
+| `occurredAt` | instant UTC | oui | moment du fait ; MS7 ignore un événement plus ancien que le dernier appliqué |
+
+```json
+{ "donorId": 1, "keycloakUsername": "donor1", "bloodGroup": "O_NEG",
+  "latitude": 36.8335, "longitude": 10.1815, "eligible": true,
+  "nextEligibleDate": null, "occurredAt": "2026-12-09T09:00:00Z" }
+```
 
 ### 4.2 `donor.eligibility.changed`
 
@@ -94,8 +110,14 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 - **Producteur** : MS1 `donor-service`
 - **Déclencheur** : changement d'éligibilité du donneur (don enregistré, ajournement, fin de délai ou d'ajournement).
 - **Consommateurs et effet** :
-  - MS7 `geo-service` — file `geo-service.donor.eligibility.changed` : le donneur entre dans les recherches d'urgence ou en sort.
-- **Payload** : à définir par le producteur (phase 0).
+  - MS7 `geo-service` — file `geo-service.donor.eligibility.changed` (et sa `.dlq`) : le donneur entre dans les recherches d'urgence ou en sort.
+- **Payload** : **proposition du consommateur MS7, à confirmer par MS1** : même payload que §4.1 (état courant du donneur). Seule différence : `bloodGroup` est toléré absent (MS7 garde la valeur connue ; pour un donneur encore inconnu de MS7, l'événement est acquitté sans effet).
+
+```json
+{ "donorId": 1, "keycloakUsername": "donor1", "bloodGroup": "O_NEG",
+  "latitude": 36.8335, "longitude": 10.1815, "eligible": false,
+  "nextEligibleDate": "2027-02-03", "occurredAt": "2026-12-09T11:30:00Z" }
+```
 
 ### 4.3 `donation.collected`
 

@@ -1,0 +1,61 @@
+Phase I-3 - realm Keycloak damlink scripte - verifications du 2026-12-09
+Poste : Windows 11, Keycloak 26.8.2 (start-dev, port 8089), Java 17.
+Secrets et jetons remplaces par ***. Aucun jeton complet ni secret dans ce fichier.
+Etapes 2 a 4 executees en PowerShell (Invoke-WebRequest, memes parametres de formulaire) ;
+la commande curl.exe equivalente est indiquee. Etapes 5 et 6 executees avec curl.exe.
+
+1. Deux executions consecutives de setup-realm.cmd
+   > cmd /c keycloak\setup-realm.cmd            -> code de sortie 0
+   > cmd /c keycloak\setup-realm.cmd            -> code de sortie 0
+   Sortie de la 2e : I-3-setup-realm-2e-execution.txt ("deja existant" / "mis a jour",
+   aucune creation, aucune erreur).
+   Controle des doublons apres coup (kcadm get ... -r damlink) : 1 client scope
+   damlink-claims, 1 mapper hospital_id, 3 clients damlink-*, 9 utilisateurs.
+   Remarque : le realm damlink avait ete cree juste avant (kcadm create realms) pour lire
+   le User Profile par defaut ; la branche "creation du realm" du script n'a donc pas ete
+   jouee, la branche "mise a jour" l'a ete.
+
+2. Jeton password grant de hospital1
+   > curl.exe -s -w "%{http_code}" -d grant_type=password -d client_id=damlink-postman
+       --data-urlencode client_secret=*** --data-urlencode username=hospital1
+       --data-urlencode password=*** http://localhost:8089/realms/damlink/protocol/openid-connect/token
+   HTTP 200
+   Payload decode (non enregistre) : iss=http://localhost:8089/realms/damlink ;
+   azp=damlink-postman ; realm_access.roles contient HOSPITAL ; hospital_id=1 (nombre JSON) ;
+   exp-iat=900. Detail : I-3-claims.json.
+
+3. Jeton password grant de donor1
+   HTTP 200 ; realm_access.roles contient DONOR ; pas de claim hospital_id (cle absente du
+   payload) ; azp=damlink-postman ; exp-iat=900.
+
+4. Jeton client credentials de damlink-gateway
+   > curl.exe -s -w "%{http_code}" -d grant_type=client_credentials -d client_id=damlink-gateway
+       --data-urlencode client_secret=*** http://localhost:8089/realms/damlink/protocol/openid-connect/token
+   HTTP 200 ; azp=damlink-gateway ; realm_access.roles = offline_access, default-roles-damlink,
+   uma_authorization : aucun role metier DamLink.
+
+5. Mauvais mot de passe pour donor1
+   > curl.exe ... -d grant_type=password -d client_id=damlink-postman --data-urlencode client_secret=***
+       --data-urlencode username=donor1 --data-urlencode password=mauvais-mot-de-passe ...
+   HTTP 400
+   {"error":"invalid_grant","error_description":"Invalid user credentials"}
+   ECART a l'attendu (401) : Keycloak 26 repond 400 pour invalid_grant, comme le prevoit la
+   RFC 6749 section 5.2. Le code d'erreur OAuth2 est bien invalid_grant.
+
+6. Gateway (eureka-server puis gateway-service, mvnw spring-boot:run, branche I-1+I-2)
+   > curl.exe -s -o NUL -w "%{http_code}" -H "Authorization: Bearer ***(stock1)" http://localhost:8090/api/v1/units
+   503   corps : {"path":"/api/v1/units","status":503,"error":"Service Unavailable",...}
+         (aucune instance stock-service dans Eureka ; le jeton est accepte, pas de 401)
+   > curl.exe -s -o NUL -w "%{http_code}" http://localhost:8090/api/v1/units
+   401
+   > curl.exe -s -o NUL -w "%{http_code}" -H "Authorization: Bearer ***(stock1, dernier caractere modifie)" http://localhost:8090/api/v1/units
+   401   WWW-Authenticate: Bearer error="invalid_token", error_description="Failed to validate the token"
+
+7. Claims non sensibles : I-3-claims.json (hospital1, donor1, compte de service).
+
+8. Arret de Eureka et de la Gateway
+   > Get-NetTCPConnection -LocalPort 8761,8090 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+   Ports 8761 et 8090 liberes ; Keycloak laisse demarre (http://localhost:8089/realms/damlink -> 200).
+
+9. git status : keycloak/secrets.local.txt et keycloak/target/ n'apparaissent pas
+   (git check-ignore : regles "secrets.local.txt" et "target/" de .gitignore).

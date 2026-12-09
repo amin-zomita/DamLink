@@ -1,0 +1,9 @@
+{
+  "name" : "damlink-claims",
+  "description" : "Claims metier DamLink (hospital_id)",
+  "protocol" : "openid-connect",
+  "attributes" : {
+    "include.in.token.scope" : "false",
+    "display.on.consent.screen" : "false"
+  }
+}

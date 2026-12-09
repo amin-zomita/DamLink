@@ -42,7 +42,7 @@ Le payload transporte **toutes** les données dont les consommateurs ont besoin 
 - **Idempotence** : chaque consommateur enregistre l'`eventId` dans `processed_events` dans la même transaction que son traitement, et ignore un `eventId` déjà vu.
 - **Format** : JSON (`Jackson2JsonMessageConverter`), dates ISO-8601, groupes sanguins selon l'enum `BloodGroup` du guide §6.2.
 
-## 3. Vue d'ensemble : 10 événements, 14 files
+## 3. Vue d'ensemble : 8 événements, 11 files
 
 `donor.registered` et `donor.updated` comptent pour un seul événement dans la conception (même effet, même consommateur), mais ont chacun leur clé et leur file.
 
@@ -50,16 +50,14 @@ Le payload transporte **toutes** les données dont les consommateurs ont besoin 
 |---|---|---|---|---|
 | 1 | `donor.registered`, `donor.updated` | MS1 `donor-service` | MS7 | `geo-service.donor.registered`, `geo-service.donor.updated` |
 | 2 | `donor.eligibility.changed` | MS1 `donor-service` | MS7 | `geo-service.donor.eligibility.changed` |
-| 3 | `donation.collected` | MS2 `collection-service` | MS3, MS1, MS6 | `lab-service.donation.collected`, `donor-service.donation.collected`, `quality-service.donation.collected` |
+| 3 | `donation.collected` | MS2 `collection-service` | MS3, MS1 | `lab-service.donation.collected`, `donor-service.donation.collected` |
 | 4 | `bag.qualified` | MS3 `lab-service` | MS4 | `stock-service.bag.qualified` |
 | 5 | `bag.rejected` | MS3 `lab-service` | MS1 | `donor-service.bag.rejected` |
 | 6 | `stock.level.critical` | MS4 `stock-service` | MS7 | `geo-service.stock.level.critical` |
-| 7 | `order.delivered` | MS4 `stock-service` | MS6 | `quality-service.order.delivered` |
-| 8 | `transfusion.recorded` | MS5 `transfusion-service` | MS4 | `stock-service.transfusion.recorded` |
-| 9 | `transfusion.reaction.reported` | MS5 `transfusion-service` | MS3, MS1 | `lab-service.transfusion.reaction.reported`, `donor-service.transfusion.reaction.reported` |
-| 10 | `complaint.unit.reported` | MS6 `quality-service` | MS4 | `stock-service.complaint.unit.reported` |
+| 7 | `transfusion.recorded` | MS5 `transfusion-service` | MS4 | `stock-service.transfusion.recorded` |
+| 8 | `transfusion.reaction.reported` | MS5 `transfusion-service` | MS3, MS1 | `lab-service.transfusion.reaction.reported`, `donor-service.transfusion.reaction.reported` |
 
-Liste exhaustive des 14 files (chacune avec sa `.dlq`) :
+Liste exhaustive des 11 files (chacune avec sa `.dlq`) :
 
 ```text
 geo-service.donor.registered
@@ -67,18 +65,15 @@ geo-service.donor.updated
 geo-service.donor.eligibility.changed
 lab-service.donation.collected
 donor-service.donation.collected
-quality-service.donation.collected
 stock-service.bag.qualified
 donor-service.bag.rejected
 geo-service.stock.level.critical
-quality-service.order.delivered
 stock-service.transfusion.recorded
 lab-service.transfusion.reaction.reported
 donor-service.transfusion.reaction.reported
-stock-service.complaint.unit.reported
 ```
 
-La boucle qualité de MS6 (avis négatif → réclamation → invitation) est interne au service : les anciens événements `feedback.negative` et `complaint.resolved` n'existent plus.
+MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne produit ni ne consomme plus aucun événement.
 
 ---
 
@@ -131,8 +126,7 @@ La boucle qualité de MS6 (avis négatif → réclamation → invitation) est in
 - **Déclencheur** : enregistrement d'un prélèvement (`POST /donations`) sur un rendez-vous confirmé.
 - **Consommateurs et effet** :
   - MS3 `lab-service` — file `lab-service.donation.collected` : création de l'analyse de la poche ;
-  - MS1 `donor-service` — file `donor-service.donation.collected` : mise à jour du dernier don et calcul de la prochaine date d'éligibilité ;
-  - MS6 `quality-service` — file `quality-service.donation.collected` : création de l'invitation du donneur à donner son avis.
+  - MS1 `donor-service` — file `donor-service.donation.collected` : mise à jour du dernier don et calcul de la prochaine date d'éligibilité.
 - **Payload** : à définir par le producteur (phase 0). L'exemple de l'enveloppe (§1) est indicatif.
 
 ### 4.4 `bag.qualified`
@@ -142,7 +136,23 @@ La boucle qualité de MS6 (avis négatif → réclamation → invitation) est in
 - **Déclencheur** : décision « qualifiée » sur l'analyse d'une poche (`PATCH /analyses/{id}/decision`).
 - **Consommateurs et effet** :
   - MS4 `stock-service` — file `stock-service.bag.qualified` : l'unité entre en stock avec sa date de péremption.
-- **Payload** : à définir par le producteur (phase 0).
+- **Payload** : **proposition du consommateur MS4, à confirmer par MS3** (détail : [stock-service.md](stock-service.md) §7).
+
+| Champ | Type | Obligatoire | Si absent (côté MS4) |
+|---|---|---|---|
+| `bagCode` | string `DL-AAAA-NNNNNN` | oui | |
+| `donationId` | long | oui | |
+| `bloodGroup` | string (`BloodGroup`) | oui | |
+| `productType` | string (`RED_CELLS`, `PLASMA`, `PLATELETS`) | non | `RED_CELLS` |
+| `collectedAt` | Instant UTC | oui | |
+| `qualifiedAt` | Instant UTC | oui | |
+| `expiryDate` | LocalDate | non | date de collecte + durée de conservation du type (`damlink.stock.shelf-life-days.*`) |
+| `storageCenterId` | long | non | `damlink.stock.default-center-id` |
+
+```json
+{ "bagCode": "DL-2026-000042", "donationId": 42, "bloodGroup": "O_NEG", "productType": "RED_CELLS",
+  "collectedAt": "2026-12-08T09:10:00Z", "qualifiedAt": "2026-12-09T11:00:00Z", "expiryDate": "2027-01-19", "storageCenterId": 1 }
+```
 
 ### 4.5 `bag.rejected`
 
@@ -160,27 +170,52 @@ La boucle qualité de MS6 (avis négatif → réclamation → invitation) est in
 - **Déclencheur** : le stock disponible d'un groupe sanguin dans un centre passe sous le seuil critique (paramètre `damlink.stock.critical-threshold.*`).
 - **Consommateurs et effet** :
   - MS7 `geo-service` — file `geo-service.stock.level.critical` : recherche des donneurs compatibles et éligibles proches du centre et création d'une alerte (une seule active par centre et par groupe).
-- **Payload** : à définir par le producteur (phase 0).
+- **Règle de publication** : niveau = unités `AVAILABLE` non périmées du centre et du groupe, tous types de produit confondus ; publié au **franchissement vers le bas** (une seule fois jusqu'au réarmement, quand le niveau repasse ≥ seuil) ; aucune publication au démarrage. Détail : [stock-service.md](stock-service.md) §6.
+- **Payload** (fixé le 09/12, version 1) :
 
-### 4.7 `order.delivered`
+| Champ | Type | Description |
+|---|---|---|
+| `centerId` | long | centre de stockage |
+| `centerName` | string | nom du centre |
+| `latitude` | double | latitude du centre (WGS 84) |
+| `longitude` | double | longitude du centre (WGS 84) |
+| `bloodGroup` | string (`BloodGroup`) | groupe concerné |
+| `availableUnits` | int | niveau constaté |
+| `threshold` | int | seuil critique configuré |
+| `detectedAt` | Instant UTC | moment de la détection |
 
-- **Statut** : brouillon
-- **Producteur** : MS4 `stock-service`
-- **Déclencheur** : passage d'une commande d'hôpital au statut « délivrée ».
-- **Consommateurs et effet** :
-  - MS6 `quality-service` — file `quality-service.order.delivered` : invitation de l'hôpital à noter la commande.
-- **Payload** : à définir par le producteur (phase 0).
+```json
+{
+  "eventId": "3d6f1c52-7b8e-4f0a-a2c4-91e5d7b0c3aa",
+  "type": "stock.level.critical",
+  "version": 1,
+  "occurredAt": "2026-12-09T09:20:00Z",
+  "source": "stock-service",
+  "payload": { "centerId": 1, "centerName": "CNTS Tunis", "latitude": 36.8065, "longitude": 10.1815, "bloodGroup": "O_NEG", "availableUnits": 9, "threshold": 10, "detectedAt": "2026-12-09T09:20:00Z" }
+}
+```
 
-### 4.8 `transfusion.recorded`
+### 4.7 `transfusion.recorded`
 
 - **Statut** : brouillon
 - **Producteur** : MS5 `transfusion-service`
 - **Déclencheur** : enregistrement d'une transfusion (`POST /transfusions`) après contrôle de l'unité auprès de MS4.
 - **Consommateurs et effet** :
   - MS4 `stock-service` — file `stock-service.transfusion.recorded` : l'unité passe au statut « transfusée ».
-- **Payload** : à définir par le producteur (phase 0).
+- **Payload** : **proposition du consommateur MS4, à confirmer par MS5** (détail : [stock-service.md](stock-service.md) §7).
 
-### 4.9 `transfusion.reaction.reported`
+| Champ | Type | Obligatoire |
+|---|---|---|
+| `transfusionId` | long | oui |
+| `unitCode` | string | oui |
+| `hospitalId` | long | oui |
+| `transfusedAt` | Instant UTC | oui |
+
+```json
+{ "transfusionId": 15, "unitCode": "DL-2026-900003", "hospitalId": 1, "transfusedAt": "2026-12-09T16:40:00Z" }
+```
+
+### 4.8 `transfusion.reaction.reported`
 
 - **Statut** : brouillon
 - **Producteur** : MS5 `transfusion-service`
@@ -188,15 +223,6 @@ La boucle qualité de MS6 (avis négatif → réclamation → invitation) est in
 - **Consommateurs et effet** :
   - MS3 `lab-service` — file `lab-service.transfusion.reaction.reported` : réexamen de l'analyse de l'unité ;
   - MS1 `donor-service` — file `donor-service.transfusion.reaction.reported` : évaluation d'un ajournement du donneur.
-- **Payload** : à définir par le producteur (phase 0).
-
-### 4.10 `complaint.unit.reported`
-
-- **Statut** : brouillon
-- **Producteur** : MS6 `quality-service`
-- **Déclencheur** : création d'une réclamation sur la qualité d'une unité (automatiquement critique).
-- **Consommateurs et effet** :
-  - MS4 `stock-service` — file `stock-service.complaint.unit.reported` : mise en quarantaine de l'unité concernée.
 - **Payload** : à définir par le producteur (phase 0).
 
 ---
@@ -212,3 +238,4 @@ La boucle qualité de MS6 (avis négatif → réclamation → invitation) est in
 | Date | Version | Auteur | Changement |
 |---|---|---|---|
 | 2026-12-09 | 0.1 | Amin | création du catalogue (I-0), payloads à définir par les producteurs |
+| 2026-12-09 | 0.2 | Amin | 09/12 : order.delivered et complaint.unit.reported supprimés (MS6 retiré du périmètre), 8 événements ; consommateur MS6 de `donation.collected` retiré (11 files) ; payload de `stock.level.critical` (S-0 MS4) ; propositions MS4 pour `bag.qualified` et `transfusion.recorded` |

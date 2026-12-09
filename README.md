@@ -1,7 +1,7 @@
 # DamLink — réseau de don de sang et de gestion des poches
 
-> **État : infrastructure en cours de construction (I-0).**
-> Le dépôt ne contient pour l'instant que son squelette, la documentation de référence et les modèles de contrat. Aucun service n'est encore exécutable.
+> **État : I-1+I-2 faits : Eureka, Config Server, Gateway.**
+> `infrastructure/` contient les trois composants exécutables (voir leur README) et `config-repo/` les paramètres communs et métier. Aucun microservice métier n'est encore exécutable. Preuves : `docs/verification/infrastructure/`.
 
 DamLink suit le parcours d'une poche de sang, du donneur jusqu'au patient transfusé.
 Cinq microservices suivent les étapes de la poche : Donneurs, Collectes, Laboratoire, Stock et Transfusion.

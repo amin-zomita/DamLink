@@ -1,0 +1,15 @@
+{
+  "name" : "hospital_id",
+  "protocol" : "openid-connect",
+  "protocolMapper" : "oidc-usermodel-attribute-mapper",
+  "config" : {
+    "user.attribute" : "hospitalId",
+    "claim.name" : "hospital_id",
+    "jsonType.label" : "long",
+    "access.token.claim" : "true",
+    "id.token.claim" : "true",
+    "userinfo.token.claim" : "true",
+    "multivalued" : "false",
+    "aggregate.attrs" : "false"
+  }
+}

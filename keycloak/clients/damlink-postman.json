@@ -1,0 +1,12 @@
+{
+  "clientId" : "damlink-postman",
+  "name" : "DamLink - tests Postman/curl (developpement seulement)",
+  "enabled" : true,
+  "protocol" : "openid-connect",
+  "publicClient" : false,
+  "clientAuthenticatorType" : "client-secret",
+  "standardFlowEnabled" : false,
+  "implicitFlowEnabled" : false,
+  "directAccessGrantsEnabled" : true,
+  "serviceAccountsEnabled" : false
+}

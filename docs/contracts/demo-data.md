@@ -6,6 +6,8 @@
 
 ## 1. Utilisateurs Keycloak ↔ rôle ↔ identifiant métier
 
+Créés par `keycloak/setup-realm.cmd` (e-mail `<utilisateur>@damlink.local`). Les autres utilisateurs n'ont pas de claim `hospital_id`.
+
 | Utilisateur Keycloak | Rôle de realm | Identifiant métier | Remarque |
 |---|---|---|---|
 | `donor1` | `DONOR` | donneur 1 (MS1) | |
@@ -13,8 +15,8 @@
 | `agent1` | `COLLECTION_AGENT` | — | |
 | `lab1` | `LAB_TECHNICIAN` | — | |
 | `stock1` | `STOCK_MANAGER` | centre de stockage 1 (MS4) | |
-| `hospital1` | `HOSPITAL` | hôpital 1 (MS5) | attribut Keycloak `hospitalId=1` → claim `hospital_id` |
-| `hospital2` | `HOSPITAL` | hôpital 2 (MS5) | attribut Keycloak `hospitalId=2` → claim `hospital_id` |
+| `hospital1` | `HOSPITAL` | hôpital 1 (MS5) | attribut Keycloak `hospitalId=1` → claim `hospital_id` (nombre) |
+| `hospital2` | `HOSPITAL` | hôpital 2 (MS5) | attribut Keycloak `hospitalId=2` → claim `hospital_id` (nombre) |
 | `quality1` | `QUALITY_AGENT` | — | |
 | `admin1` | `ADMIN` | — | |
 
@@ -50,10 +52,11 @@ Cette décision conditionne MS1 (donneurs), MS4 (centre de `stock1`) et MS5 (hô
 
 ## 5. Mots de passe
 
-Aucun mot de passe ici. Ils sont dans `keycloak/README.md`, marqués « démo uniquement ».
+Aucun mot de passe ici : voir [keycloak/README.md](../../keycloak/README.md) (section « Utilisateurs de démonstration », « démo uniquement »).
 
 ## 6. Historique des versions
 
 | Date | Version | Auteur | Changement |
 |---|---|---|---|
 | 2026-12-09 | 0.1 | Amin | création (I-0) |
+| 2026-12-09 | 0.2 | Amin | I-3 : realm scripté, claim `hospital_id` numérique, lien vers le README Keycloak |

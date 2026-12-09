@@ -1,0 +1,25 @@
+# Build Maven
+target/
+
+# IntelliJ
+.idea/
+*.iml
+
+# Front Angular
+node_modules/
+dist/
+
+# Secrets et surcharges locales (jamais dans Git)
+*.local.*
+secrets.local.txt
+.env
+
+# Fichiers H2
+data/
+
+# Divers
+HELP.md
+*.log
+logs/
+
+# Ne pas ignorer .mvn/ (wrapper Maven)

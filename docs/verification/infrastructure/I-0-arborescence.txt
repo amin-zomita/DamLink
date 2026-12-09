@@ -1,0 +1,29 @@
+# I-0 — Arborescence du dépôt DamLink (fichiers suivis, hors .git et fichiers ignorés)
+# Générée le 2026-12-09 avec : git ls-files --cached --others --exclude-standard | sort
+
+.gitattributes
+.gitignore
+CLAUDE.md
+GUIDE-DEVELOPPEMENT.md
+README.md
+config-repo/.gitkeep
+docs/architecture/conception-v2.md
+docs/contracts/_modele-contrat.md
+docs/contracts/demo-data.md
+docs/contracts/events.md
+docs/postman/.gitkeep
+docs/verification/infrastructure/.gitkeep
+docs/verification/infrastructure/I-0-arborescence.txt
+frontend/damlink-web/.gitkeep
+infrastructure/config-server/.gitkeep
+infrastructure/eureka-server/.gitkeep
+infrastructure/gateway-service/.gitkeep
+keycloak/.gitkeep
+services/_template-service/.gitkeep
+services/collection-service/.gitkeep
+services/donor-service/.gitkeep
+services/geo-service/.gitkeep
+services/lab-service/.gitkeep
+services/quality-service/.gitkeep
+services/stock-service/.gitkeep
+services/transfusion-service/.gitkeep

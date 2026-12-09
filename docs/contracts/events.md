@@ -1,0 +1,192 @@
+# Catalogue des événements DamLink
+
+> **Statut : brouillon**
+> Responsable du catalogue : chef d'équipe (relecture). Chaque producteur définit le payload de ses événements pendant sa phase 0, **avant** que les consommateurs commencent.
+> Références : guide §12, conception §5.
+
+---
+
+## 1. Enveloppe commune
+
+Tous les messages publiés sur le bus ont la même enveloppe (guide §12.2, record `EventEnvelope<T>`, annexe A7).
+
+| Champ | Type | Obligatoire | Description |
+|---|---|---|---|
+| `eventId` | UUID (texte) | oui | Identifiant unique de l'événement ; sert à l'idempotence des consommateurs |
+| `type` | texte | oui | Type de l'événement, identique à la clé de routage (`donation.collected`) |
+| `version` | entier | oui | Version du payload, `1` au départ |
+| `occurredAt` | instant ISO-8601 UTC | oui | Moment du fait métier (`2026-12-08T09:15:00Z`) |
+| `source` | texte | oui | Nom Spring du producteur (`collection-service`) |
+| `payload` | objet JSON | oui | Données propres à l'événement, définies plus bas par le producteur |
+
+```json
+{
+  "eventId": "8f0c3c1e-3e0b-4a5e-9f43-2a7d3f0f9a11",
+  "type": "donation.collected",
+  "version": 1,
+  "occurredAt": "2026-12-08T09:15:00Z",
+  "source": "collection-service",
+  "payload": { "donationId": 42, "bagCode": "DL-2026-000042", "donorId": 7, "siteId": 3, "campaignId": 2, "bloodGroup": "O_NEG", "collectedAt": "2026-12-08T09:10:00Z" }
+}
+```
+
+Le payload transporte **toutes** les données dont les consommateurs ont besoin : un consommateur n'appelle jamais un autre service (règle d'or 5).
+
+## 2. Règles
+
+- **Exchange** : un seul exchange **topic** durable, `damlink.events`, déclaré par tous les services (producteurs et consommateurs).
+- **Clé de routage** = `type` de l'événement (`bag.qualified`).
+- **Files** : une file durable par couple (service consommateur, événement), nommée `<service>.<événement>` et déclarée par le consommateur (`stock-service.bag.qualified`).
+- **Erreurs** : exchange `damlink.events.dlx` (direct) et file `<file>.dlq` par file (`stock-service.bag.qualified.dlq`) ; 3 tentatives (1 s, 2 s, 4 s), puis DLQ.
+- **Publication après commit** : `@TransactionalEventListener(phase = AFTER_COMMIT)` ; on ne publie jamais un fait non enregistré.
+- **Idempotence** : chaque consommateur enregistre l'`eventId` dans `processed_events` dans la même transaction que son traitement, et ignore un `eventId` déjà vu.
+- **Format** : JSON (`Jackson2JsonMessageConverter`), dates ISO-8601, groupes sanguins selon l'enum `BloodGroup` du guide §6.2.
+
+## 3. Vue d'ensemble : 10 événements, 14 files
+
+`donor.registered` et `donor.updated` comptent pour un seul événement dans la conception (même effet, même consommateur), mais ont chacun leur clé et leur file.
+
+| # | Événement (clé de routage) | Producteur | Consommateurs | Files |
+|---|---|---|---|---|
+| 1 | `donor.registered`, `donor.updated` | MS1 `donor-service` | MS7 | `geo-service.donor.registered`, `geo-service.donor.updated` |
+| 2 | `donor.eligibility.changed` | MS1 `donor-service` | MS7 | `geo-service.donor.eligibility.changed` |
+| 3 | `donation.collected` | MS2 `collection-service` | MS3, MS1, MS6 | `lab-service.donation.collected`, `donor-service.donation.collected`, `quality-service.donation.collected` |
+| 4 | `bag.qualified` | MS3 `lab-service` | MS4 | `stock-service.bag.qualified` |
+| 5 | `bag.rejected` | MS3 `lab-service` | MS1 | `donor-service.bag.rejected` |
+| 6 | `stock.level.critical` | MS4 `stock-service` | MS7 | `geo-service.stock.level.critical` |
+| 7 | `order.delivered` | MS4 `stock-service` | MS6 | `quality-service.order.delivered` |
+| 8 | `transfusion.recorded` | MS5 `transfusion-service` | MS4 | `stock-service.transfusion.recorded` |
+| 9 | `transfusion.reaction.reported` | MS5 `transfusion-service` | MS3, MS1 | `lab-service.transfusion.reaction.reported`, `donor-service.transfusion.reaction.reported` |
+| 10 | `complaint.unit.reported` | MS6 `quality-service` | MS4 | `stock-service.complaint.unit.reported` |
+
+Liste exhaustive des 14 files (chacune avec sa `.dlq`) :
+
+```text
+geo-service.donor.registered
+geo-service.donor.updated
+geo-service.donor.eligibility.changed
+lab-service.donation.collected
+donor-service.donation.collected
+quality-service.donation.collected
+stock-service.bag.qualified
+donor-service.bag.rejected
+geo-service.stock.level.critical
+quality-service.order.delivered
+stock-service.transfusion.recorded
+lab-service.transfusion.reaction.reported
+donor-service.transfusion.reaction.reported
+stock-service.complaint.unit.reported
+```
+
+La boucle qualité de MS6 (avis négatif → réclamation → invitation) est interne au service : les anciens événements `feedback.negative` et `complaint.resolved` n'existent plus.
+
+---
+
+## 4. Événements
+
+### 4.1 `donor.registered` et `donor.updated`
+
+- **Statut** : brouillon
+- **Producteur** : MS1 `donor-service`
+- **Déclencheur** : inscription d'un donneur (`donor.registered`) ; modification de son profil, notamment groupe sanguin, ville ou position (`donor.updated`).
+- **Consommateurs et effet** :
+  - MS7 `geo-service` — files `geo-service.donor.registered`, `geo-service.donor.updated` : création ou mise à jour de la copie de localisation du donneur (`DonorLocation`).
+- **Payload** : à définir par le producteur (phase 0).
+
+### 4.2 `donor.eligibility.changed`
+
+- **Statut** : brouillon
+- **Producteur** : MS1 `donor-service`
+- **Déclencheur** : changement d'éligibilité du donneur (don enregistré, ajournement, fin de délai ou d'ajournement).
+- **Consommateurs et effet** :
+  - MS7 `geo-service` — file `geo-service.donor.eligibility.changed` : le donneur entre dans les recherches d'urgence ou en sort.
+- **Payload** : à définir par le producteur (phase 0).
+
+### 4.3 `donation.collected`
+
+- **Statut** : brouillon
+- **Producteur** : MS2 `collection-service`
+- **Déclencheur** : enregistrement d'un prélèvement (`POST /donations`) sur un rendez-vous confirmé.
+- **Consommateurs et effet** :
+  - MS3 `lab-service` — file `lab-service.donation.collected` : création de l'analyse de la poche ;
+  - MS1 `donor-service` — file `donor-service.donation.collected` : mise à jour du dernier don et calcul de la prochaine date d'éligibilité ;
+  - MS6 `quality-service` — file `quality-service.donation.collected` : création de l'invitation du donneur à donner son avis.
+- **Payload** : à définir par le producteur (phase 0). L'exemple de l'enveloppe (§1) est indicatif.
+
+### 4.4 `bag.qualified`
+
+- **Statut** : brouillon
+- **Producteur** : MS3 `lab-service`
+- **Déclencheur** : décision « qualifiée » sur l'analyse d'une poche (`PATCH /analyses/{id}/decision`).
+- **Consommateurs et effet** :
+  - MS4 `stock-service` — file `stock-service.bag.qualified` : l'unité entre en stock avec sa date de péremption.
+- **Payload** : à définir par le producteur (phase 0).
+
+### 4.5 `bag.rejected`
+
+- **Statut** : brouillon
+- **Producteur** : MS3 `lab-service`
+- **Déclencheur** : décision « rejetée » sur l'analyse d'une poche, avec motif.
+- **Consommateurs et effet** :
+  - MS1 `donor-service` — file `donor-service.bag.rejected` : ajournement du donneur si le motif l'exige.
+- **Payload** : à définir par le producteur (phase 0).
+
+### 4.6 `stock.level.critical`
+
+- **Statut** : brouillon
+- **Producteur** : MS4 `stock-service`
+- **Déclencheur** : le stock disponible d'un groupe sanguin dans un centre passe sous le seuil critique (paramètre `damlink.stock.critical-threshold.*`).
+- **Consommateurs et effet** :
+  - MS7 `geo-service` — file `geo-service.stock.level.critical` : recherche des donneurs compatibles et éligibles proches du centre et création d'une alerte (une seule active par centre et par groupe).
+- **Payload** : à définir par le producteur (phase 0).
+
+### 4.7 `order.delivered`
+
+- **Statut** : brouillon
+- **Producteur** : MS4 `stock-service`
+- **Déclencheur** : passage d'une commande d'hôpital au statut « délivrée ».
+- **Consommateurs et effet** :
+  - MS6 `quality-service` — file `quality-service.order.delivered` : invitation de l'hôpital à noter la commande.
+- **Payload** : à définir par le producteur (phase 0).
+
+### 4.8 `transfusion.recorded`
+
+- **Statut** : brouillon
+- **Producteur** : MS5 `transfusion-service`
+- **Déclencheur** : enregistrement d'une transfusion (`POST /transfusions`) après contrôle de l'unité auprès de MS4.
+- **Consommateurs et effet** :
+  - MS4 `stock-service` — file `stock-service.transfusion.recorded` : l'unité passe au statut « transfusée ».
+- **Payload** : à définir par le producteur (phase 0).
+
+### 4.9 `transfusion.reaction.reported`
+
+- **Statut** : brouillon
+- **Producteur** : MS5 `transfusion-service`
+- **Déclencheur** : déclaration d'une réaction indésirable (`POST /transfusions/{id}/reactions`).
+- **Consommateurs et effet** :
+  - MS3 `lab-service` — file `lab-service.transfusion.reaction.reported` : réexamen de l'analyse de l'unité ;
+  - MS1 `donor-service` — file `donor-service.transfusion.reaction.reported` : évaluation d'un ajournement du donneur.
+- **Payload** : à définir par le producteur (phase 0).
+
+### 4.10 `complaint.unit.reported`
+
+- **Statut** : brouillon
+- **Producteur** : MS6 `quality-service`
+- **Déclencheur** : création d'une réclamation sur la qualité d'une unité (automatiquement critique).
+- **Consommateurs et effet** :
+  - MS4 `stock-service` — file `stock-service.complaint.unit.reported` : mise en quarantaine de l'unité concernée.
+- **Payload** : à définir par le producteur (phase 0).
+
+---
+
+## 5. Règle d'évolution
+
+- On peut **ajouter** des champs au payload sans changer de version : les consommateurs ignorent les champs inconnus.
+- **Retirer ou renommer** un champ, ou en changer le type, impose `version: 2`, avec une période de transition pendant laquelle les consommateurs acceptent les deux versions ; le producteur n'arrête la version 1 qu'une fois tous les consommateurs migrés.
+- Toute modification est annoncée aux consommateurs et tracée dans l'historique ci-dessous.
+
+## 6. Historique des versions
+
+| Date | Version | Auteur | Changement |
+|---|---|---|---|
+| 2026-12-09 | 0.1 | Amin | création du catalogue (I-0), payloads à définir par les producteurs |

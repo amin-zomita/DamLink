@@ -6,10 +6,10 @@ import com.damlink.transfusion.entity.Transfusion;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
-
-import java.time.Instant;
-import java.util.UUID;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
 @RequiredArgsConstructor
@@ -17,31 +17,36 @@ import java.util.UUID;
 public class TransfusionEventPublisher {
 
     private final RabbitTemplate rabbitTemplate;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public void publishTransfusionRecorded(Transfusion transfusion) {
-        TransfusionRecordedEvent event = new TransfusionRecordedEvent(
-                UUID.randomUUID().toString(),
-                RabbitMQConfig.RK_TRANSFUSION_RECORDED,
-                Instant.now(),
-                transfusion.getUnitCode(),
-                transfusion.getHospitalId(),
-                transfusion.getId()
+        Long patientId = transfusion.getPatient() != null ? transfusion.getPatient().getId() : null;
+        var payload = new TransfusionRecordedEvent(
+                transfusion.getId(), transfusion.getUnitCode(), transfusion.getHospitalId(), patientId
         );
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, RabbitMQConfig.RK_TRANSFUSION_RECORDED, event);
-        log.info("Événement publié [{}] pour l'unité {}", RabbitMQConfig.RK_TRANSFUSION_RECORDED, transfusion.getUnitCode());
+        applicationEventPublisher.publishEvent(
+                DamlinkEventEnvelope.of(RabbitMQConfig.RK_TRANSFUSION_RECORDED, payload)
+        );
     }
 
     public void publishReactionReported(AdverseReaction reaction) {
-        ReactionReportedEvent event = new ReactionReportedEvent(
-                UUID.randomUUID().toString(),
-                RabbitMQConfig.RK_REACTION_REPORTED,
-                Instant.now(),
-                reaction.getTransfusion().getUnitCode(),
-                reaction.getTransfusion().getId(),
+        Transfusion t = reaction.getTransfusion();
+        var payload = new ReactionReportedEvent(
+                reaction.getId(),
+                t != null ? t.getId() : null,
+                t != null ? t.getUnitCode() : null,
+                t != null ? t.getHospitalId() : null,
                 reaction.getSeverity(),
                 reaction.getReactionType()
         );
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, RabbitMQConfig.RK_REACTION_REPORTED, event);
-        log.info("Événement publié [{}] pour la transfusion #{}", RabbitMQConfig.RK_REACTION_REPORTED, reaction.getTransfusion().getId());
+        applicationEventPublisher.publishEvent(
+                DamlinkEventEnvelope.of(RabbitMQConfig.RK_REACTION_REPORTED, payload)
+        );
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onDamlinkEvent(DamlinkEventEnvelope<?> envelope) {
+        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, envelope.type(), envelope);
+        log.info("Événement RabbitMQ publié [{}] (id={})", envelope.type(), envelope.eventId());
     }
 }

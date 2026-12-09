@@ -1,12 +1,8 @@
 package com.damlink.transfusion.messaging;
 
-import java.time.Instant;
-
 public record TransfusionRecordedEvent(
-        String eventId,
-        String eventType,
-        Instant timestamp,
+        Long transfusionId,
         String unitCode,
         Long hospitalId,
-        Long transfusionId
+        Long patientId
 ) {}

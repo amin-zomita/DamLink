@@ -1,41 +1,37 @@
 package com.damlink.transfusion.enums;
 
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class BloodGroupTest {
 
     @Test
-    void universalDonorONegativeShouldBeAcceptedByAll() {
+    void universalDonorONegShouldBeAcceptedByAll() {
         for (BloodGroup recipient : BloodGroup.values()) {
-            assertTrue(recipient.canReceiveFrom(BloodGroup.O_NEGATIVE),
-                    recipient + " devrait pouvoir recevoir O_NEGATIVE");
+            assertTrue(recipient.canReceiveFrom(BloodGroup.O_NEG));
         }
     }
 
     @Test
-    void universalRecipientABPositiveShouldAcceptAll() {
+    void universalRecipientABPosShouldAcceptAll() {
         for (BloodGroup donor : BloodGroup.values()) {
-            assertTrue(BloodGroup.AB_POSITIVE.canReceiveFrom(donor),
-                    "AB_POSITIVE devrait pouvoir recevoir " + donor);
+            assertTrue(BloodGroup.AB_POS.canReceiveFrom(donor));
         }
     }
 
     @Test
-    void oNegativeShouldRejectAnyOtherBloodGroup() {
+    void oNegShouldRejectAnyOtherBloodGroup() {
         for (BloodGroup donor : BloodGroup.values()) {
-            if (donor != BloodGroup.O_NEGATIVE) {
-                assertFalse(BloodGroup.O_NEGATIVE.canReceiveFrom(donor),
-                        "O_NEGATIVE ne doit pas recevoir " + donor);
+            if (donor != BloodGroup.O_NEG) {
+                assertFalse(BloodGroup.O_NEG.canReceiveFrom(donor));
             }
         }
     }
 
     @Test
     void incompatibleAboOrRhesusShouldBeRejected() {
-        assertFalse(BloodGroup.A_NEGATIVE.canReceiveFrom(BloodGroup.A_POSITIVE));
-        assertFalse(BloodGroup.A_POSITIVE.canReceiveFrom(BloodGroup.B_POSITIVE));
-        assertFalse(BloodGroup.B_NEGATIVE.canReceiveFrom(BloodGroup.AB_NEGATIVE));
+        assertFalse(BloodGroup.A_NEG.canReceiveFrom(BloodGroup.A_POS));
+        assertFalse(BloodGroup.A_POS.canReceiveFrom(BloodGroup.B_POS));
+        assertFalse(BloodGroup.B_NEG.canReceiveFrom(BloodGroup.AB_NEG));
     }
 }

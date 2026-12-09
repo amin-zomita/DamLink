@@ -29,13 +29,13 @@ Toutes les preuves sont dans ce dossier. Jetons et secrets y sont toujours rempl
 | I-4 | Consommateur idempotent | même `eventId` → un seul effet | un seul Sample, même après redémarrage | `I-4-verifications.txt` §7 |
 | I-4 | Message invalide | 3 tentatives puis DLQ | 3 tentatives (+1 s, +2 s), DLQ = 1 | `I-4-verifications.txt` §8 |
 | I-4 | Swagger | UI 200, schéma bearer-jwt | conforme | `I-4-verifications.txt` §9 |
-| I-5 | Tests Maven après les réglages | vert | gateway vert, template 14/14 | voir la ligne « clone neuf » |
+| I-5 | Tests Maven après les réglages (dépôt de travail) | vert | gateway vert, template 14/14 | `I-5-clone-neuf.txt` (même code, rejoué dans le clone) |
 | I-5 | Délai de découverte (Started → premier 200 avec jeton) | ≤ 15 s | **1,5 s** (19,8 s sans le réglage du serveur Eureka) | `I-5-decouverte.txt` |
 | I-5 | Persistance H2 après arrêt propre (Ctrl+C) | sample toujours présent | présent (id 33) | `I-5-h2-persistance.txt` |
-| I-5 | JSON Postman valides | `ConvertFrom-Json` sans erreur | OK (2 fichiers) | `I-5-postman.txt` (contexte), ce récapitulatif |
+| I-5 | JSON Postman valides | `ConvertFrom-Json` sans erreur | OK (2 fichiers) | `I-5-clone-neuf.txt` (contrôles) |
 | I-5 | Fuites (`git grep` secrets et JWT) | aucun résultat | aucun résultat | `I-5-clone-neuf.txt` |
 | I-5 | Collection Postman (Postman CLI) | 17 assertions vertes | 17/17 | `I-5-postman.txt` |
-| I-5 | Clone neuf : `mvnw test` dans les 4 projets | vert, sans aucun service | voir la preuve | `I-5-clone-neuf.txt` |
+| I-5 | Clone neuf : `mvnw test` dans les 4 projets | vert, sans aucun service | eureka 1, config 2, gateway 4, template 14 : 21/21, aucune connexion | `I-5-clone-neuf.txt` |
 
 ## Preuves manquantes ou partielles
 

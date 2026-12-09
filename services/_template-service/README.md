@@ -9,7 +9,9 @@ Il ne porte **aucune règle métier DamLink** et n'est lancé que pour vérifier
 ## Lancer
 Prérequis : RabbitMQ, Keycloak (realm `damlink`), Eureka, Config Server. Sans Config Server, le service démarre quand même (import `optional:`) et `/ping` renvoie « Config Server non joint ».
 `mvnw spring-boot:run` (depuis ce dossier, profil `dev` par défaut) ou configuration IntelliJ « template-service :8099 ».
-Console H2 (profil `dev` seulement) : http://localhost:8099/h2-console, URL JDBC `jdbc:h2:file:./data/template-service`, utilisateur `sa`, mot de passe vide.
+Console H2 (profil `dev` seulement) : http://localhost:8099/h2-console, URL JDBC `jdbc:h2:file:./data/template-service;MODE=MySQL;DB_CLOSE_ON_EXIT=TRUE`, utilisateur `sa`, mot de passe vide.
+
+> **Arrêter un service H2 proprement** (bouton Stop d'IntelliJ ou Ctrl+C), jamais par kill du processus : H2 peut perdre les dernières écritures. Lancer le service depuis son propre dossier (*Working directory* du module, `$MODULE_WORKING_DIR$`) pour que `./data` soit toujours le même. Vérifié en I-5 : `docs/verification/infrastructure/I-5-h2-persistance.txt`.
 Swagger UI : http://localhost:8099/swagger-ui.html (bouton **Authorize** : coller un jeton obtenu avec `damlink-postman`, voir [keycloak/README.md](../../keycloak/README.md)).
 
 ## API (via la Gateway : http://localhost:8090/api/v1)
@@ -61,11 +63,11 @@ Exemple pour MS4 : `stock-service`, module `stock`, port 8084. Renommer **tout**
 3. Base (guide §8) : H2 fichier, ou dépendances MySQL / MongoDB / PostGIS selon les commentaires du `pom.xml`.
 4. Package `com.damlink.template` → `com.damlink.<module>` dans `src/main/java` **et** `src/test/java` (répertoires et déclarations `package`/`import`), y compris `support/ServiceIntegrationTest`.
 5. Classe `TemplateServiceApplication` → `<Module>ServiceApplication` (garder `@EnableFeignClients` et `@ConfigurationPropertiesScan`).
-6. `application.properties` : `spring.application.name=<service>` ; `server.port` (8081–8087, guide §2.1) ; `info.app.name`, `info.app.description`, `info.app.owner` (accents en `é`) ; datasource : `jdbc:h2:file:./data/<service>;MODE=MySQL`, ou MySQL (`jdbc:mysql://localhost:3306/damlink_<module>?createDatabaseIfNotExist=true`, `root`, mot de passe vide), ou `spring.data.mongodb.*`, ou PostgreSQL/PostGIS. Pour MySQL/PostGIS, retirer `application-dev.properties` (console H2) et la chaîne `h2ConsoleFilterChain` de `SecurityConfig`.
+6. `application.properties` : `spring.application.name=<service>` ; `server.port` (8081–8087, guide §2.1) ; `info.app.name`, `info.app.description`, `info.app.owner` (accents en `\u00e9`) ; datasource : `jdbc:h2:file:./data/<service>;MODE=MySQL;DB_CLOSE_ON_EXIT=TRUE`, ou MySQL (`jdbc:mysql://localhost:3306/damlink_<module>?createDatabaseIfNotExist=true`, `root`, mot de passe vide), ou `spring.data.mongodb.*`, ou PostgreSQL/PostGIS. Pour MySQL/PostGIS, retirer `application-dev.properties` (console H2) et la chaîne `h2ConsoleFilterChain` de `SecurityConfig`.
 7. Config Server : `config-repo/<service>.properties` existe déjà ; `TemplateProperties` → `<Module>Properties`, préfixe `damlink.<module>` (paramètres du guide §7.2).
 8. Supprimer l'exemple : la file `template-service.template.pinged` et ses beans dans `RabbitMQConfig` (garder l'exchange, la DLX et le convertisseur), `PingPayload`, `SampleCreatedPayload`, `TemplatePingedConsumer`, `Sample*` (entité, repository, DTO, mapper, service, contrôleur), `PingResponse`, `PingController`, le contenu du `DataInitializer` d'exemple et les tests correspondants. Garder `EventEnvelope`, `EventPublisher`, `RabbitEventRelay`, `ProcessedEvent`, les exceptions, la sécurité et `OpenApiConfig` (titre à adapter).
 9. Contrôleurs : préfixes de son contrat (`/api/v1/units`, ...) ; la route Gateway est **déjà présente** dans `infrastructure/gateway-service` : ne pas la modifier.
-10. IntelliJ : ouvrir `services/<service>` dans sa propre fenêtre ; configuration Run « `<service> :<port>` ».
+10. IntelliJ : ouvrir `services/<service>` dans sa propre fenêtre ; configuration Run « `<service> :<port>` » avec *Working directory* = `$MODULE_WORKING_DIR$` (indispensable pour H2 : `./data`).
 11. README : remplacer celui-ci par le modèle A9 du guide.
 
 ## Checklist phase 1
@@ -84,4 +86,4 @@ Exemple pour MS4 : `stock-service`, module `stock`, port 8084. Renommer **tout**
 - Messages de log sans accents (console Windows).
 
 ## Vérifications (docs/verification/infrastructure/)
-`I-4-tests.txt`, `I-4-verifications.txt`, `I-4-health.json`, `I-4-ping-admin1.json`, `I-4-sample.json`.
+`I-4-tests.txt`, `I-4-verifications.txt`, `I-4-health.json`, `I-4-ping-admin1.json`, `I-4-sample.json` ; `I-5-h2-persistance.txt`, `I-5-decouverte.txt`.

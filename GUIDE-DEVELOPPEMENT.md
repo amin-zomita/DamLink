@@ -1,7 +1,7 @@
 # DamLink — Guide de développement des microservices
 
 > Version 1.0 — 08/12/2026 — validée par le chef d'équipe ; à présenter à l'équipe.
-> v1.1 — 09/12/2026 — profil de test, annexes alignées sur le modèle `services/_template-service` (voir l'historique en fin de document).
+> v1.1 — 09/12/2026 — profil de test, annexes alignées sur le modèle `services/_template-service`, délais Eureka de développement, arrêt propre des services H2 (voir l'historique en fin de document).
 > Référence fonctionnelle : document « DamLink — Conception des microservices » (fiches MS1 à MS7, événements, résilience).
 > Ce guide reprend la méthode, les conventions et l'architecture des ateliers AWD (Workshops 1 à 6) et les applique au mini-projet.
 
@@ -272,6 +272,12 @@ Import côté service : `spring.config.import=optional:configserver:http://local
 - `eureka.client.healthcheck.enabled=true` : le vrai état de santé est publié dans Eureka (atelier 2).
 - `management.endpoints.web.exposure.include=health,info,metrics`, `management.endpoint.health.show-details=always`.
 - `info.app.name`, `info.app.description`, `info.app.owner` renseignés (dans les `.properties`, écrire les accents sous la forme `\u00e9` pour é, `\u00f4` pour ô, etc.).
+- **Délais de découverte (valeurs de développement)**. Par défaut, un service qui vient de démarrer reste injoignable par la Gateway pendant environ 30 s (503, constaté en I-4) : le serveur Eureka ne rafraîchit son cache de réponses que toutes les 30 s, le client Eureka relit le registre toutes les 30 s et le cache du LoadBalancer garde la liste des instances 35 s. En développement, on réduit ces délais :
+  - `config-repo/application.properties` (tous les services) : `eureka.instance.lease-renewal-interval-in-seconds=5` et `eureka.client.registry-fetch-interval-seconds=5` ;
+  - `gateway-service/application.properties` : `eureka.client.registry-fetch-interval-seconds=5` et `spring.cloud.loadbalancer.cache.ttl=5s` (nom vérifié dans les métadonnées de Spring Cloud 2025.0.0) ;
+  - `eureka-server/application.properties` : `eureka.server.use-read-only-response-cache=false` (sans lui, les réglages précédents ne suffisent pas : 19,8 s mesurées en I-5, contre 1,5 s avec).
+
+  Résultat mesuré en I-5 : voir `docs/verification/infrastructure/I-5-decouverte.txt`. Ne pas reprendre ces valeurs en production (trafic de renouvellement multiplié par 6). Ne pas les redéfinir dans le `application.properties` local d'un service.
 
 ### 7.4 Fichiers `.properties` écrits par un outil
 
@@ -283,10 +289,12 @@ Un fichier `.properties` écrit par un outil (Claude, script, éditeur mal confi
 
 | Base | Services | Règles |
 |---|---|---|
-| H2 | MS1, MS2, MS3 | Mode **fichier** (`jdbc:h2:file:./data/<service>`) pour garder les données entre deux démarrages ; console H2 sur `/h2-console` en profil `dev` uniquement |
+| H2 | MS1, MS2, MS3 | Mode **fichier** (`jdbc:h2:file:./data/<service>;MODE=MySQL;DB_CLOSE_ON_EXIT=TRUE`) pour garder les données entre deux démarrages ; console H2 sur `/h2-console` en profil `dev` uniquement |
 | MySQL | MS4, MS5 | Une base par service ; `spring.jpa.hibernate.ddl-auto=update` en développement ; utilisateur `root` sans mot de passe sur XAMPP, valeur surchargée par `application.local.properties` si besoin |
 | MongoDB | MS6 | Base `damlink_quality` ; index déclarés avec `@Indexed` / `@CompoundIndex` et `spring.data.mongodb.auto-index-creation=true` |
 | PostgreSQL + PostGIS | MS7 | Base `damlink_geo` ; colonnes `geography(Point,4326)` ; Hibernate Spatial |
+
+> **Services H2 : arrêt propre et dossier de lancement.** Arrêter un service H2 proprement (bouton Stop d'IntelliJ ou Ctrl+C), jamais par kill du processus : H2 peut perdre les dernières écritures (lignes disparues constatées en I-4 après un arrêt brutal). `DB_CLOSE_ON_EXIT=TRUE` (valeur par défaut de H2, écrite explicitement dans l'URL) ferme la base à l'arrêt de la JVM. Lancer le service depuis son propre dossier (*Working directory* de la configuration Run IntelliJ = `$MODULE_WORKING_DIR$`, ou `mvnw` lancé dans `services/<service>`) pour que `./data` désigne toujours le même dossier : sinon une base vide est créée ailleurs et les données semblent perdues.
 
 Règles communes :
 
@@ -341,6 +349,8 @@ Le script `keycloak/setup-realm.cmd`, rejouable, crée :
   - `damlink-gateway` : confidentiel, Service accounts, pour les tests Client Credentials.
 - **Mapper** : attribut utilisateur `hospitalId` → claim `hospital_id` dans le jeton.
 - **Utilisateurs de démonstration**, un par rôle : `donor1`, `donor2`, `agent1`, `lab1`, `stock1`, `hospital1` (`hospitalId=1`), `hospital2`, `quality1`, `admin1`. Les mots de passe sont dans `keycloak/README.md` et marqués « démo uniquement ».
+- **Mauvais mot de passe** sur le endpoint de jeton : Keycloak répond **400** `{"error":"invalid_grant"}` (RFC 6749 §5.2), et non 401. C'est le comportement attendu ; le 401 est réservé aux appels d'API sans jeton valide.
+- Collection Postman des vérifications de l'infrastructure (jetons des 9 utilisateurs, routes Gateway) : `docs/postman/infrastructure.postman_collection.json`.
 
 ### 10.2 Chaque microservice est un *resource server*
 
@@ -1150,6 +1160,6 @@ Prérequis : <base>, RabbitMQ, Keycloak, Eureka, Config Server.
 | Version | Date | Changements |
 |---|---|---|
 | 1.0 | 08/12/2026 | Version initiale |
-| 1.1 | 09/12/2026 | Phase I-4 (modèle `services/_template-service`) : §7.4 vérification ASCII des `.properties` ; §9 codes `VALIDATION_ERROR` et `MALFORMED_JSON` ; §13.2 réécrit (`application-test.properties` + `@ServiceIntegrationTest`, plus jamais d'`application.properties` de test) ; A1 H2 runtime, Lombok, springdoc 2.8.13 confirmée ; A3 chaîne console H2 en profil dev, `CurrentUser.username()` et `roles()` ; A5 `GlobalExceptionHandler` étend `ResponseEntityExceptionHandler`, validation, JSON illisible, `RemoteAccessDeniedException` ; A6 renvoi vers l'exemple du modèle ; A7 désérialisation générique confirmée ; A8 `@ServiceIntegrationTest` |
+| 1.1 | 09/12/2026 | Phase I-4 (modèle `services/_template-service`) : §7.4 vérification ASCII des `.properties` ; §9 codes `VALIDATION_ERROR` et `MALFORMED_JSON` ; §13.2 réécrit (`application-test.properties` + `@ServiceIntegrationTest`, plus jamais d'`application.properties` de test) ; A1 H2 runtime, Lombok, springdoc 2.8.13 confirmée ; A3 chaîne console H2 en profil dev, `CurrentUser.username()` et `roles()` ; A5 `GlobalExceptionHandler` étend `ResponseEntityExceptionHandler`, validation, JSON illisible, `RemoteAccessDeniedException` ; A6 renvoi vers l'exemple du modèle ; A7 désérialisation générique confirmée ; A8 `@ServiceIntegrationTest`. Phase I-5 (livraison de l'infrastructure v1) : §7.3 délais de découverte de développement (`lease-renewal-interval-in-seconds=5`, `registry-fetch-interval-seconds=5`, `spring.cloud.loadbalancer.cache.ttl=5s` sur la Gateway, `use-read-only-response-cache=false` sur le serveur Eureka) ; §8 URL H2 avec `DB_CLOSE_ON_EXIT=TRUE`, arrêt propre des services H2 et *Working directory* ; mauvais mot de passe Keycloak = 400 `invalid_grant` (RFC 6749), et non 401 |
 
 *Toute modification de ce guide passe par une PR relue par le chef d'équipe et annoncée à toute l'équipe.*

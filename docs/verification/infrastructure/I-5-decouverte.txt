@@ -1,0 +1,43 @@
+Phase I-5 - délai de découverte d'un service par la Gateway (09/12/2026)
+Ordre : eureka-server, config-server, gateway-service démarrés et UP ; puis template-service
+(.\mvnw.cmd spring-boot:run depuis son dossier). Mesure : interrogation de
+GET http://localhost:8090/api/v1/template/ping toutes les 250 ms, horodatage de chaque changement de code.
+Jeton admin1 (password grant damlink-postman) remplacé ici par ***.
+
+## Écart à la consigne : 401 sans jeton n'est pas un indicateur
+Sans jeton, la Gateway répond 401 AVANT tout routage, que le service soit inscrit ou non :
+  avant même le démarrage du template : sans jeton -> 401 ; 1re interrogation (21:50:14.722) -> 401.
+Le 503 n'apparaît qu'avec un jeton valide. Mesure retenue : délai entre
+« Started TemplateServiceApplication » et le premier 200 (au lieu de 503) AVEC jeton.
+
+## Essai 1 : réglages clients seulement
+  Gateway : eureka.client.registry-fetch-interval-seconds=5, spring.cloud.loadbalancer.cache.ttl=5s
+  Services (config-repo) : eureka.instance.lease-renewal-interval-in-seconds=5,
+                           eureka.client.registry-fetch-interval-seconds=5
+  21:50:40.608 DiscoveryClient_TEMPLATE-SERVICE ... registration status: 204
+  21:50:41.669 Started TemplateServiceApplication in 15.253 seconds
+  21:50:30.612 avec jeton -> 503   (premier essai avec jeton)
+  21:51:01.436 avec jeton -> 200
+  Délai Started -> premier 200 : 19,8 s   (objectif <= 15 s NON atteint)
+  Cause : le serveur Eureka sert le registre depuis un cache en lecture seule rafraîchi toutes les 30 s
+  (eureka.server.use-read-only-response-cache=true, response-cache-update-interval-ms=30000) :
+  la Gateway relit le registre toutes les 5 s mais reçoit une copie périmée.
+
+## Essai 2 : + eureka.server.use-read-only-response-cache=false (eureka-server redémarré)
+  Avant démarrage du template : sans jeton -> 401 ; avec jeton -> 503
+  21:53:04.749 lancement de template-service
+  21:53:04.817 avec jeton -> 503
+  21:53:30.407 DiscoveryClient_TEMPLATE-SERVICE ... registration status: 204
+  21:53:31.483 Started TemplateServiceApplication in 14.948 seconds
+  21:53:32.948 avec jeton -> 200 ; sans jeton -> 401
+  Délai Started -> premier 200 : 1,5 s   (objectif <= 15 s ATTEINT)
+
+## Valeurs retenues (développement uniquement ; guide §7.3, README de la Gateway et d'Eureka)
+  infrastructure/gateway-service : eureka.client.registry-fetch-interval-seconds=5
+                                   spring.cloud.loadbalancer.cache.ttl=5s   (défaut 35s)
+  config-repo/application.properties : eureka.instance.lease-renewal-interval-in-seconds=5
+                                       eureka.client.registry-fetch-interval-seconds=5
+  infrastructure/eureka-server : eureka.server.use-read-only-response-cache=false
+Noms vérifiés dans les métadonnées (META-INF/spring-configuration-metadata.json) de
+spring-cloud-loadbalancer 4.3.0, spring-cloud-netflix-eureka-client 4.3.0 et
+spring-cloud-netflix-eureka-server 4.3.0 (Spring Cloud 2025.0.0).

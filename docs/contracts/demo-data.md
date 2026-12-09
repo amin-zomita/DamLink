@@ -25,6 +25,9 @@
 | Centre de stockage | 1 | Centre régional de transfusion sanguine de Tunis | MS4 `stock-service` |
 | Hôpital | 1 | CHU démo Tunis | MS5 `transfusion-service` |
 | Hôpital | 2 | Hôpital démo Sfax | MS5 `transfusion-service` |
+| Campagne | 1 | Collecte Universitaire Automne 2026 | MS2 `collection-service` |
+| Site de collecte | 1 | Centre de collecte fixe — CRTS Tunis | MS2 `collection-service` |
+| Site de collecte | 2 | Unité mobile — Campus El Manar | MS2 `collection-service` |
 
 Les autres services (sites, campagnes, donneurs, positions…) complètent ce tableau pendant leur phase 0.
 

@@ -104,14 +104,14 @@ La boucle qualité de MS6 (avis négatif → réclamation → invitation) est in
 
 ### 4.3 `donation.collected`
 
-- **Statut** : brouillon
+- **Statut** : proposé (phase 0)
 - **Producteur** : MS2 `collection-service`
-- **Déclencheur** : enregistrement d'un prélèvement (`POST /donations`) sur un rendez-vous confirmé.
-- **Consommateurs et effet** :
-  - MS3 `lab-service` — file `lab-service.donation.collected` : création de l'analyse de la poche ;
-  - MS1 `donor-service` — file `donor-service.donation.collected` : mise à jour du dernier don et calcul de la prochaine date d'éligibilité ;
-  - MS6 `quality-service` — file `quality-service.donation.collected` : création de l'invitation du donneur à donner son avis.
-- **Payload** : à définir par le producteur (phase 0). L'exemple de l'enveloppe (§1) est indicatif.
+- **Consommateurs** : MS3 (`lab-service.donation.collected`), MS1 (`donor-service.donation.collected`), MS6 (`quality-service.donation.collected`).
+- **Payload** : `donationId`, `bagCode`, `donorId`, `siteId`, `campaignId`, `bloodGroup`, `volumeMl`, `collectedAt`.
+
+```json
+{"donationId":42,"bagCode":"DL-2026-000042","donorId":7,"siteId":3,"campaignId":2,"bloodGroup":"O_NEG","volumeMl":450,"collectedAt":"2026-12-08T09:10:00Z"}
+```
 
 ### 4.4 `bag.qualified`
 
@@ -190,3 +190,4 @@ La boucle qualité de MS6 (avis négatif → réclamation → invitation) est in
 | Date | Version | Auteur | Changement |
 |---|---|---|---|
 | 2026-12-09 | 0.1 | Amin | création du catalogue (I-0), payloads à définir par les producteurs |
+| 2026-12-09 | 0.2 | Nidhal Gouader | payload `donation.collected` (MS2) |

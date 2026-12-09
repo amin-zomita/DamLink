@@ -1,0 +1,103 @@
+Phase I-4 - verifications du modele _template-service (09/12/2026)
+Jetons : password grant damlink-postman (secret lu dans keycloak\secrets.local.txt), remplaces par ***.
+Demarrage : eureka-server, config-server, gateway-service, template-service (profil dev par defaut),
+avec .\mvnw.cmd spring-boot:run. RabbitMQ et Keycloak deja demarres.
+
+## 1. Tests : voir I-4-tests.txt (template 14/14, gateway 4/4, eureka 1/1, config 2/2 ; aucune connexion)
+
+## 2. Demarrage de template-service (extraits du journal)
+ConfigServerConfigDataLoader : Fetching config from server at : http://localhost:8888
+ConfigServerConfigDataLoader : Located environment: name=template-service, profiles=[default]
+ConfigServerConfigDataLoader : Located environment: name=template-service, profiles=[dev]
+CachingConnectionFactory     : Created new connection: rabbitConnectionFactory ... [delegate=amqp://guest@127.0.0.1:5672/]
+DiscoveryClient              : DiscoveryClient_TEMPLATE-SERVICE/localhost:template-service:8099 - registration status: 204
+TemplateServiceApplication   : Started TemplateServiceApplication in 13.177 seconds
+DataInitializer              : 2 samples de demonstration inseres
+
+## 3. Eureka et sante
+curl.exe -s http://localhost:8761/eureka/apps
+  TEMPLATE-SERVICE  localhost:template-service:8099  UP
+  CONFIG-SERVER     localhost:config-server:8888     UP
+  GATEWAY-SERVICE   localhost:gateway-service:8090   UP
+curl.exe -s http://localhost:8099/actuator/health -> "status":"UP" (I-4-health.json)
+  db UP (H2), rabbit UP (4.4.1), clientConfigServer UP
+  (configserver:file:../../config-repo/template-service.properties, .../application.properties)
+
+## 4. Via la Gateway : ping
+GET http://localhost:8090/api/v1/template/ping (sans jeton)          -> HTTP 401
+GET http://localhost:8090/api/v1/template/ping (Bearer *** admin1)    -> HTTP 200 (I-4-ping-admin1.json)
+  {"username":"admin1","roles":["ADMIN","default-roles-damlink","offline_access","uma_authorization"],
+   "hospitalId":null,"message":"Configuration lue depuis le Config Server"}
+Remarque : premier essai juste apres le demarrage -> 503 tant que la Gateway n'avait pas relu
+le registre Eureka (cache d'environ 30 s) ; puis 200.
+
+## 5. Via la Gateway : samples
+curl.exe -X POST .../api/v1/template/samples -H "Authorization: Bearer ***" (donor1)
+     -H "Content-Type: application/json" --data-binary @docs\verification\infrastructure\I-4-sample.json
+  -> HTTP 403
+idem avec admin1 -> HTTP 201
+  Location: /api/v1/template/samples/3
+  {"id":3,"name":"verification-I4","description":"Sample cree via la Gateway (verification I-4)",...}
+corps {"name":""} avec admin1 -> HTTP 400 (application/problem+json)
+  {"type":"about:blank","title":"Requete invalide","status":400,"detail":"Un ou plusieurs champs sont invalides",
+   "instance":"/api/v1/template/samples","code":"VALIDATION_ERROR",
+   "errors":[{"field":"name","message":"ne doit pas etre vide"}]}
+Log : RabbitEventRelay : Evenement publie template.sample.created 0cfc144f-3289-4154-a060-5c3be36fb0e3
+
+## 6. RabbitMQ (API management, -u guest:guest)
+GET /api/exchanges/%2F/damlink.events      -> HTTP 200
+GET /api/exchanges/%2F/damlink.events.dlx  -> HTTP 200
+GET /api/queues/%2F/template-service.template.pinged -> HTTP 200, consumers=1, messages=0,
+    arguments x-dead-letter-exchange=damlink.events.dlx,
+              x-dead-letter-routing-key=template-service.template.pinged.dlq
+GET /api/queues/%2F/template-service.template.pinged.dlq -> HTTP 200, messages=0
+Bindings : damlink.events --template.pinged--> template-service.template.pinged
+           damlink.events.dlx --template-service.template.pinged.dlq--> template-service.template.pinged.dlq
+
+## 7. Publication de test (eventId 6b1f5a0e-4a3c-4d8e-9a51-1c2b3d4e5f60, message "bonjour")
+POST /api/exchanges/%2F/damlink.events/publish (fichier UTF-8, routing_key template.pinged,
+     payload = enveloppe JSON echappee, sans en-tete __TypeId__) -> {"routed":true} HTTP 200
+  TemplatePingedConsumer : Evenement recu template.pinged 6b1f5a0e-...
+  SampleService          : Ping enregistre : Sample 1
+Republication du meme eventId -> {"routed":true}
+  TemplatePingedConsumer : Evenement recu template.pinged 6b1f5a0e-...
+  TemplatePingedConsumer : Evenement 6b1f5a0e-... deja traite : ignore
+GET /api/v1/template/samples (admin1) -> HTTP 200
+  [{"id":1,"name":"ping: bonjour","description":null,...}]   (un seul "ping: bonjour")
+Apres redemarrage de template-service : DataInitializer "deja presentes : aucune insertion" ;
+republication du meme eventId -> "deja traite : ignore" (idempotence persistee en base H2 fichier).
+
+## 8. Message invalide (eventId 7c2a6b1f-5b4d-4e9f-8b62-2d3c4e5f6071, message "")
+POST .../publish -> {"routed":true}
+  21:26:14.023 TemplatePingedConsumer : Evenement recu template.pinged 7c2a6b1f-...   (tentative 1)
+  21:26:15.031 TemplatePingedConsumer : Evenement recu template.pinged 7c2a6b1f-...   (tentative 2, +1 s)
+  21:26:17.034 TemplatePingedConsumer : Evenement recu template.pinged 7c2a6b1f-...   (tentative 3, +2 s)
+  21:26:17.044 WARN RejectAndDontRequeueRecoverer : Retries exhausted for message ...
+  cause : BusinessRuleException: Le message du ping est vide
+GET /api/queues/%2F/template-service.template.pinged.dlq -> messages=1
+GET /api/queues/%2F/template-service.template.pinged     -> messages=0, consumers=1
+
+## 9. Swagger
+GET http://localhost:8099/swagger-ui.html -> HTTP 302 vers /swagger-ui/index.html -> HTTP 200
+GET http://localhost:8099/v3/api-docs -> openapi 3.1.0, "DamLink - Template Service API"
+  securitySchemes {"bearer-jwt":{"type":"http","scheme":"bearer","bearerFormat":"JWT"}}
+  security [{"bearer-jwt":[]}]  (applique globalement : bouton Authorize)
+  GET  /api/v1/template/samples       200 401 403
+  POST /api/v1/template/samples       201 400 401 403
+  GET  /api/v1/template/samples/{id}  200 401 403 404
+  GET  /api/v1/template/ping          200 401
+
+## 10. Fichiers : I-4-tests.txt, I-4-verifications.txt, I-4-health.json, I-4-ping-admin1.json, I-4-sample.json
+
+## 11. Arret et nettoyage
+Get-NetTCPConnection -LocalPort 8761,8888,8090,8099 -State Listen | Stop-Process -> plus aucun port en ecoute
+DELETE /api/queues/%2F/template-service.template.pinged.dlq/contents -> HTTP 204 ; DLQ messages=0
+git check-ignore -v services/_template-service/data/template-service.mv.db -> .gitignore:18:data/
+
+## Anomalie observee
+Le poste s'est mis en veille pendant la verification (Hikari : "Thread starvation or clock leap
+detected (housekeeper delta=58m26s)"). Juste apres le reveil, les 3 samples inseres avant la veille
+(2 de demonstration + id 3) n'etaient plus en base et le sample suivant a repris l'id 1. Le redemarrage
+ulterieur du service a, lui, conserve les donnees (persistance H2 fichier confirmee). Piste si cela se
+reproduit : ajouter ;DB_CLOSE_DELAY=-1 a l'URL H2 fichier (la base ne se ferme plus quand Hikari
+evince toutes ses connexions).

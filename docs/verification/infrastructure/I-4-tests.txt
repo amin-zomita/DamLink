@@ -1,0 +1,46 @@
+Phase I-4 - resultats des tests Maven (09/12/2026)
+Commande : .\mvnw.cmd clean test, dans chaque projet, AUCUN autre composant demarre
+(Eureka, Config Server, Gateway, Keycloak arretes ou non sollicites ; RabbitMQ non contacte).
+
+== services/_template-service : 14 tests, BUILD SUCCESS
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0 -- in com.damlink.template.controller.SampleControllerTest
+  ping_withoutToken_returns401
+  ping_authenticated_returnsTokenClaimsAndDefaultMessage   (message = "Config Server non joint")
+  create_asDonor_returns403
+  create_asAdmin_returns201WithLocation
+  create_withBlankName_returns400ValidationError           (code VALIDATION_ERROR, errors[0].field = name)
+  create_withMalformedJson_returns400MalformedJson         (code MALFORMED_JSON)
+  findById_unknown_returns404NotFound                      (code NOT_FOUND)
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in com.damlink.template.messaging.RabbitEventRelayTest
+  create_committed_publishesSampleCreatedOnce              (convertAndSend("damlink.events", "template.sample.created", ...) x1)
+  create_rolledBack_publishesNothing                       (TransactionTemplate + setRollbackOnly : jamais appele)
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 -- in com.damlink.template.messaging.TemplatePingedConsumerTest
+  sameEventIdTwice_createsOnlyOneSample
+  blankMessage_throwsBusinessRuleException_andEventNotRecorded
+  jsonConverter_resolvesGenericEnvelopeFromListenerSignature
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0 -- in com.damlink.template.TemplateServiceApplicationTests
+  contextLoads
+  mainConfiguration_isLoadedInTests                         (info.app.name, problemdetails, profil test)
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+
+== infrastructure/gateway-service : 4 tests, BUILD SUCCESS
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 -- in com.damlink.gateway.GatewayServiceApplicationTests
+  contextLoads, apiWithoutToken_returns401, actuatorHealth_isPublic,
+  allRoutesAreLoaded (8 routes : donor, collection, lab, stock, transfusion, quality, geo, template)
+
+== infrastructure/eureka-server : 1 test, BUILD SUCCESS (profil test)
+== infrastructure/config-server : 2 tests, BUILD SUCCESS (profils native + test)
+
+Absence de connexion : grep -E "8888|8761|5672|8089|Connection refused" sur les 4 journaux de test
+(target/test-run.log) -> aucune ligne.
+Contre-epreuve (template-service, annotation sans properties, profil test seul) :
+  ConfigServerConfigDataLoader : Fetching config from server at : http://localhost:8888
+  ... Connection refused ... Could not locate PropertySource (optional = true)
+  -> d'ou spring.cloud.config.enabled=false dans @ServiceIntegrationTest (guide 13.2).
+
+Note : premier passage de la Gateway sans "clean" -> allRoutesAreLoaded en echec (0 route) :
+l'ancien target/test-classes/application.properties masquait encore src/main. Apres clean : vert.
+
+Controle ASCII avant commit : grep -nP '[^\x00-\x7F]' sur tous les .properties -> 6 fichiers ecrits
+par heredoc contenaient de vrais accents (commentaires et info.app.description) ; convertis en \uXXXX,
+puis les 4 suites relancees (clean test) : 14 / 4 / 1 / 2 tests, BUILD SUCCESS, aucune connexion.

@@ -87,6 +87,7 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 - **Consommateurs et effet** :
   - MS7 `geo-service` — files `geo-service.donor.registered`, `geo-service.donor.updated` (et leurs `.dlq`) : création ou mise à jour de la copie de localisation du donneur (`DonorLocation`).
 - **Payload** : **proposition du consommateur MS7, à confirmer par MS1** (contrat [geo-service.md](geo-service.md) §7.2). État courant du donneur ; même payload pour `donor.registered`, `donor.updated` et `donor.eligibility.changed`.
+- **État côté MS7** (G-1, G-2) : consommateurs implémentés exactement sur ce payload, idempotents, vérifiés par publication manuelle ; la proposition reste **à confirmer par MS1** (aucun changement depuis la v1 du contrat MS7).
 
 | Champ | Type | Obligatoire | Remarque |
 |---|---|---|---|

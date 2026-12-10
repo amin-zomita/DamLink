@@ -2,7 +2,7 @@
 
 > **Statut : relu**
 > Responsable : Amin · Port : 8087 · Base : PostgreSQL 17 (`damlink_geo`) + extensions `cube` / `earthdistance` (plan B, voir §2.3) · Nom Eureka : GEO-SERVICE · Route Gateway : `/api/v1/geo/**`
-> Version : 1.2 — 2026-12-10
+> Version : 1.3 — 2026-12-10
 
 Les décisions de ce contrat priment sur la fiche MS7 de la conception v2 ; les différences sont listées en §1.1.
 
@@ -247,9 +247,9 @@ Base : `http://localhost:8090/api/v1` (via la Gateway). Erreurs au format Proble
 | Méthode | URI | Rôles | Contrôle de propriété | Codes | Corps (requête → réponse) |
 |---|---|---|---|---|---|
 | GET | `/geo/alerts?status=&page=&size=` | STOCK_MANAGER, COLLECTION_AGENT, ADMIN | — | 200, 400, 401, 403 | — → `Page<AlertResponse>` ; `status` facultatif (toutes si absent) ; tri `createdAt` décroissant, `size` 20 par défaut, 100 au plus |
-| GET | `/geo/alerts/{id}` | STOCK_MANAGER, COLLECTION_AGENT, ADMIN | — | 200, 401, 403, 404 | — → `AlertDetailResponse` |
+| GET | `/geo/alerts/{id}` | STOCK_MANAGER, COLLECTION_AGENT, ADMIN | — | 200, 400, 401, 403, 404 | — → `AlertDetailResponse` ; 400 si `{id}` n'est pas numérique (§5) |
 | PATCH | `/geo/alerts/{id}/status` | STOCK_MANAGER, ADMIN | — | 200, 400, 401, 403, 404, 409 | `AlertStatusUpdateRequest` → `AlertResponse` ; seule cible `CLOSED`, `reason` facultative ; renseigne `closedAt` et `closedReason` |
-| GET | `/geo/alerts/me` | DONOR | alertes `OPEN` dont le donneur est destinataire : `AlertRecipient.keycloakUsername` = claim `preferred_username` | 200, 401, 403 | — → `List<MyAlertResponse>` (tri `createdAt` décroissant ; liste vide si aucune alerte, donneur inconnu ou claim absent) |
+| GET | `/geo/alerts/me` | DONOR | alertes `OPEN` dont le donneur est destinataire : `AlertRecipient.keycloakUsername` = claim `preferred_username` du jeton, **jamais un paramètre** ; contrôle fait dans `AlertService.myAlerts()` | 200, 401, 403 | — → `List<MyAlertResponse>` (tri `createdAt` décroissant ; liste vide si aucune alerte, donneur inconnu ou claim absent, ce dernier cas avec un log WARN) |
 | GET | `/geo/donors/nearby?lat=&lon=&radiusKm=&bloodGroup=` | STOCK_MANAGER, COLLECTION_AGENT, ADMIN | — | 200, 400, 401, 403 | — → `List<NearbyDonorResponse>` (règle §2.2, au plus `max-recipients`) |
 
 Paramètres de `/geo/donors/nearby` :
@@ -262,6 +262,8 @@ Paramètres de `/geo/donors/nearby` :
 | `bloodGroup` | oui | enum `BloodGroup` | groupe **recherché** ; la réponse contient les donneurs **compatibles** (§2.1), pas seulement ce groupe |
 
 `/geo/alerts/me` est déclaré avant `/geo/alerts/{id}` ; `{id}` est typé `Long`, donc `me` n'y est jamais confondu.
+
+Autorisation (G-2) : `@PreAuthorize` sur chaque méthode — `hasAnyRole('STOCK_MANAGER','ADMIN','COLLECTION_AGENT')` pour les deux lectures d'alertes et `/donors/nearby`, `hasAnyRole('STOCK_MANAGER','ADMIN')` pour le `PATCH`, `hasRole('DONOR')` pour `/me`. Le rôle est vérifié avant tout accès aux données : un rôle non listé reçoit 403 même sur une alerte inexistante ou déjà `CLOSED`. Le 401 et le 403 sont produits par Spring Security (en-tête `WWW-Authenticate: Bearer`, corps vide), pas par le `GlobalExceptionHandler`. Matrice réelle : `docs/verification/geo-service/g2-matrix.txt`.
 
 ## 5. Règles métier → code d'erreur stable
 
@@ -353,7 +355,7 @@ Le même payload est reporté dans [events.md](events.md) §4.1 et §4.2.
 
 ## 9. Paramètres Config Server
 
-Fichier `config-repo/geo-service.properties`, lu avec `@ConfigurationProperties(prefix = "damlink.geo")`. Les deux nouveaux paramètres seront ajoutés en G-1 ; ils ne seront servis qu'après fusion, d'où les **mêmes valeurs par défaut dans le code**.
+Fichier `config-repo/geo-service.properties`, lu avec `@ConfigurationProperties(prefix = "damlink.geo")`. Les trois paramètres sont servis par le Config Server depuis la fusion de G-1 (vérifié en G-2) ; les **mêmes valeurs par défaut** restent dans le code.
 
 | Propriété | Valeur par défaut | Rôle |
 |---|---|---|
@@ -390,6 +392,18 @@ Résultats attendus pour un `stock.level.critical` du centre 1 :
 | 2026-12-09 | 1.0 | Amin | création du contrat (G-0), payloads `donor.*` proposés à MS1 |
 | 2026-12-09 | 1.1 | Amin | relecture : COLLECTION_AGENT en lecture, ADMIN peut clôturer, limites v1, script de l'index partiel, scénario de démo O_NEG ; statut « relu » |
 | 2026-12-10 | 1.2 | Amin | G-1, plan B : PostGIS remplacé par `cube`/`earthdistance` (§2.3) ; positions en colonnes `latitude`/`longitude` ; règle §2.2 et script d'index réécrits en conséquence ; API et événements inchangés |
+| 2026-12-10 | 1.3 | Amin | G-2, relu : `@PreAuthorize` par rôle conforme au §4 et matrice réelle 401/403/200 ; `/me` filtré dans le service sur `preferred_username` (WARN si claim absent) ; écarts de G-1 reportés (§11.1) ; §9 : paramètres servis par le Config Server |
+
+### 11.1 Écarts relevés en G-1 et G-2 (reportés ici, sans changement d'API)
+
+| Sujet | Constat | Traitement |
+|---|---|---|
+| `GET /geo/alerts/{id}` avec `{id}` non numérique | 400 `VALIDATION_ERROR` (déjà prévu au §5) mais absent de la colonne Codes du §4 | §4 corrigé : 200, 400, 401, 403, 404 |
+| Distances des exemples | `earthdistance` (sphère) donne 3,01 km pour donor1 et 6,00 km pour donor2 (§2.3) ; les exemples JSON du §3 montrent 3,0 | exemples conservés (illustratifs) ; valeurs réelles dans `docs/verification/geo-service/` |
+| Nom du centre | les exemples disent « Centre régional de transfusion sanguine de Tunis » ; MS4 et la démonstration publient « CNTS Tunis » (demo-data §2) | MS7 recopie `centerName` tel que reçu ; aucun impact |
+| Identifiants d'alerte | non contigus (séquence PostgreSQL : toute transaction annulée consomme un numéro, par exemple les tests IT du profil `it` qui tournent sur la même base, ou un doublon refusé par l'index partiel) | sans effet fonctionnel ; ne jamais coder un identifiant en dur (la collection Postman le lit dans la liste) |
+| Profil de test | H2 `MODE=PostgreSQL` et `spring.sql.init.mode=never` au lieu de `MODE=MySQL` (guide §13.2) | écart au guide justifié par la base PostgreSQL ; requêtes spatiales testées sous le profil `it` |
+| Payloads `donor.*` | toujours une **proposition de MS7** (§7.2), non confirmée par MS1 | consommateurs implémentés et vérifiés par publication manuelle ; à confirmer par MS1 avant l'intégration |
 
 ## 12. Limites et évolutions
 

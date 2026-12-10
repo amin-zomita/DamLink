@@ -1,0 +1,25 @@
+# G-2 tests geo-service - 2026-12-10T06:39:43Z
+
+## .\mvnw.cmd clean test (aucun autre service demarre requis)
+[INFO] Building geo-service 1.0.0-SNAPSHOT
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.34 s -- in com.damlink.geo.controller.GeoControllerTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.926 s -- in com.damlink.geo.controller.GeoSecurityTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.134 s -- in com.damlink.geo.domain.BloodCompatibilityTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.340 s -- in com.damlink.geo.GeoServiceApplicationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.124 s -- in com.damlink.geo.messaging.DonorEligibilityChangedConsumerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.damlink.geo.messaging.DonorRegisteredConsumerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.014 s -- in com.damlink.geo.messaging.DonorUpdatedConsumerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.060 s -- in com.damlink.geo.messaging.EventDeserializationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.168 s -- in com.damlink.geo.messaging.StockLevelCriticalConsumerTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.069 s -- in com.damlink.geo.service.AlertServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in com.damlink.geo.service.DonorLocationServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.damlink.geo.service.NearbyDonorServiceTest
+[INFO] Tests run: 77, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+## .\mvnw.cmd test -Dtest=DonorLocationRepositoryIT (profil it, base locale damlink_geo)
+[INFO] Building geo-service 1.0.0-SNAPSHOT
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.816 s -- in com.damlink.geo.repository.DonorLocationRepositoryIT
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+(une ligne ERROR ux_alert_open_center_group dans le log est attendue : test de l'index unique partiel)

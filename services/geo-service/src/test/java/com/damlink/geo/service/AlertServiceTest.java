@@ -11,6 +11,7 @@ import com.damlink.geo.exception.BusinessRuleException;
 import com.damlink.geo.exception.ResourceNotFoundException;
 import com.damlink.geo.repository.AlertRecipientRepository;
 import com.damlink.geo.repository.EmergencyAlertRepository;
+import com.damlink.geo.security.CurrentUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,13 +48,15 @@ class AlertServiceTest {
     private AlertRecipientRepository recipients;
     @Mock
     private NearbyDonorService nearbyDonorService;
+    @Mock
+    private CurrentUser currentUser;
 
     private AlertService service;
 
     @BeforeEach
     void setUp() {
         service = new AlertService(alerts, recipients, nearbyDonorService, new GeoProperties(10, 100, 50),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), currentUser);
     }
 
     @Test
@@ -158,19 +161,31 @@ class AlertServiceTest {
     }
 
     @Test
-    void myAlerts_withoutUsername_returnsEmptyList() {
-        assertThat(service.myAlerts(null)).isEmpty();
+    void myAlerts_withoutUsernameClaim_returnsEmptyList() {
+        when(currentUser.username()).thenReturn(null);
+
+        assertThat(service.myAlerts()).isEmpty();
         verifyNoInteractions(recipients);
     }
 
     @Test
-    void myAlerts_returnsOwnDistance() {
+    void myAlerts_returnsOwnDistanceFromTokenUsername() {
         EmergencyAlert open = alert(3L, AlertStatus.OPEN);
+        when(currentUser.username()).thenReturn("donor1");
         when(recipients.findByUsernameAndAlertStatus("donor1", AlertStatus.OPEN)).thenReturn(open.getRecipients());
 
-        assertThat(service.myAlerts("donor1")).singleElement().satisfies(m -> {
+        assertThat(service.myAlerts()).singleElement().satisfies(m -> {
             assertThat(m.alertId()).isEqualTo(3L);
             assertThat(m.distanceKm()).isEqualTo(3.01);
         });
+    }
+
+    @Test
+    void myAlerts_neverReturnsClosedAlert() {
+        EmergencyAlert closed = alert(4L, AlertStatus.CLOSED);
+        when(currentUser.username()).thenReturn("donor1");
+        when(recipients.findByUsernameAndAlertStatus("donor1", AlertStatus.OPEN)).thenReturn(closed.getRecipients());
+
+        assertThat(service.myAlerts()).isEmpty();
     }
 }

@@ -16,6 +16,7 @@ import com.damlink.geo.mapper.AlertMapper;
 import com.damlink.geo.messaging.event.StockLevelCriticalPayload;
 import com.damlink.geo.repository.AlertRecipientRepository;
 import com.damlink.geo.repository.EmergencyAlertRepository;
+import com.damlink.geo.security.CurrentUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -43,14 +44,17 @@ public class AlertService {
     private final NearbyDonorService nearbyDonorService;
     private final GeoProperties properties;
     private final Clock clock;
+    private final CurrentUser currentUser;
 
     public AlertService(EmergencyAlertRepository alerts, AlertRecipientRepository recipients,
-                        NearbyDonorService nearbyDonorService, GeoProperties properties, Clock clock) {
+                        NearbyDonorService nearbyDonorService, GeoProperties properties, Clock clock,
+                        CurrentUser currentUser) {
         this.alerts = alerts;
         this.recipients = recipients;
         this.nearbyDonorService = nearbyDonorService;
         this.properties = properties;
         this.clock = clock;
+        this.currentUser = currentUser;
     }
 
     /**
@@ -124,13 +128,22 @@ public class AlertService {
         return AlertMapper.toResponse(saved);
     }
 
-    /** /geo/alerts/me : alertes OPEN dont le donneur est destinataire ; liste vide si username absent. */
+    /**
+     * /geo/alerts/me (contrôle de propriété, contrat §4) : alertes OPEN dont le donneur connecté est
+     * destinataire. L'identité vient uniquement du claim preferred_username du jeton, jamais d'un
+     * paramètre. Claim absent → liste vide (log WARN). Le statut est filtré par la requête puis
+     * revérifié ici : une alerte CLOSED n'est jamais renvoyée au donneur.
+     */
     @Transactional(readOnly = true)
-    public List<MyAlertResponse> myAlerts(String username) {
+    public List<MyAlertResponse> myAlerts() {
+        String username = currentUser.username();
         if (username == null || username.isBlank()) {
+            log.warn("/geo/alerts/me : claim preferred_username absent du jeton (sub={}) : liste vide", currentUser.id());
             return List.of();
         }
         return recipients.findByUsernameAndAlertStatus(username, AlertStatus.OPEN).stream()
+                .filter(r -> r.getAlert().getStatus() == AlertStatus.OPEN)
+                .filter(r -> username.equals(r.getKeycloakUsername()))
                 .map(AlertMapper::toMyAlert)
                 .toList();
     }

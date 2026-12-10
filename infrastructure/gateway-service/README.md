@@ -34,6 +34,21 @@ Contrôles : `/actuator/health`, `/actuator/gateway/routes` (8 routes). IntelliJ
 
 Aucun `StripPrefix` : les services exposent eux-mêmes `/api/v1/...`. Tant qu'un service n'est pas inscrit dans Eureka, sa route répond 401 sans jeton et 503 avec un jeton valide.
 
+## Délai de découverte (valeurs de développement)
+Avec les valeurs par défaut, un service qui vient de démarrer reste en 503 derrière la Gateway pendant environ 30 s (constaté en I-4) : le serveur Eureka rafraîchit son cache de réponses toutes les 30 s, la Gateway relit le registre toutes les 30 s et le cache du LoadBalancer garde la liste des instances 35 s. Réglages de développement :
+
+| Où | Propriété | Valeur | Défaut |
+|---|---|---|---|
+| Gateway (`application.properties`) | `eureka.client.registry-fetch-interval-seconds` | 5 | 30 |
+| Gateway (`application.properties`) | `spring.cloud.loadbalancer.cache.ttl` | `5s` | `35s` |
+| Services (`config-repo/application.properties`) | `eureka.instance.lease-renewal-interval-in-seconds` | 5 | 30 |
+| Services (`config-repo/application.properties`) | `eureka.client.registry-fetch-interval-seconds` | 5 | 30 (clients Feign) |
+| Eureka (`eureka-server/application.properties`) | `eureka.server.use-read-only-response-cache` | `false` | `true` (cache rafraîchi toutes les 30 s) |
+
+Mesure I-5 (Gateway démarrée d'abord, puis template-service, requête avec jeton) : avec les seuls réglages client, **19,8 s** entre « Started TemplateServiceApplication » et le premier 200 ; avec en plus le réglage du serveur Eureka, **1,5 s**. Sans jeton, la Gateway répond 401 avant tout routage : le délai ne se voit qu'avec un jeton valide (503 → 200).
+
+Le nom `spring.cloud.loadbalancer.cache.ttl` a été vérifié dans les métadonnées de `spring-cloud-loadbalancer` 4.3.0 (Spring Cloud 2025.0.0). Mesure : `docs/verification/infrastructure/I-5-decouverte.txt`. Ces valeurs multiplient le trafic vers Eureka : à remettre aux valeurs par défaut hors développement (guide §7.3).
+
 ## Choix techniques
 - **Starter** : `spring-cloud-starter-gateway-server-webflux` (nom en Spring Cloud 2025.0.0, identique à la Gateway de l'atelier ; confirmé par la compilation et le démarrage). Pas de `spring-boot-starter-web`.
 - **Préfixe des propriétés** : `spring.cloud.gateway.server.webflux.*` (routes et `globalcors`). L'ancien préfixe `spring.cloud.gateway.*` serait ignoré en silence ; le chargement des 8 routes a été vérifié par `/actuator/gateway/routes`.

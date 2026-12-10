@@ -1,0 +1,57 @@
+# S-1 stock-service - .\mvnw.cmd clean test (2026-12-10)
+# Profil test : H2 en memoire, Config Server / Eureka desactives, JwtDecoder et RabbitTemplate simules.
+# Aucune tentative de connexion aux ports 8888, 8761, 8089, 5672, 3306 dans le log (seule occurrence de "DiscoveryClient" : message de configuration du client Eureka, desactive).
+
+[INFO] Running com.damlink.stock.concurrency.ConcurrentReservationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 17.26 s -- in com.damlink.stock.concurrency.ConcurrentReservationTest
+[INFO] Running com.damlink.stock.controller.CenterControllerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.430 s -- in com.damlink.stock.controller.CenterControllerTest
+[INFO] Running com.damlink.stock.controller.OrderControllerTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.972 s -- in com.damlink.stock.controller.OrderControllerTest
+[INFO] Running com.damlink.stock.controller.UnitControllerTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.516 s -- in com.damlink.stock.controller.UnitControllerTest
+[INFO] Running com.damlink.stock.job.UnitExpiryJobTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.144 s -- in com.damlink.stock.job.UnitExpiryJobTest
+[INFO] Running com.damlink.stock.repository.RepositoryTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.129 s -- in com.damlink.stock.repository.RepositoryTest
+[INFO] Running com.damlink.stock.service.MovementRecorderTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.217 s -- in com.damlink.stock.service.MovementRecorderTest
+[INFO] Running com.damlink.stock.service.OrderServiceTest
+[INFO] Running com.damlink.stock.service.OrderServiceTest$Read
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.527 s -- in com.damlink.stock.service.OrderServiceTest$Read
+[INFO] Running com.damlink.stock.service.OrderServiceTest$CancelRejectRelease
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.081 s -- in com.damlink.stock.service.OrderServiceTest$CancelRejectRelease
+[INFO] Running com.damlink.stock.service.OrderServiceTest$Deliver
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.damlink.stock.service.OrderServiceTest$Deliver
+[INFO] Running com.damlink.stock.service.OrderServiceTest$Reserve
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.damlink.stock.service.OrderServiceTest$Reserve
+[INFO] Running com.damlink.stock.service.OrderServiceTest$Create
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.037 s -- in com.damlink.stock.service.OrderServiceTest$Create
+[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.694 s -- in com.damlink.stock.service.OrderServiceTest
+[INFO] Running com.damlink.stock.service.OrderStatusPolicyTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.111 s -- in com.damlink.stock.service.OrderStatusPolicyTest
+[INFO] Running com.damlink.stock.service.StockClockTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.damlink.stock.service.StockClockTest
+[INFO] Running com.damlink.stock.service.StockLevelMonitorTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.149 s -- in com.damlink.stock.service.StockLevelMonitorTest
+[INFO] Running com.damlink.stock.service.UnitServiceTest
+[INFO] Running com.damlink.stock.service.UnitServiceTest$Read
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in com.damlink.stock.service.UnitServiceTest$Read
+[INFO] Running com.damlink.stock.service.UnitServiceTest$Entry
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.damlink.stock.service.UnitServiceTest$Entry
+[INFO] Running com.damlink.stock.service.UnitServiceTest$Expiry
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.damlink.stock.service.UnitServiceTest$Expiry
+[INFO] Running com.damlink.stock.service.UnitServiceTest$Destroy
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in com.damlink.stock.service.UnitServiceTest$Destroy
+[INFO] Running com.damlink.stock.service.UnitServiceTest$LiftQuarantine
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.025 s -- in com.damlink.stock.service.UnitServiceTest$LiftQuarantine
+[INFO] Running com.damlink.stock.service.UnitServiceTest$Quarantine
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.damlink.stock.service.UnitServiceTest$Quarantine
+[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.140 s -- in com.damlink.stock.service.UnitServiceTest
+[INFO] Running com.damlink.stock.service.UnitStatusPolicyTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.047 s -- in com.damlink.stock.service.UnitStatusPolicyTest
+[INFO] Running com.damlink.stock.StockServiceApplicationTests
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.079 s -- in com.damlink.stock.StockServiceApplicationTests
+[INFO] Tests run: 134, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  34.265 s

@@ -1,6 +1,8 @@
 # DamLink — Guide de développement des microservices
 
 > Version 1.0 — 08/12/2026 — validée par le chef d'équipe ; à présenter à l'équipe.
+> v1.2 — 09/12/2026 — MS6 `quality-service` retiré du périmètre : 3 appels synchrones, 8 événements, scénario final sans MS6.
+> v1.1 — 09/12/2026 — profil de test, annexes alignées sur le modèle `services/_template-service`, délais Eureka de développement, arrêt propre des services H2 (voir l'historique en fin de document).
 > Référence fonctionnelle : document « DamLink — Conception des microservices » (fiches MS1 à MS7, événements, résilience).
 > Ce guide reprend la méthode, les conventions et l'architecture des ateliers AWD (Workshops 1 à 6) et les applique au mini-projet.
 
@@ -59,7 +61,7 @@ Chaque membre doit pouvoir développer son microservice **seul**, en suivant ce 
 | MS3 | `lab-service` — Laboratoire | _à attribuer_ | H2 (fichier) | 8083 | LAB-SERVICE | `/api/v1/analyses/**` |
 | MS4 | `stock-service` — Stock | Amin (chef d'équipe) | MySQL `damlink_stock` | 8084 | STOCK-SERVICE | `/api/v1/units/**`, `/api/v1/orders/**`, `/api/v1/centers/**` |
 | MS5 | `transfusion-service` — Transfusion | _à attribuer_ | MySQL `damlink_transfusion` | 8085 | TRANSFUSION-SERVICE | `/api/v1/hospitals/**`, `/api/v1/patients/**`, `/api/v1/transfusions/**` |
-| MS6 | `quality-service` — Réclamations & Feedback | _à attribuer_ | MongoDB `damlink_quality` | 8086 | QUALITY-SERVICE | `/api/v1/complaints/**`, `/api/v1/feedbacks/**` |
+| ~~MS6~~ | ~~`quality-service` — Réclamations & Feedback~~ | **supprimé le 09/12** | ~~MongoDB `damlink_quality`~~ | ~~8086~~ | ~~QUALITY-SERVICE~~ | ~~`/api/v1/complaints/**`, `/api/v1/feedbacks/**`~~ |
 | MS7 | `geo-service` — Géo-urgence (commun) | _équipe, coordinateur à désigner_ | PostgreSQL + PostGIS `damlink_geo` | 8087 | GEO-SERVICE | `/api/v1/geo/**` |
 
 | Infrastructure | Port | Rôle |
@@ -271,6 +273,16 @@ Import côté service : `spring.config.import=optional:configserver:http://local
 - `eureka.client.healthcheck.enabled=true` : le vrai état de santé est publié dans Eureka (atelier 2).
 - `management.endpoints.web.exposure.include=health,info,metrics`, `management.endpoint.health.show-details=always`.
 - `info.app.name`, `info.app.description`, `info.app.owner` renseignés (dans les `.properties`, écrire les accents sous la forme `\u00e9` pour é, `\u00f4` pour ô, etc.).
+- **Délais de découverte (valeurs de développement)**. Par défaut, un service qui vient de démarrer reste injoignable par la Gateway pendant environ 30 s (503, constaté en I-4) : le serveur Eureka ne rafraîchit son cache de réponses que toutes les 30 s, le client Eureka relit le registre toutes les 30 s et le cache du LoadBalancer garde la liste des instances 35 s. En développement, on réduit ces délais :
+  - `config-repo/application.properties` (tous les services) : `eureka.instance.lease-renewal-interval-in-seconds=5` et `eureka.client.registry-fetch-interval-seconds=5` ;
+  - `gateway-service/application.properties` : `eureka.client.registry-fetch-interval-seconds=5` et `spring.cloud.loadbalancer.cache.ttl=5s` (nom vérifié dans les métadonnées de Spring Cloud 2025.0.0) ;
+  - `eureka-server/application.properties` : `eureka.server.use-read-only-response-cache=false` (sans lui, les réglages précédents ne suffisent pas : 19,8 s mesurées en I-5, contre 1,5 s avec).
+
+  Résultat mesuré en I-5 : voir `docs/verification/infrastructure/I-5-decouverte.txt`. Ne pas reprendre ces valeurs en production (trafic de renouvellement multiplié par 6). Ne pas les redéfinir dans le `application.properties` local d'un service.
+
+### 7.4 Fichiers `.properties` écrits par un outil
+
+Un fichier `.properties` écrit par un outil (Claude, script, éditeur mal configuré) doit être vérifié : **aucun caractère non ASCII** (`grep -nP '[^\x00-\x7F]' src/main/resources/*.properties src/test/resources/*.properties` ne doit rien afficher), accents en `\uXXXX`.
 
 ---
 
@@ -278,10 +290,12 @@ Import côté service : `spring.config.import=optional:configserver:http://local
 
 | Base | Services | Règles |
 |---|---|---|
-| H2 | MS1, MS2, MS3 | Mode **fichier** (`jdbc:h2:file:./data/<service>`) pour garder les données entre deux démarrages ; console H2 sur `/h2-console` en profil `dev` uniquement |
+| H2 | MS1, MS2, MS3 | Mode **fichier** (`jdbc:h2:file:./data/<service>;MODE=MySQL;DB_CLOSE_ON_EXIT=TRUE`) pour garder les données entre deux démarrages ; console H2 sur `/h2-console` en profil `dev` uniquement |
 | MySQL | MS4, MS5 | Une base par service ; `spring.jpa.hibernate.ddl-auto=update` en développement ; utilisateur `root` sans mot de passe sur XAMPP, valeur surchargée par `application.local.properties` si besoin |
 | MongoDB | MS6 | Base `damlink_quality` ; index déclarés avec `@Indexed` / `@CompoundIndex` et `spring.data.mongodb.auto-index-creation=true` |
 | PostgreSQL + PostGIS | MS7 | Base `damlink_geo` ; colonnes `geography(Point,4326)` ; Hibernate Spatial |
+
+> **Services H2 : arrêt propre et dossier de lancement.** Arrêter un service H2 proprement (bouton Stop d'IntelliJ ou Ctrl+C), jamais par kill du processus : H2 peut perdre les dernières écritures (lignes disparues constatées en I-4 après un arrêt brutal). `DB_CLOSE_ON_EXIT=TRUE` (valeur par défaut de H2, écrite explicitement dans l'URL) ferme la base à l'arrêt de la JVM. Lancer le service depuis son propre dossier (*Working directory* de la configuration Run IntelliJ = `$MODULE_WORKING_DIR$`, ou `mvnw` lancé dans `services/<service>`) pour que `./data` désigne toujours le même dossier : sinon une base vide est créée ailleurs et les données semblent perdues.
 
 Règles communes :
 
@@ -316,7 +330,8 @@ Exceptions communes, à recopier dans `exception/` :
 | `ForbiddenOperationException` | 403 (ressource d'un autre utilisateur) |
 | `RemoteServiceUnavailableException` | 503 |
 | `RemoteAccessDeniedException` | 401 / 403 relayé tel quel |
-| `MethodArgumentNotValidException` (Spring) | 400 avec la liste des champs invalides |
+| `MethodArgumentNotValidException` (Spring) | 400, `code` `VALIDATION_ERROR`, propriété `errors` = liste `{field, message}` |
+| `HttpMessageNotReadableException` (Spring) | 400, `code` `MALFORMED_JSON` (corps absent ou JSON mal formé) |
 
 `code` est une constante stable (`SLOT_FULL`, `INVALID_STATUS_TRANSITION`, `UNIT_ALREADY_RESERVED`) que le front utilise pour afficher un message.
 
@@ -335,6 +350,8 @@ Le script `keycloak/setup-realm.cmd`, rejouable, crée :
   - `damlink-gateway` : confidentiel, Service accounts, pour les tests Client Credentials.
 - **Mapper** : attribut utilisateur `hospitalId` → claim `hospital_id` dans le jeton.
 - **Utilisateurs de démonstration**, un par rôle : `donor1`, `donor2`, `agent1`, `lab1`, `stock1`, `hospital1` (`hospitalId=1`), `hospital2`, `quality1`, `admin1`. Les mots de passe sont dans `keycloak/README.md` et marqués « démo uniquement ».
+- **Mauvais mot de passe** sur le endpoint de jeton : Keycloak répond **400** `{"error":"invalid_grant"}` (RFC 6749 §5.2), et non 401. C'est le comportement attendu ; le 401 est réservé aux appels d'API sans jeton valide.
+- Collection Postman des vérifications de l'infrastructure (jetons des 9 utilisateurs, routes Gateway) : `docs/postman/infrastructure.postman_collection.json`.
 
 ### 10.2 Chaque microservice est un *resource server*
 
@@ -360,15 +377,13 @@ Le jeton de l'utilisateur est relayé par Feign (annexe A6). Un endpoint « inte
 
 ## 11. Communication synchrone
 
-### 11.1 Les 5 appels prévus (conception, section 5)
+### 11.1 Les 3 appels prévus (conception, section 5, sans MS6 supprimé le 09/12)
 
 | Appelant → appelé | Endpoint | Repli si l'appelé est en panne |
 |---|---|---|
 | MS2 → MS1 | `GET /api/v1/donors/{id}/eligibility` | Rendez-vous créé « en attente de vérification » |
 | MS4 → MS5 | `GET /api/v1/hospitals/{id}` | Commande refusée, 503 |
 | MS5 → MS4 | `GET /api/v1/units/{code}` | Transfusion refusée, 503 |
-| MS6 → MS2 | `GET /api/v1/appointments/{id}` | Réclamation enregistrée « à vérifier » |
-| MS6 → MS4 | `GET /api/v1/orders/{id}` | Réclamation enregistrée « à vérifier » |
 
 Aucun autre appel synchrone sans accord de l'équipe.
 
@@ -410,20 +425,18 @@ Aucun autre appel synchrone sans accord de l'équipe.
 
 Le contenu exact de chaque `payload` est défini dans `docs/contracts/events.md` par le producteur, **avant** que le consommateur commence. Règle d'évolution : on ajoute des champs, on n'en retire ni n'en renomme jamais sans passer par `version: 2`.
 
-### 12.3 Les 10 événements
+### 12.3 Les 8 événements
 
 | Événement | Producteur | Consommateurs |
 |---|---|---|
 | `donor.registered`, `donor.updated` | MS1 | MS7 |
 | `donor.eligibility.changed` | MS1 | MS7 |
-| `donation.collected` | MS2 | MS3, MS1, MS6 |
+| `donation.collected` | MS2 | MS3, MS1 |
 | `bag.qualified` | MS3 | MS4 |
 | `bag.rejected` | MS3 | MS1 |
 | `stock.level.critical` | MS4 | MS7 |
-| `order.delivered` | MS4 | MS6 |
 | `transfusion.recorded` | MS5 | MS4 |
 | `transfusion.reaction.reported` | MS5 | MS3, MS1 |
-| `complaint.unit.reported` | MS6 | MS4 |
 
 ### 12.4 Fiabilité
 
@@ -447,19 +460,40 @@ Le contenu exact de chaque `payload` est défini dans `docs/contracts/events.md`
 | Producteur | `@MockitoBean RabbitTemplate` ou `EventPublisher` | Le bon événement est publié, et seulement après succès |
 | Client Feign | `@MockitoBean` du client | Comportement de repli quand le client lève une exception |
 
-### 13.2 Profil de test (`src/test/resources/application.properties`)
+### 13.2 Profil de test (`application-test.properties` + `@ServiceIntegrationTest`)
+
+**Ne jamais créer `src/test/resources/application.properties`** : dans le classpath de test, il **remplace** celui de `src/main`, et le test tourne alors sans la vraie configuration (routes, `problemdetails`, `info.app.*`…) sans que rien ne le signale (problème rencontré en I-1+I-2). À la place :
+
+`src/test/resources/application-test.properties`, qui ne fait que **surcharger** `src/main` :
 
 ```properties
 eureka.client.enabled=false
 spring.cloud.config.enabled=false
 spring.config.import=
 spring.rabbitmq.listener.simple.auto-startup=false
-spring.datasource.url=jdbc:h2:mem:testdb;MODE=MySQL
+spring.datasource.url=jdbc:h2:mem:testdb;MODE=MySQL;DB_CLOSE_DELAY=-1
 spring.jpa.hibernate.ddl-auto=create-drop
 ```
 
-- `JwtDecoder` remplacé par un `@MockitoBean` : les tests passent sans Keycloak.
-- MongoDB : `de.flapdoodle.embed:de.flapdoodle.embed.mongo.spring3x` (MongoDB embarqué) pour MS6.
+et la méta-annotation `src/test/java/com/damlink/<module>/support/ServiceIntegrationTest.java` (copiée du modèle), posée sur chaque classe de test qui démarre Spring :
+
+```java
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@SpringBootTest(properties = {"spring.cloud.config.enabled=false", "eureka.client.enabled=false"})
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@MockitoBean(types = {JwtDecoder.class, RabbitTemplate.class})
+public @interface ServiceIntegrationTest {}
+```
+
+- `spring.cloud.config.enabled=false` est **aussi** dans l'annotation : `spring.config.import` est résolu pendant l'amorçage, avant les fichiers de profil ; avec le seul fichier de profil, le test tente encore `http://localhost:8888` (vérifié en I-4). Les propriétés en ligne de `@SpringBootTest` sont visibles dès l'amorçage.
+- `JwtDecoder` simulé : les tests passent sans Keycloak, les jetons sont fournis par `jwt()` de spring-security-test.
+- `RabbitTemplate` simulé : aucune connexion à RabbitMQ ; un test de producteur injecte `RabbitTemplate` (le mock) et vérifie `convertAndSend`. Les mocks sont remis à zéro après chaque test, et toutes les classes annotées partagent le même contexte.
+- Un test prouve que la configuration principale est chargée (par exemple `info.app.name` lu dans l'`Environment`).
+- Après le passage d'un ancien `application.properties` de test à `application-test.properties`, lancer **une fois** `mvnw clean test` : la copie périmée dans `target/test-classes` masquerait encore `src/main`.
+- Services d'infrastructure : même règle avec `@ActiveProfiles("test")` (Config Server : `@ActiveProfiles({"native", "test"})`, car `@ActiveProfiles` remplace `spring.profiles.active` de `src/main`).
+- MongoDB : `de.flapdoodle.embed:de.flapdoodle.embed.mongo.spring3x` (MongoDB embarqué) pour MS6 ; retirer alors les lignes `datasource`/`jpa` du profil de test.
 - PostGIS : tests de repository sous le profil `it`, contre la base locale. Les autres tests utilisent des mocks.
 - **`mvn test` doit passer sans aucun autre service démarré.**
 
@@ -579,12 +613,12 @@ Un microservice est terminé quand **toutes** les cases sont cochées :
 ### 19.3 Scénario de bout en bout (démonstration finale)
 
 1. `donor1` prend rendez-vous (MS2 → MS1, éligibilité).
-2. `agent1` enregistre le prélèvement → `donation.collected` (MS3 crée l'analyse, MS1 recalcule l'éligibilité, MS6 crée une invitation).
+2. `agent1` enregistre le prélèvement → `donation.collected` (MS3 crée l'analyse, MS1 recalcule l'éligibilité).
 3. `lab1` saisit les résultats et qualifie la poche → `bag.qualified` (MS4 met l'unité en stock).
-4. `hospital1` commande → `stock1` réserve puis délivre → `order.delivered` (MS6 invite l'hôpital à donner son avis).
+4. `hospital1` commande 2 poches O_NEG → `stock1` réserve (FEFO) puis délivre ; les unités passent `DELIVERED` au nom de l'hôpital 1.
 5. `hospital1` enregistre la transfusion (MS5 → MS4) → `transfusion.recorded`.
-6. `hospital1` dépose un avis à 1/5 → réclamation créée automatiquement → `quality1` la traite et la résout → invitation à noter le traitement.
-7. Le stock O- passe sous le seuil → `stock.level.critical` → MS7 crée une alerte, que `donor2` voit (`/geo/alerts/me`).
+6. `stock1` met en quarantaine une unité suspecte (`PATCH /units/{code}/status`), puis la détruit ou lève la quarantaine ; chaque geste est visible dans `/units/{code}/movements`.
+7. La réservation de l'étape 4 fait passer le stock O_NEG de Tunis sous le seuil → `stock.level.critical` → MS7 crée une alerte, que `donor1` (O_NEG, près de Tunis) voit (`/geo/alerts/me`) ; `donor2` (A_POS) ne la voit pas.
 
 ---
 
@@ -593,6 +627,8 @@ Un microservice est terminé quand **toutes** les cases sont cochées :
 Les modèles ci-dessous seront regroupés dans `services/_template-service`. Remplacez `stock` / `Stock` par votre module.
 
 ### A1. `pom.xml` (extraits)
+
+Le `pom.xml` complet (commentaires MySQL / MongoDB / PostGIS, Lombok) est dans `services/_template-service`.
 
 ```xml
 <parent>
@@ -609,6 +645,7 @@ Les modèles ci-dessous seront regroupés dans `services/_template-service`. Rem
 <properties>
   <java.version>17</java.version>
   <spring-cloud.version>2025.0.0</spring-cloud.version>
+  <springdoc.version>2.8.13</springdoc.version>
 </properties>
 
 <dependencies>
@@ -617,7 +654,10 @@ Les modèles ci-dessous seront regroupés dans `services/_template-service`. Rem
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
   <!-- Persistance : starter-data-jpa + h2 / mysql-connector-j / postgresql + hibernate-spatial, ou starter-data-mongodb -->
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>
-  <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId><scope>runtime</scope></dependency>
+  <!-- H2 en runtime (MS1-MS3) : aussi au classpath de test. MySQL (MS4, MS5) : mysql-connector-j en runtime + h2 en test -->
+  <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>runtime</scope></dependency>
+  <!-- Lombok : entités uniquement (§6.1) ; déclaré aussi dans annotationProcessorPaths du maven-compiler-plugin -->
+  <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><optional>true</optional></dependency>
   <!-- Sécurité -->
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-oauth2-resource-server</artifactId></dependency>
@@ -628,13 +668,12 @@ Les modèles ci-dessous seront regroupés dans `services/_template-service`. Rem
   <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-starter-circuitbreaker-resilience4j</artifactId></dependency>
   <!-- Messages -->
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-amqp</artifactId></dependency>
-  <!-- Documentation (version compatible Boot 3.5 à confirmer au moment de l'ajout) -->
-  <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-ui</artifactId><version>2.8.13</version></dependency>
+  <!-- Documentation : springdoc 2.8.13, vérifié avec Boot 3.5.6 en I-4 (la lignée 3.x vise Boot 4) -->
+  <dependency><groupId>org.springdoc</groupId><artifactId>springdoc-openapi-starter-webmvc-ui</artifactId><version>${springdoc.version}</version></dependency>
   <!-- Tests -->
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
   <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
   <dependency><groupId>org.springframework.amqp</groupId><artifactId>spring-rabbit-test</artifactId><scope>test</scope></dependency>
-  <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
 </dependencies>
 
 <dependencyManagement>
@@ -712,8 +751,18 @@ resilience4j.timelimiter.configs.default.timeout-duration=4s
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    /** Console H2 : profil dev uniquement, sans jeton, frames de même origine. Retirer pour MySQL/Mongo/PostGIS. */
+    @Bean @Profile("dev") @Order(1)
+    SecurityFilterChain h2ConsoleFilterChain(HttpSecurity http) throws Exception {
+        http.securityMatcher("/h2-console/**")
+            .csrf(csrf -> csrf.disable())
+            .headers(h -> h.frameOptions(f -> f.sameOrigin()))
+            .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+        return http.build();
+    }
+
+    @Bean @Order(2)
+    SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -760,6 +809,10 @@ public class CurrentUser {
         return jwt().getSubject();
     }
 
+    public String username() {                 // claim "preferred_username"
+        return jwt().getClaimAsString("preferred_username");
+    }
+
     public Optional<Long> hospitalId() {       // claim "hospital_id" (mapper Keycloak)
         Object value = jwt().getClaims().get("hospital_id");
         return value == null ? Optional.empty() : Optional.of(Long.valueOf(value.toString()));
@@ -768,6 +821,12 @@ public class CurrentUser {
     public boolean hasRole(String role) {
         return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_" + role));
+    }
+
+    public List<String> roles() {              // rôles de realm sans le préfixe ROLE_
+        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority).filter(a -> a.startsWith("ROLE_"))
+                .map(a -> a.substring(5)).sorted().toList();
     }
 
     private Jwt jwt() {
@@ -817,8 +876,10 @@ public class BusinessRuleException extends RuntimeException {
     public String getCode() { return code; }
 }
 
+/** Étend ResponseEntityExceptionHandler : remplace le gestionnaire Problem Details de Boot (ordre 0),
+ *  qui sinon passerait avant celui-ci pour les exceptions MVC et ignorerait nos codes. */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     ProblemDetail notFound(ResourceNotFoundException ex) {
@@ -845,6 +906,32 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service indisponible", ex.getMessage(), "REMOTE_UNAVAILABLE");
     }
 
+    @ExceptionHandler(RemoteAccessDeniedException.class)       // 401 / 403 de l'appelé, relayé tel quel
+    ProblemDetail remoteAccessDenied(RemoteAccessDeniedException ex) {
+        HttpStatus status = ex.getStatus() == 401 ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
+        return problem(status, "Accès refusé par le service appelé", ex.getMessage(), "REMOTE_ACCESS_DENIED");
+    }
+
+    @Override                                                  // 400 + liste des champs invalides
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex, HttpHeaders headers,
+                                                                  HttpStatusCode status, WebRequest request) {
+        List<Map<String, String>> errors = ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> Map.of("field", fe.getField(),
+                        "message", fe.getDefaultMessage() == null ? "invalide" : fe.getDefaultMessage()))
+                .toList();
+        ProblemDetail pd = problem(HttpStatus.BAD_REQUEST, "Requête invalide", "Un ou plusieurs champs sont invalides", "VALIDATION_ERROR");
+        pd.setProperty("errors", errors);
+        return handleExceptionInternal(ex, pd, headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    @Override                                                  // corps absent ou JSON mal formé
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex, HttpHeaders headers,
+                                                                  HttpStatusCode status, WebRequest request) {
+        ProblemDetail pd = problem(HttpStatus.BAD_REQUEST, "Requête invalide",
+                "Le corps de la requête est absent ou n'est pas un JSON valide", "MALFORMED_JSON");
+        return handleExceptionInternal(ex, pd, headers, HttpStatus.BAD_REQUEST, request);
+    }
+
     private ProblemDetail problem(HttpStatus status, String title, String detail, String code) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, detail);
         pd.setTitle(title);
@@ -855,6 +942,8 @@ public class GlobalExceptionHandler {
 ```
 
 `AccessDeniedException` (levée par `@PreAuthorize`) n'est **pas** attrapée ici : Spring Security la transforme en 403.
+
+`RemoteAccessDeniedException(int status)` porte le statut de l'appelé (`getStatus()`). Code complet (avec `ForbiddenOperationException`, `RemoteServiceUnavailableException`) : `services/_template-service/.../exception/`.
 
 ### A6. Feign, relais du jeton et Resilience4j
 
@@ -881,6 +970,8 @@ public class TransfusionClientFallback implements FallbackFactory<TransfusionCli
     }
 }
 ```
+
+Dans le modèle, l'exemple est commenté dans `client/ExampleRemoteClient.java` (la `FallbackFactory` y est une classe imbriquée `Fallback`), avec le mode d'emploi en tête du fichier.
 
 Avec le circuit breaker activé, le fallback reçoit aussi les 4xx de l'appelé : c'est pour cela que la `FallbackFactory` distingue 404 et 401/403 de la vraie panne. Si une 404 ou une 401/403 ne doit pas compter comme un échec du circuit, configurez `resilience4j.circuitbreaker.configs.default.ignore-exceptions` (à valider pendant la phase 6 du premier service et à reporter ici).
 
@@ -912,7 +1003,7 @@ public class RabbitMQConfig {
 
     @Bean TopicExchange eventsExchange() { return new TopicExchange(EXCHANGE, true, false); }
     @Bean DirectExchange deadLetterExchange() { return new DirectExchange(DLX, true, false); }
-    @Bean MessageConverter jsonConverter(ObjectMapper mapper) { return new Jackson2JsonMessageConverter(mapper); }
+    @Bean MessageConverter jsonMessageConverter(ObjectMapper mapper) { return new Jackson2JsonMessageConverter(mapper); }
 
     // Une file par événement consommé, par exemple dans stock-service :
     public static final String Q_BAG_QUALIFIED = "stock-service.bag.qualified";
@@ -991,17 +1082,15 @@ public class BagQualifiedConsumer {
 }
 ```
 
-Le type générique du paramètre (`EventEnvelope<BagQualifiedPayload>`) est résolu par le `Jackson2JsonMessageConverter` grâce à la signature de la méthode. Vérifiez-le dans le test du consommateur ; à défaut, recevez un `EventEnvelope<JsonNode>` et convertissez le `payload` avec l'`ObjectMapper`.
+Le type générique du paramètre (`EventEnvelope<BagQualifiedPayload>`) est résolu par le `Jackson2JsonMessageConverter` grâce à la signature de la méthode, **même sans en-tête `__TypeId__`** (message publié par un autre service ou depuis la console RabbitMQ) : vérifié en I-4 (test `jsonConverter_resolvesGenericEnvelopeFromListenerSignature` du modèle et publication réelle). Aucun passage par `EventEnvelope<JsonNode>` n'est nécessaire.
 
 ### A8. Test de contrôleur avec rôles
 
 ```java
-@SpringBootTest
-@AutoConfigureMockMvc
+@ServiceIntegrationTest          // §13.2 : profil test, MockMvc, JwtDecoder et RabbitTemplate simulés
 class OrderControllerTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean JwtDecoder jwtDecoder;
     @MockitoBean TransfusionClient transfusionClient;
 
     @Test
@@ -1062,5 +1151,13 @@ Prérequis : <base>, RabbitMQ, Keycloak, Eureka, Config Server.
 ```
 
 ---
+
+## Historique des changements
+
+| Version | Date | Changements |
+|---|---|---|
+| 1.0 | 08/12/2026 | Version initiale |
+| 1.1 | 09/12/2026 | Phase I-4 (modèle `services/_template-service`) : §7.4 vérification ASCII des `.properties` ; §9 codes `VALIDATION_ERROR` et `MALFORMED_JSON` ; §13.2 réécrit (`application-test.properties` + `@ServiceIntegrationTest`, plus jamais d'`application.properties` de test) ; A1 H2 runtime, Lombok, springdoc 2.8.13 confirmée ; A3 chaîne console H2 en profil dev, `CurrentUser.username()` et `roles()` ; A5 `GlobalExceptionHandler` étend `ResponseEntityExceptionHandler`, validation, JSON illisible, `RemoteAccessDeniedException` ; A6 renvoi vers l'exemple du modèle ; A7 désérialisation générique confirmée ; A8 `@ServiceIntegrationTest`. Phase I-5 (livraison de l'infrastructure v1) : §7.3 délais de découverte de développement (`lease-renewal-interval-in-seconds=5`, `registry-fetch-interval-seconds=5`, `spring.cloud.loadbalancer.cache.ttl=5s` sur la Gateway, `use-read-only-response-cache=false` sur le serveur Eureka) ; §8 URL H2 avec `DB_CLOSE_ON_EXIT=TRUE`, arrêt propre des services H2 et *Working directory* ; mauvais mot de passe Keycloak = 400 `invalid_grant` (RFC 6749), et non 401 |
+| 1.2 | 09/12/2026 | Décision d'équipe : MS6 `quality-service` supprimé. §2.1 ligne MS6 barrée ; §11.1 appels MS6 → MS2 et MS6 → MS4 retirés (3 appels) ; §12.3 8 événements (`order.delivered`, `complaint.unit.reported` retirés, MS6 retiré de `donation.collected`) ; §19.3 étapes 4 et 6 sans MS6, étape 7 avec `donor1` |
 
 *Toute modification de ce guide passe par une PR relue par le chef d'équipe et annoncée à toute l'équipe.*

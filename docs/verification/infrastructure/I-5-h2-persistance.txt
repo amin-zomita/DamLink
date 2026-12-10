@@ -1,0 +1,36 @@
+Phase I-5 - persistance H2 fichier après un arrêt propre (09/12/2026)
+URL : jdbc:h2:file:./data/template-service;MODE=MySQL;DB_CLOSE_ON_EXIT=TRUE
+Service lancé par .\mvnw.cmd spring-boot:run depuis services\_template-service (./data = toujours le même dossier).
+Jeton admin1 remplacé par ***.
+
+1. Création via la Gateway
+   POST http://localhost:8090/api/v1/template/samples (Bearer ***, corps UTF-8 depuis un fichier)
+   -> HTTP/1.1 201 Created ; Location: /api/v1/template/samples/33
+   {"id":33,"name":"verification-I5-h2","description":"Sample cree avant arret propre (verification I-5)",...}
+   Remarque : l'identifiant saute de 1 à 33. Une séquence H2 réserve ses valeurs par blocs de 32 ;
+   le saut trahit l'arrêt brutal précédent (kill, I-4), qui avait perdu le bloc en cours. Sans conséquence.
+
+2. Arrêt propre : Ctrl+C
+   Le service tournait dans une console cachée (pas de fenêtre où taper Ctrl+C). Méthode utilisée :
+   un petit script PowerShell s'attache à la console du processus mvnw (AttachConsole) et y envoie
+   CTRL_C_EVENT (GenerateConsoleCtrlEvent) : c'est exactement l'effet d'un Ctrl+C tapé dans la fenêtre.
+   Journal (21:51:36 envoi) :
+     HikariPool-1 - Shutdown initiated...
+     HikariPool-1 - Shutdown completed.
+     DiscoveryClient_TEMPLATE-SERVICE/localhost:template-service:8099 - deregister  status: 200
+     [INFO] BUILD SUCCESS
+   Port 8099 libéré. (La fenêtre cmd reste ensuite sur « Terminer le programme de commandes (O/N) ? »,
+   le service Java étant déjà arrêté.)
+
+3. Redémarrage (21:53:04, même dossier)
+   Started TemplateServiceApplication in 14.948 seconds
+   DataInitializer : Donnees de demonstration deja presentes : aucune insertion
+   GET /api/v1/template/samples/33 (Bearer ***) -> HTTP 200
+     {"id":33,"name":"verification-I5-h2","description":"Sample cree avant arret propre (verification I-5)",
+      "createdAt":"2026-12-09T20:51:24.564715Z"}
+   GET /api/v1/template/samples -> HTTP 200 : ids 1 et 33.
+
+Résultat : le sample créé avant l'arrêt propre est toujours présent après le redémarrage.
+Note : DB_CLOSE_ON_EXIT=TRUE est la valeur par défaut d'H2 ; elle est écrite dans l'URL pour être
+explicite. Ce qui protège réellement les données est l'arrêt propre (Stop d'IntelliJ ou Ctrl+C),
+jamais un kill du processus (guide §8, README du modèle).

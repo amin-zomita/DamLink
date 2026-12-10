@@ -1,0 +1,26 @@
+# G-2 verification 2 - cloture prealable des alertes OPEN du centre 1 laissees par G-1 - 2026-12-10T06:41:20Z
+# Jeton stock1 (STOCK_MANAGER) via la Gateway : *** (jamais enregistre)
+
+## GET http://localhost:8090/api/v1/geo/alerts?status=OPEN (avant)
+ alerte 5 centre 1 A_POS OPEN
+ alerte 4 centre 1 O_NEG OPEN
+
+## PATCH http://localhost:8090/api/v1/geo/alerts/4/status {"status":"CLOSED"} (stock1) - premier appel
+{"id":4,"centerId":1,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"O_NEG","compatibleGroups":["O_NEG"],"radiusKm":10.0,"availableUnits":4,"threshold":10,"status":"CLOSED","recipientCount":1,"createdAt":"2026-12-10T06:23:09.308680Z","closedAt":"2026-12-10T06:41:21.207924300Z"}
+HTTP 200
+## PATCH http://localhost:8090/api/v1/geo/alerts/4/status - second appel (attendu 409 INVALID_STATUS_TRANSITION)
+{"type":"about:blank","title":"Règle métier violée","status":409,"detail":"L'alerte 4 est deja CLOSED","instance":"/api/v1/geo/alerts/4/status","code":"INVALID_STATUS_TRANSITION"}
+HTTP 409
+
+## PATCH http://localhost:8090/api/v1/geo/alerts/5/status {"status":"CLOSED"} (stock1) - premier appel
+{"id":5,"centerId":1,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"A_POS","compatibleGroups":["A_POS","A_NEG","O_POS","O_NEG"],"radiusKm":10.0,"availableUnits":4,"threshold":10,"status":"CLOSED","recipientCount":2,"createdAt":"2026-12-10T06:23:21.825092Z","closedAt":"2026-12-10T06:41:21.567363200Z"}
+HTTP 200
+## PATCH http://localhost:8090/api/v1/geo/alerts/5/status - second appel (attendu 409 INVALID_STATUS_TRANSITION)
+{"type":"about:blank","title":"Règle métier violée","status":409,"detail":"L'alerte 5 est deja CLOSED","instance":"/api/v1/geo/alerts/5/status","code":"INVALID_STATUS_TRANSITION"}
+HTTP 409
+
+Remarque : l'alerte 5 (A_POS) est aussi cloturee pour que /alerts/me de donor1 ne montre que l'alerte O_NEG de la demonstration.
+
+## GET http://localhost:8090/api/v1/geo/alerts?status=OPEN (apres)
+{"content":[],"page":{"size":20,"number":0,"totalElements":0,"totalPages":0}}
+HTTP 200

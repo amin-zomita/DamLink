@@ -1,0 +1,27 @@
+# G-1 verifications 7 et 8 - 2026-12-10T06:23:53Z
+
+## 7. DLQ : stock.level.critical sans bloodGroup (g1-pub-critical-no-bloodgroup.json)
+{"routed":true}
+Extraits du journal (tentatives) :
+2026-12-10T07:23:53.365+01:00 c.d.g.m.c.StockLevelCriticalConsumer     : Evenement recu stock.level.critical 6a1f0c2e-1b7d-4c3e-9a10-000000000006
+2026-12-10T07:23:54.376+01:00 c.d.g.m.c.StockLevelCriticalConsumer     : Evenement recu stock.level.critical 6a1f0c2e-1b7d-4c3e-9a10-000000000006
+2026-12-10T07:23:56.384+01:00 c.d.g.m.c.StockLevelCriticalConsumer     : Evenement recu stock.level.critical 6a1f0c2e-1b7d-4c3e-9a10-000000000006
+2026-12-10T07:23:56.411+01:00 o.s.a.r.r.RejectAndDontRequeueRecoverer  : Retries exhausted for message (Body:'[B@3c0a99d8(byte[336])' MessageProperties [headers={}, contentType=application/json, contentLength=0, receivedDeliveryMo
+Caused by: com.damlink.geo.exception.BusinessRuleException: stock.level.critical : champ obligatoire absent : bloodGroup
+Nombre de tentatives (lignes Evenement recu pour cet eventId) : 3
+geo-service.stock.level.critical.dlq messages= 1
+Purge : DELETE .../geo-service.stock.level.critical.dlq/contents -> HTTP 204
+apres purge messages= 0
+
+## 8. Sans jeton via la Gateway
+GET http://localhost:8090/api/v1/geo/alerts -> HTTP 401
+GET http://localhost:8090/api/v1/geo/donors/nearby?lat=36.8&lon=10.1&bloodGroup=O_NEG -> HTTP 401
+GET http://localhost:8087/api/v1/geo/alerts (direct) -> HTTP 401
+
+## Complement : GET /geo/alerts/me (scenario de demonstration)
+donor1 :
+[{"alertId":5,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"A_POS","distanceKm":3.01,"createdAt":"2026-12-10T06:23:21.825092Z"},{"alertId":4,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"O_NEG","distanceKm":3.01,"createdAt":"2026-12-10T06:23:09.308680Z"}]
+HTTP 200
+donor2 :
+[{"alertId":5,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"A_POS","distanceKm":6.0,"createdAt":"2026-12-10T06:23:21.825092Z"}]
+HTTP 200

@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "content_type": "application/json",
+    "delivery_mode": 2
+  },
+  "routing_key": "donor.updated",
+  "payload": "{\"eventId\": \"6a1f0c2e-1b7d-4c3e-9a10-000000000005\", \"type\": \"donor.updated\", \"version\": 1, \"occurredAt\": \"2026-12-10T06:45:00Z\", \"source\": \"donor-service\", \"payload\": {\"donorId\": 2, \"keycloakUsername\": \"donor2\", \"bloodGroup\": \"A_POS\", \"latitude\": 36.8065, \"longitude\": 10.2488, \"eligible\": true, \"nextEligibleDate\": null, \"occurredAt\": \"2026-12-10T06:45:00Z\"}}",
+  "payload_encoding": "string"
+}

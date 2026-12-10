@@ -1,0 +1,16 @@
+package com.damlink.template.exception;
+
+/** Règle métier violée : 409, avec un code stable lu par le front (SLOT_FULL...). */
+public class BusinessRuleException extends RuntimeException {
+
+    private final String code;
+
+    public BusinessRuleException(String code, String message) {
+        super(message);
+        this.code = code;
+    }
+
+    public String getCode() {
+        return code;
+    }
+}

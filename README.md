@@ -1,7 +1,6 @@
 # DamLink — réseau de don de sang et de gestion des poches
 
-> **État : I-1+I-2 faits : Eureka, Config Server, Gateway.**
-> `infrastructure/` contient les trois composants exécutables (voir leur README) et `config-repo/` les paramètres communs et métier. Aucun microservice métier n'est encore exécutable. Preuves : `docs/verification/infrastructure/`.
+> **État : Infrastructure v1 prête (tag `infra-v1`).** Eureka, Config Server, Gateway, realm Keycloak `damlink` scripté, modèle de microservice [`services/_template-service`](services/_template-service/README.md), collection Postman et schéma d'architecture. Aucun microservice métier n'est encore exécutable : prochaine étape, la **phase 0 (contrats)** de chaque service. Preuves : [`docs/verification/infrastructure/`](docs/verification/infrastructure/README.md).
 
 DamLink suit le parcours d'une poche de sang, du donneur jusqu'au patient transfusé.
 Cinq microservices suivent les étapes de la poche : Donneurs, Collectes, Laboratoire, Stock et Transfusion.
@@ -23,34 +22,61 @@ Mini-projet AWD MT-41, équipe de 6 : Java 17, Spring Boot 3.5.6, Spring Cloud 2
 
 ## Infrastructure
 
-| Composant | Port | Rôle | Responsable |
+| Composant | Port | Rôle | URL de contrôle | Responsable |
+|---|---|---|---|---|
+| Eureka (`eureka-server`) | 8761 | Annuaire des services | http://localhost:8761 | Amin |
+| Config Server (`config-server`) | 8888 | Paramètres centralisés (`config-repo/`, profil native) | http://localhost:8888/stock-service/default | Amin |
+| Gateway (`gateway-service`) | 8090 | Point d'entrée unique : `http://localhost:8090/api/v1/...` | http://localhost:8090/actuator/health | Amin |
+| Keycloak 26 ([`keycloak/`](keycloak/README.md)) | 8089 | Realm `damlink`, 7 rôles de realm, clients `damlink-web` / `damlink-postman` / `damlink-gateway` | http://localhost:8089/realms/damlink | Amin |
+| RabbitMQ | 5672 / 15672 | Exchange topic `damlink.events`, DLX `damlink.events.dlx` | http://localhost:15672 | Amin |
+| MySQL (XAMPP) | 3306 | Bases `damlink_stock`, `damlink_transfusion` (MS4, MS5) | panneau XAMPP | — |
+| Front Angular (`damlink-web`) | 4200 | Interface des 7 rôles | http://localhost:4200 | équipe |
+| [`_template-service`](services/_template-service/README.md) | 8099 | Modèle de microservice à copier ; lancé seulement pour les vérifications | http://localhost:8099/actuator/health | Amin |
+
+Schéma et parcours d'une requête : [docs/architecture/infrastructure.md](docs/architecture/infrastructure.md).
+
+## Démarrage pas à pas (Windows)
+
+Chaque composant Spring se lance **depuis son propre dossier** avec `.\mvnw.cmd spring-boot:run` (PowerShell), une fenêtre par composant, ou par sa configuration Run IntelliJ « `<nom> :<port>` ». Arrêt : Ctrl+C dans la fenêtre ou Stop dans IntelliJ (jamais de kill pour un service H2, guide §8).
+
+| # | Composant | Commande | Contrôle |
 |---|---|---|---|
-| Eureka (`eureka-server`) | 8761 | Annuaire des services | Amin |
-| Config Server (`config-server`) | 8888 | Paramètres métier centralisés (`config-repo/`, profil native) | Amin |
-| Gateway (`gateway-service`) | 8090 | Point d'entrée unique : `http://localhost:8090/api/v1/...` | Amin |
-| Keycloak 26 | 8089 | Realm `damlink`, 7 rôles de realm | Amin |
-| RabbitMQ | 5672 / 15672 | Exchange topic `damlink.events`, DLX `damlink.events.dlx` | Amin |
-| Front Angular (`damlink-web`) | 4200 | Interface des 7 rôles | équipe |
-| `_template-service` | 8099 | Réservé aux vérifications du modèle de service | Amin |
+| 1 | RabbitMQ (service Windows) | `Get-Service RabbitMQ` → `Running` (sinon `Start-Service RabbitMQ` en administrateur) | http://localhost:15672 |
+| 2 | XAMPP (si votre service utilise MySQL) | panneau XAMPP → *Start* MySQL ; MongoDB / PostgreSQL selon le service | port 3306 |
+| 3 | Keycloak | `keycloak\start-keycloak.cmd` (laisser la fenêtre ouverte) | http://localhost:8089/realms/damlink → 200 |
+| 4 | Realm (premier lancement seulement) | `keycloak\setup-realm.cmd` dans une autre fenêtre ; crée `keycloak\secrets.local.txt` | « Realm damlink pret » |
+| 5 | Eureka | `cd infrastructure\eureka-server` puis `.\mvnw.cmd spring-boot:run` | http://localhost:8761 |
+| 6 | Config Server | `cd infrastructure\config-server` puis `.\mvnw.cmd spring-boot:run` | http://localhost:8888/stock-service/default (2 `propertySources`) |
+| 7 | Services | `cd services\<service>` puis `.\mvnw.cmd spring-boot:run` (dans n'importe quel ordre) | `http://localhost:<port>/actuator/health` → UP, visible dans Eureka |
+| 8 | Gateway | `cd infrastructure\gateway-service` puis `.\mvnw.cmd spring-boot:run` | http://localhost:8090/actuator/health ; `/actuator/gateway/routes` (8 routes) |
+| 9 | Front | `ng serve` dans `frontend\damlink-web` | http://localhost:4200 |
 
-## Ordre de démarrage
+Un service démarré est routable par la Gateway en quelques secondes (délais Eureka de développement, guide §7.3). Vérification rapide : `GET http://localhost:8090/api/v1/units` sans jeton → 401.
 
-1. MySQL (XAMPP), MongoDB, PostgreSQL (si besoin), RabbitMQ (service Windows)
-2. Keycloak : `keycloak\start-keycloak.cmd` (puis `setup-realm.cmd` au premier lancement)
-3. `eureka-server` (8761), puis `config-server` (8888)
-4. Les microservices, dans n'importe quel ordre (l'exchange et les files sont déclarés par chacun)
-5. `gateway-service` (8090)
-6. Front : `ng serve` (4200)
+## Démarrer depuis un clone neuf
+
+1. `git clone https://github.com/amin-zomita/DamLink.git`, puis `git checkout develop`.
+2. Keycloak 26 installé dans `C:\tools\keycloak-26.8.2` (sinon adapter `KC_HOME` en tête des deux scripts) ; lancer `keycloak\start-keycloak.cmd`, puis **`keycloak\setup-realm.cmd`** : il crée le realm et écrit les secrets clients de **votre** poste dans `keycloak\secrets.local.txt` (ignoré par git).
+3. IntelliJ : ouvrir chaque projet (`infrastructure\eureka-server`, `infrastructure\config-server`, `infrastructure\gateway-service`, `services\<service>`) dans sa propre fenêtre ; *Maven home* = **Bundled**. Configurations Run nommées `<nom> :<port>` ; **Working directory = `$MODULE_WORKING_DIR$`** obligatoire pour le **config-server** (il lit `../../config-repo/`) et pour les **services H2** (base dans `./data`).
+4. `.\mvnw.cmd test` dans chaque projet : vert sans aucun autre composant démarré.
+5. Postman : *Import* de [`docs/postman/infrastructure.postman_collection.json`](docs/postman/infrastructure.postman_collection.json) et de [`docs/postman/damlink-local.postman_environment.json`](docs/postman/damlink-local.postman_environment.json) ; dans l'environnement « DamLink local », copier les secrets de `keycloak\secrets.local.txt` dans la valeur **courante** de `postman_client_secret` et `gateway_client_secret` ; exécuter « 0 · Jetons » puis « 1 · Infrastructure ». **Ne jamais exporter l'environnement rempli dans le dépôt.**
 
 ## Documentation
 
-- [Guide de développement](GUIDE-DEVELOPPEMENT.md) : conventions, structure, sécurité, Feign, RabbitMQ, tests, phases. **C'est la règle du projet.**
+- [Guide de développement](GUIDE-DEVELOPPEMENT.md) (v1.1) : conventions, structure, sécurité, Feign, RabbitMQ, tests, phases. **C'est la règle du projet.**
 - [Conception des microservices (v2)](docs/architecture/conception-v2.md) : fiches MS1–MS7, événements, résilience.
+- [Architecture de l'infrastructure](docs/architecture/infrastructure.md) : schéma, ports, parcours d'une requête.
 - [Contrats des services](docs/contracts/) : [modèle de contrat](docs/contracts/_modele-contrat.md), [catalogue des événements](docs/contracts/events.md), [données de démonstration](docs/contracts/demo-data.md).
+- [Keycloak](keycloak/README.md) : realm `damlink`, utilisateurs de démonstration, obtention d'un jeton.
+- [Modèle de microservice](services/_template-service/README.md) : comment copier `_template-service`, checklist de la phase 1, profil de test.
+- [Collection Postman de l'infrastructure](docs/postman/infrastructure.postman_collection.json) et son [environnement](docs/postman/damlink-local.postman_environment.json).
+- [Preuves de l'infrastructure (I-0 à I-5)](docs/verification/infrastructure/README.md).
+- [Annonce à l'équipe](docs/ANNONCE-EQUIPE.md).
 
 ## Règles Git
 
 - `main` : versions validées et démontrables, on n'y travaille pas directement.
 - `develop` : branche d'intégration.
+- `main` et `develop` sont **protégées** : on n'y pousse jamais directement, tout passe par une PR avec 1 approbation.
 - `feature/<msX>-<sujet>` (ex. `feature/ms4-reservation-units`) : une branche par phase, créée depuis `develop`.
 - Une PR par phase vers `develop`, relue par le chef d'équipe et un membre ; commits *Conventional Commits* en français.

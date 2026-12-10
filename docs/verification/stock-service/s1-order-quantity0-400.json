@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/orders","code":"VALIDATION_ERROR","errors":[{"message":"doit être supérieur ou égal à 1","field":"quantity"}]}

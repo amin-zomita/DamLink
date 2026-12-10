@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <!-- Configuration partagée : stock-service sur le port 8084, profil dev (données de démonstration). -->
+  <configuration default="false" name="stock-service :8084" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.damlink.stock.StockServiceApplication" />
+    <module name="stock-service" />
+    <option name="VM_PARAMETERS" value="-Dspring.profiles.active=dev" />
+    <option name="WORKING_DIRECTORY" value="$MODULE_WORKING_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

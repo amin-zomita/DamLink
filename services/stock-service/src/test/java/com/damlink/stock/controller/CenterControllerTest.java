@@ -8,7 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static com.damlink.stock.controller.UnitControllerTest.as;
+import static com.damlink.stock.support.TestJwt.as;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -45,5 +45,12 @@ class CenterControllerTest {
                 .andExpect(jsonPath("$[0].latitude").value(36.8065))
                 .andExpect(jsonPath("$[0].longitude").value(10.1815))
                 .andExpect(jsonPath("$[1].active").value(false));
+    }
+
+    @Test
+    void list_openToEveryRole_includingNoBusinessRole() throws Exception {
+        for (String role : new String[]{"STOCK_MANAGER", "HOSPITAL", "QUALITY_AGENT", "default-roles-damlink"}) {
+            mvc.perform(get("/api/v1/centers").with(as(role))).andExpect(status().isOk());
+        }
     }
 }

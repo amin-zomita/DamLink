@@ -10,6 +10,8 @@ public final class ErrorCodes {
     public static final String INVALID_STATUS_TRANSITION = "INVALID_STATUS_TRANSITION";
     public static final String UNIT_EXPIRED = "UNIT_EXPIRED";
     public static final String CENTER_INACTIVE = "CENTER_INACTIVE";
+    /** Interne au consommateur de transfusion.recorded (jamais renvoyé en HTTP) : hôpital différent de deliveredToHospitalId. */
+    public static final String HOSPITAL_MISMATCH = "HOSPITAL_MISMATCH";
 
     private ErrorCodes() {
     }

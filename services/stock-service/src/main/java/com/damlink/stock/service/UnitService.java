@@ -160,7 +160,7 @@ public class UnitService {
     }
 
     /**
-     * Entrée d'une poche qualifiée (S-2 : consommateur de bag.qualified). Code déjà connu : ignoré
+     * Entrée d'une poche qualifiée (consommateur de bag.qualified). Code déjà connu : ignoré
      * (WARN), renvoie vide. Centre inconnu : exception (le message partira en DLQ) ; centre inactif :
      * 409 CENTER_INACTIVE. Valeurs par défaut : RED_CELLS, péremption = date locale de collectedAt +
      * shelf-life-days, centre par défaut. Mouvement ENTRY avec l'acteur fourni, puis niveau réévalué.
@@ -201,6 +201,35 @@ public class UnitService {
         log.info("Unite {} entree en stock ({} {}, centre {}, peremption {})", unit.getCode(), unit.getBloodGroup(),
                 productType, center.getCode(), expiryDate);
         return Optional.of(UnitMapper.toResponse(unit, stockClock.today()));
+    }
+
+    /**
+     * Transfusion enregistrée par MS5 (consommateur de transfusion.recorded, contrat §7) :
+     * DELIVERED -> TRANSFUSED, mouvement TRANSFUSION avec l'acteur fourni. Déjà TRANSFUSED : sans
+     * effet, renvoie false. Unité inconnue : ResourceNotFoundException ; autre statut : 409
+     * INVALID_STATUS_TRANSITION ; hospitalId différent de deliveredToHospitalId : HOSPITAL_MISMATCH.
+     * Une unité DELIVERED n'est pas dans le niveau de stock : pas de réévaluation du seuil.
+     */
+    @Transactional
+    public boolean recordTransfusion(String unitCode, Long hospitalId, Long transfusionId, String actor) {
+        BloodUnit unit = findUnit(unitCode);
+        if (unit.getStatus() == UnitStatus.TRANSFUSED) {
+            log.info("Unite {} deja transfusee : transfusion {} sans effet", unitCode, transfusionId);
+            return false;
+        }
+        if (unit.getStatus() != UnitStatus.DELIVERED) {
+            throw new BusinessRuleException(ErrorCodes.INVALID_STATUS_TRANSITION,
+                    "L'unité " + unitCode + " est " + unit.getStatus() + " : seule une unité DELIVERED peut être transfusée");
+        }
+        if (!hospitalId.equals(unit.getDeliveredToHospitalId())) {
+            throw new BusinessRuleException(ErrorCodes.HOSPITAL_MISMATCH,
+                    "L'unité " + unitCode + " a été délivrée à l'hôpital " + unit.getDeliveredToHospitalId()
+                            + ", pas à l'hôpital " + hospitalId);
+        }
+        movementRecorder.transition(unit, UnitStatus.TRANSFUSED, null, "Transfusion " + transfusionId, actor);
+        unitRepository.saveAndFlush(unit);
+        log.info("Unite {} transfusee (transfusion {}, hopital {})", unitCode, transfusionId, hospitalId);
+        return true;
     }
 
     /**

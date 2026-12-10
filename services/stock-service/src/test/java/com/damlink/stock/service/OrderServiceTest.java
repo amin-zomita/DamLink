@@ -335,12 +335,13 @@ class OrderServiceTest {
         }
 
         @Test
-        void stockManager_cannotCancel_onlyTheOwningHospitalCan() {
+        void stockManager_cannotCancel_invalidTransition409() {
             asStockManager();
             when(orderRepository.findById(5L)).thenReturn(Optional.of(Fixtures.order(5, 1, OrderStatus.PENDING, BloodGroup.O_NEG, 2)));
 
             assertThatThrownBy(() -> service.changeStatus(5L, to(OrderStatus.CANCELLED, null)))
-                    .isInstanceOf(ForbiddenOperationException.class);
+                    .isInstanceOf(BusinessRuleException.class)
+                    .extracting("code").isEqualTo("INVALID_STATUS_TRANSITION");
         }
 
         @Test

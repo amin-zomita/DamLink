@@ -1,5 +1,6 @@
 package com.damlink.stock.controller;
 
+import com.damlink.stock.config.OpenApiConfig;
 import com.damlink.stock.domain.BloodGroup;
 import com.damlink.stock.domain.OrderStatus;
 import com.damlink.stock.domain.Urgency;
@@ -8,6 +9,7 @@ import com.damlink.stock.dto.OrderResponse;
 import com.damlink.stock.dto.OrderStatusUpdateRequest;
 import com.damlink.stock.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +31,7 @@ import java.net.URI;
 
 /** Commandes des hôpitaux (contrat §4) : HTTP seulement, règles et propriété dans OrderService. */
 @RestController
+@SecurityRequirement(name = OpenApiConfig.BEARER)
 @RequestMapping("/api/v1/orders")
 @Tag(name = "Commandes", description = "Commandes des hôpitaux, réservation FEFO, délivrance")
 public class OrderController {

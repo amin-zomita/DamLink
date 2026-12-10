@@ -1,5 +1,6 @@
 package com.damlink.stock.controller;
 
+import com.damlink.stock.config.OpenApiConfig;
 import com.damlink.stock.domain.BloodGroup;
 import com.damlink.stock.domain.ProductType;
 import com.damlink.stock.domain.UnitStatus;
@@ -9,6 +10,7 @@ import com.damlink.stock.dto.UnitResponse;
 import com.damlink.stock.dto.UnitStatusUpdateRequest;
 import com.damlink.stock.service.UnitService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +31,7 @@ import java.util.List;
 
 /** Unités de stock (contrat §4) : HTTP seulement, règles dans UnitService. */
 @RestController
+@SecurityRequirement(name = OpenApiConfig.BEARER)
 @RequestMapping("/api/v1/units")
 @Tag(name = "Unités", description = "Inventaire, niveaux de stock, quarantaine et journal des mouvements")
 public class UnitController {

@@ -88,6 +88,14 @@ public class DbFixture {
         return units.save(unit);
     }
 
+    /** Unité DELIVERED à un hôpital, avec un code imposé (DL-2026-900003 du contrat §10). */
+    public BloodUnit deliveredWithCode(StorageCenter center, String code, long hospitalId) {
+        BloodUnit unit = unit(center, BloodGroup.O_POS, ProductType.RED_CELLS, UnitStatus.DELIVERED, 30);
+        unit.setCode(code);
+        unit.setDeliveredToHospitalId(hospitalId);
+        return units.save(unit);
+    }
+
     public BloodUnit available(StorageCenter center, BloodGroup group, int expiryOffsetDays) {
         return unit(center, group, ProductType.RED_CELLS, UnitStatus.AVAILABLE, expiryOffsetDays);
     }

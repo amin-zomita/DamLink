@@ -1,0 +1,15 @@
+# S-2 - Extraits du journal de stock-service (profil dev, base recreee)
+2026-12-10T07:47:17.346+01:00  INFO 5940 --- [stock-service] [           main] c.damlink.stock.config.DataInitializer   : Donnees de demonstration inserees : 2 centres, 39 unites, 1 commande
+2026-12-10T07:47:17.617+01:00  INFO 5940 --- [stock-service] [           main] c.d.stock.service.StockLevelMonitor      : Etat initial des seuils calcule : 16 couples (centre, groupe), 11 sous le seuil, aucune notification
+2026-12-10T07:47:37.680+01:00  INFO 5940 --- [stock-service] [ntContainer#1-1] com.damlink.stock.service.UnitService    : Unite DL-2026-900003 transfusee (transfusion 15, hopital 1)
+2026-12-10T07:47:37.685+01:00  INFO 5940 --- [stock-service] [ntContainer#0-1] com.damlink.stock.service.UnitService    : Unite DL-2026-000042 entree en stock (O_NEG RED_CELLS, centre CNTS-TUNIS, peremption 2027-01-19)
+2026-12-10T07:47:37.691+01:00  INFO 5940 --- [stock-service] [ntContainer#1-1] c.d.s.m.c.TransfusionRecordedConsumer    : Evenement transfusion.recorded 7a2b0c15-0000-4000-8000-900003000015 traite (unite DL-2026-900003)
+2026-12-10T07:47:37.691+01:00  INFO 5940 --- [stock-service] [ntContainer#0-1] c.d.s.m.consumer.BagQualifiedConsumer    : Evenement bag.qualified 5e1f0a42-0000-4000-8000-000000000042 traite (poche DL-2026-000042)
+2026-12-10T07:47:47.007+01:00  WARN 5940 --- [stock-service] [ntContainer#0-1] o.s.a.r.r.RejectAndDontRequeueRecoverer  : Retries exhausted for message (Body:'[B@251b9ac2(byte[127])' MessageProperties [headers={}, contentType=application/json, contentLength=0, receivedDeliveryMode=PERSISTENT, redelivered=false, receivedExchange=damlink.events, receivedRoutingKey=bag.qualified, deliveryTag=3, consu
+Caused by: com.fasterxml.jackson.databind.JsonMappingException: Unexpected end-of-input within/between Object entries
+Caused by: com.fasterxml.jackson.core.JsonParseException: Unexpected end-of-input within/between Object entries
+2026-12-10T07:47:47.012+01:00  WARN 5940 --- [stock-service] [ntContainer#0-1] s.a.r.l.ConditionalRejectingErrorHandler : Execution of Rabbit message listener failed.
+Caused by: com.fasterxml.jackson.databind.JsonMappingException: Unexpected end-of-input within/between Object entries
+Caused by: com.fasterxml.jackson.core.JsonParseException: Unexpected end-of-input within/between Object entries
+2026-12-10T07:47:54.115+01:00  WARN 5940 --- [stock-service] [nio-8084-exec-5] c.d.s.messaging.EventStockLevelNotifier  : Stock critique : centre 1 (CNTS Tunis) groupe O_NEG : 9 unites, seuil 10 ; evenement a677040e-2115-4a34-b4e8-452d2ad61bba publie apres commit
+2026-12-10T07:47:54.135+01:00  INFO 5940 --- [stock-service] [nio-8084-exec-5] c.d.stock.messaging.RabbitEventRelay     : Evenement publie stock.level.critical a677040e-2115-4a34-b4e8-452d2ad61bba

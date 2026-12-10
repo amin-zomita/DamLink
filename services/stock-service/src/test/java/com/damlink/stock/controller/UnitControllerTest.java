@@ -12,14 +12,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.List;
+
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static com.damlink.stock.support.TestJwt.as;
+import static com.damlink.stock.support.TestJwt.hospital;
+import static com.damlink.stock.support.TestJwt.hospitalAsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -164,12 +168,66 @@ class UnitControllerTest {
                 .andExpect(status().isForbidden());
     }
 
-    static RequestPostProcessor as(String role) {
-        return jwt().jwt(j -> j.subject("user-" + role)).authorities(new SimpleGrantedAuthority("ROLE_" + role));
+    // --- Matrice de sécurité (contrat §4) : 401 sans jeton, 403 DONOR / HOSPITAL, 200 STOCK_MANAGER ---
+
+    /** Endpoint testé : méthode, URI, corps éventuel. */
+    private record Endpoint(String method, String uri, String body) {
+
+        MockHttpServletRequestBuilder request() {
+            MockHttpServletRequestBuilder builder = "PATCH".equals(method) ? patch(uri) : get(uri);
+            return body == null ? builder : builder.contentType(APPLICATION_JSON).content(body);
+        }
     }
 
-    static RequestPostProcessor hospital(long hospitalId) {
-        return jwt().jwt(j -> j.subject("hospital-sub-" + hospitalId).claim("hospital_id", hospitalId))
-                .authorities(new SimpleGrantedAuthority("ROLE_HOSPITAL"));
+    /** Endpoints réservés à STOCK_MANAGER (le PATCH en dernier : il modifie l'unité). */
+    private List<Endpoint> managerOnlyEndpoints() {
+        String code = sooner.getCode();
+        return List.of(
+                new Endpoint("GET", UNITS, null),
+                new Endpoint("GET", UNITS + "/summary", null),
+                new Endpoint("GET", UNITS + "/" + code + "/movements", null),
+                new Endpoint("PATCH", UNITS + "/" + code + "/status", "{\"status\":\"QUARANTINED\",\"reason\":\"Controle\"}"));
+    }
+
+    @Test
+    void managerOnlyEndpoints_securityMatrix() throws Exception {
+        for (Endpoint e : managerOnlyEndpoints()) {
+            mvc.perform(e.request()).andExpect(status().isUnauthorized());
+            mvc.perform(e.request().with(as("DONOR"))).andExpect(status().isForbidden());
+            mvc.perform(e.request().with(as("QUALITY_AGENT"))).andExpect(status().isForbidden());
+            mvc.perform(e.request().with(hospital(1))).andExpect(status().isForbidden());
+            mvc.perform(e.request().with(as("STOCK_MANAGER"))).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void getByCode_securityMatrix_401_403Donor_200Manager() throws Exception {
+        String uri = UNITS + "/" + later.getCode();
+        mvc.perform(get(uri)).andExpect(status().isUnauthorized());
+        mvc.perform(get(uri).with(as("DONOR"))).andExpect(status().isForbidden());
+        mvc.perform(get(uri).with(as("STOCK_MANAGER"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void getByCode_demoUnit900003_hospital1Allowed_hospital2Forbidden_numberAndStringClaims() throws Exception {
+        db.deliveredWithCode(center, "DL-2026-900003", 1);
+        String uri = UNITS + "/DL-2026-900003";
+
+        mvc.perform(get(uri).with(hospital(1))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("DL-2026-900003"))
+                .andExpect(jsonPath("$.status").value("DELIVERED"));
+        mvc.perform(get(uri).with(hospitalAsString("1"))).andExpect(status().isOk());
+        mvc.perform(get(uri).with(hospital(2))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(get(uri).with(hospitalAsString("2"))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void getByCode_hospitalWithUnreadableClaim_returns403ClaimMissing_not500() throws Exception {
+        db.deliveredWithCode(center, "DL-2026-900003", 1);
+        mvc.perform(get(UNITS + "/DL-2026-900003").with(hospitalAsString("abc")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("HOSPITAL_CLAIM_MISSING"));
     }
 }

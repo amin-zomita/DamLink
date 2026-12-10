@@ -15,7 +15,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-    private static final String BEARER = "bearer-jwt";
+    /** Nom du schéma bearer, repris par @SecurityRequirement sur chaque contrôleur. */
+    public static final String BEARER = "bearer-jwt";
 
     @Bean
     OpenAPI stockOpenApi() {

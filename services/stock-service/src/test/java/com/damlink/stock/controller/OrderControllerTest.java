@@ -13,8 +13,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static com.damlink.stock.controller.UnitControllerTest.as;
-import static com.damlink.stock.controller.UnitControllerTest.hospital;
+import static com.damlink.stock.support.TestJwt.as;
+import static com.damlink.stock.support.TestJwt.hospital;
+import static com.damlink.stock.support.TestJwt.hospitalAsString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
@@ -200,5 +201,103 @@ class OrderControllerTest {
         mvc.perform(get(ORDERS + "/" + order.getId()).with(as("STOCK_MANAGER")))
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.lines", hasSize(0)));
+    }
+
+    // --- Matrice de sécurité (contrat §4) ---
+
+    @Test
+    void search_securityMatrix_401_403Donor_200HospitalAndManager() throws Exception {
+        mvc.perform(get(ORDERS)).andExpect(status().isUnauthorized());
+        mvc.perform(get(ORDERS).with(as("DONOR"))).andExpect(status().isForbidden());
+        mvc.perform(get(ORDERS).with(as("QUALITY_AGENT"))).andExpect(status().isForbidden());
+        mvc.perform(get(ORDERS).with(hospital(1))).andExpect(status().isOk());
+        mvc.perform(get(ORDERS).with(as("STOCK_MANAGER"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void get_securityMatrix_401_403Donor_200OwnerAndManager_403OtherHospital() throws Exception {
+        HospitalOrder order = db.pendingOrder(center, 1, BloodGroup.O_NEG, 1);
+        String uri = ORDERS + "/" + order.getId();
+
+        mvc.perform(get(uri)).andExpect(status().isUnauthorized());
+        mvc.perform(get(uri).with(as("DONOR"))).andExpect(status().isForbidden());
+        mvc.perform(get(uri).with(hospital(1))).andExpect(status().isOk()).andExpect(jsonPath("$.hospitalId").value(1));
+        mvc.perform(get(uri).with(hospitalAsString("1"))).andExpect(status().isOk());
+        mvc.perform(get(uri).with(as("STOCK_MANAGER"))).andExpect(status().isOk());
+        mvc.perform(get(uri).with(hospital(2))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(get(uri).with(hospitalAsString("2"))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(get(uri).with(as("HOSPITAL"))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("HOSPITAL_CLAIM_MISSING"));
+    }
+
+    @Test
+    void create_asStockManager_returns403_andWithStringClaim_returns201() throws Exception {
+        mvc.perform(post(ORDERS).with(as("STOCK_MANAGER")).contentType(APPLICATION_JSON).content(order("O_NEG", 1, center.getId())))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(ORDERS).with(hospitalAsString("1")).contentType(APPLICATION_JSON).content(order("O_NEG", 1, center.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hospitalId").value(1));
+    }
+
+    @Test
+    void create_hospitalIdInBodyIsIgnored_claimWins() throws Exception {
+        String body = "{\"bloodGroup\":\"O_NEG\",\"productType\":\"RED_CELLS\",\"quantity\":1,\"urgency\":\"NORMAL\","
+                + "\"centerId\":" + center.getId() + ",\"hospitalId\":2}";
+        mvc.perform(post(ORDERS).with(hospital(1)).contentType(APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hospitalId").value(1));
+    }
+
+    @Test
+    void search_hospital2_neverSeesOrdersOfHospital1_evenWithFilter() throws Exception {
+        db.pendingOrder(center, 1, BloodGroup.O_NEG, 1);
+        db.pendingOrder(center, 1, BloodGroup.O_NEG, 2);
+
+        mvc.perform(get(ORDERS).param("hospitalId", "1").with(hospital(2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+        mvc.perform(get(ORDERS).with(hospitalAsString("1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+        mvc.perform(get(ORDERS).with(as("HOSPITAL")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("HOSPITAL_CLAIM_MISSING"));
+    }
+
+    @Test
+    void changeStatus_securityMatrix() throws Exception {
+        HospitalOrder order = db.pendingOrder(center, 1, BloodGroup.O_NEG, 1);
+        String uri = ORDERS + "/" + order.getId() + "/status";
+        String cancel = "{\"status\":\"CANCELLED\"}";
+
+        mvc.perform(patch(uri).contentType(APPLICATION_JSON).content(cancel)).andExpect(status().isUnauthorized());
+        mvc.perform(patch(uri).with(as("DONOR")).contentType(APPLICATION_JSON).content(cancel)).andExpect(status().isForbidden());
+        // HOSPITAL propriétaire : seulement CANCELLED
+        mvc.perform(patch(uri).with(hospital(1)).contentType(APPLICATION_JSON).content("{\"status\":\"RESERVED\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        // STOCK_MANAGER vers CANCELLED : transition absente de son automate
+        mvc.perform(patch(uri).with(as("STOCK_MANAGER")).contentType(APPLICATION_JSON).content(cancel))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+        // Autre hôpital : 403
+        mvc.perform(patch(uri).with(hospitalAsString("2")).contentType(APPLICATION_JSON).content(cancel))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        // Propriétaire, claim en chaîne : 200
+        mvc.perform(patch(uri).with(hospitalAsString("1")).contentType(APPLICATION_JSON).content(cancel))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void changeStatus_stockManagerReserve_returns200() throws Exception {
+        HospitalOrder order = db.pendingOrder(center, 1, BloodGroup.O_NEG, 1);
+        mvc.perform(patch(ORDERS + "/" + order.getId() + "/status").with(as("STOCK_MANAGER"))
+                        .contentType(APPLICATION_JSON).content("{\"status\":\"RESERVED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RESERVED"));
     }
 }

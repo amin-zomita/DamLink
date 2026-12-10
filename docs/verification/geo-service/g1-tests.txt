@@ -1,0 +1,23 @@
+﻿# G-1 tests geo-service - 2026-12-10T06:26:46Z
+
+## .\mvnw.cmd clean test (aucun autre service demarre requis)
+[INFO] Building geo-service 1.0.0-SNAPSHOT
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.97 s -- in com.damlink.geo.controller.GeoControllerTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.158 s -- in com.damlink.geo.domain.BloodCompatibilityTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.257 s -- in com.damlink.geo.GeoServiceApplicationTests
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.122 s -- in com.damlink.geo.messaging.DonorEligibilityChangedConsumerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.damlink.geo.messaging.DonorRegisteredConsumerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.damlink.geo.messaging.DonorUpdatedConsumerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.060 s -- in com.damlink.geo.messaging.EventDeserializationTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.115 s -- in com.damlink.geo.messaging.StockLevelCriticalConsumerTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.054 s -- in com.damlink.geo.service.AlertServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.damlink.geo.service.DonorLocationServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.damlink.geo.service.NearbyDonorServiceTest
+[INFO] Tests run: 53, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+## .\mvnw.cmd test -Dtest=DonorLocationRepositoryIT (profil it, base locale damlink_geo)
+[INFO] Building geo-service 1.0.0-SNAPSHOT
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.759 s -- in com.damlink.geo.repository.DonorLocationRepositoryIT
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

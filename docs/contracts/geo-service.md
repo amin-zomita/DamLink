@@ -1,8 +1,8 @@
 # Contrat — geo-service (MS7 · Géo-urgence)
 
 > **Statut : relu**
-> Responsable : Amin · Port : 8087 · Base : PostgreSQL + PostGIS (`damlink_geo`) · Nom Eureka : GEO-SERVICE · Route Gateway : `/api/v1/geo/**`
-> Version : 1.1 — 2026-12-09
+> Responsable : Amin · Port : 8087 · Base : PostgreSQL 17 (`damlink_geo`) + extensions `cube` / `earthdistance` (plan B, voir §2.3) · Nom Eureka : GEO-SERVICE · Route Gateway : `/api/v1/geo/**`
+> Version : 1.2 — 2026-12-10
 
 Les décisions de ce contrat priment sur la fiche MS7 de la conception v2 ; les différences sont listées en §1.1.
 
@@ -14,7 +14,7 @@ Les décisions de ce contrat priment sur la fiche MS7 de la conception v2 ; les 
 
 - tient une **copie locale** de la position et de l'éligibilité des donneurs (`DonorLocation`), alimentée uniquement par les événements de MS1 ;
 - crée une **alerte d'urgence** quand le stock d'un groupe sanguin passe sous le seuil critique dans un centre (événement `stock.level.critical` de MS4), avec la liste des donneurs éligibles et compatibles dans le rayon ;
-- offre la **recherche** des donneurs éligibles et compatibles autour d'un point (PostGIS, index spatial).
+- offre la **recherche** des donneurs éligibles et compatibles autour d'un point (`earthdistance`, index GiST ; PostGIS prévu, voir §2.3).
 
 **Ne fait pas** : les profils des donneurs (MS1), les stocks et les seuils (MS4), l'envoi de notifications (aucun service de notifications : le donneur consulte `GET /geo/alerts/me`). **Aucun appel Feign** : MS7 ne fait que consommer des faits accomplis.
 
@@ -32,7 +32,7 @@ Les décisions de ce contrat priment sur la fiche MS7 de la conception v2 ; les 
 
 ## 2. Entités
 
-Une seule base `damlink_geo` ; les données de MS1 et MS4 sont référencées par identifiant (`donorId`, `centerId`), sans jointure inter-services. Colonnes spatiales `geography(Point,4326)` (Hibernate Spatial, JTS `Point`, x = longitude, y = latitude).
+Une seule base `damlink_geo` ; les données de MS1 et MS4 sont référencées par identifiant (`donorId`, `centerId`), sans jointure inter-services. Positions en **deux colonnes** `latitude` / `longitude` (`double precision`, degrés décimaux WGS84), sans type spatial Hibernate (plan B, §2.3).
 
 ### Enums
 
@@ -46,7 +46,8 @@ Une seule base `damlink_geo` ; les données de MS1 et MS4 sont référencées pa
 | `donorId` | `Long` | PK, **non généré** | identifiant du donneur dans MS1 |
 | `keycloakUsername` | `String` | unique, nullable | `preferred_username` (convention demo-data §4) ; sert à `/alerts/me` |
 | `bloodGroup` | `BloodGroup` | non nul | |
-| `location` | `geography(Point,4326)` | nullable, **index GIST** | null = pas de position connue : le donneur n'apparaît dans aucune recherche |
+| `latitude` | `Double` | nullable | |
+| `longitude` | `Double` | nullable, **index GiST** sur `ll_to_earth(latitude, longitude)` | l'une des deux null = pas de position connue (les deux sont alors mises à null) : le donneur n'apparaît dans aucune recherche |
 | `eligible` | `boolean` | non nul | tel que publié par MS1 |
 | `nextEligibleDate` | `LocalDate` | nullable | |
 | `lastEventAt` | `Instant` | non nul | `occurredAt` du dernier événement appliqué (protection contre le désordre) |
@@ -59,7 +60,8 @@ Une seule base `damlink_geo` ; les données de MS1 et MS4 sont référencées pa
 | `id` | `Long` | PK, généré | |
 | `centerId` | `Long` | non nul | référence MS4 |
 | `centerName` | `String` | non nul | copié de l'événement (affichage sans appel à MS4) |
-| `centerLocation` | `geography(Point,4326)` | non nul | position du centre au moment de l'alerte |
+| `centerLatitude` | `double` | non nul | position du centre au moment de l'alerte |
+| `centerLongitude` | `double` | non nul | |
 | `bloodGroup` | `BloodGroup` | non nul | groupe **recherché** (celui en pénurie) |
 | `compatibleGroups` | `List<BloodGroup>` | non nul | stockée en texte (`"A_POS,A_NEG,O_POS,O_NEG"`, `AttributeConverter`) : liste figée à la création, jamais filtrée en SQL |
 | `radiusKm` | `double` | non nul, > 0 | `default-radius-km` à la création |
@@ -75,13 +77,18 @@ Une seule base `damlink_geo` ; les données de MS1 et MS4 sont référencées pa
 Index **unique partiel** `ux_alert_open_center_group` sur `(center_id, blood_group) WHERE status = 'OPEN'` : une seule alerte ouverte par centre et par groupe, garantie par la base même si deux événements sont traités en parallèle. Hibernate ne sachant pas générer un index partiel, il est créé en G-1 par un script SQL rejouable (`src/main/resources/db/geo-indexes.sql`, exécuté au démarrage après la création des tables) :
 
 ```sql
+CREATE EXTENSION IF NOT EXISTS cube;
+CREATE EXTENSION IF NOT EXISTS earthdistance;
+
 CREATE UNIQUE INDEX IF NOT EXISTS ux_alert_open_center_group
     ON emergency_alerts (center_id, blood_group)
     WHERE status = 'OPEN';
 
-CREATE INDEX IF NOT EXISTS ix_donor_locations_location
-    ON donor_locations USING GIST (location);
+CREATE INDEX IF NOT EXISTS ix_donor_locations_earth
+    ON donor_locations USING gist (ll_to_earth(latitude, longitude));
 ```
+
+Ordre garanti par `spring.sql.init.mode=always`, `spring.sql.init.schema-locations=classpath:db/geo-indexes.sql` et `spring.jpa.defer-datasource-initialization=true` : Hibernate (`ddl-auto=update`) crée d'abord les tables, puis le script s'exécute (vérifié en G-1 sur une base vide).
 
 Le test de repository (profil `it`, base locale) vérifie qu'une seconde alerte `OPEN` pour le même couple est refusée, et qu'une nouvelle alerte est acceptée après clôture de la première.
 
@@ -127,10 +134,20 @@ Un donneur est retenu si, en même temps :
 
 1. `eligible = true` ;
 2. `nextEligibleDate` est null **ou** ≤ aujourd'hui (date du serveur) ;
-3. `location` n'est pas null et `ST_DWithin(location, point, rayon_m)` (utilise l'index GIST) ;
+3. `latitude` et `longitude` non nulles, `earth_box(ll_to_earth(lat, lon), rayon_m) @> ll_to_earth(latitude, longitude)` (boîte englobante, utilise l'index GiST) **et** `earth_distance(ll_to_earth(lat, lon), ll_to_earth(latitude, longitude)) <= rayon_m` (retire les coins de la boîte) ;
 4. `bloodGroup` figure dans la ligne du groupe recherché (§2.1).
 
-Tri par distance croissante (`ST_Distance` sur `geography`, en mètres, convertie en km et arrondie à 0,01, `HALF_UP`), puis par `donorId` pour départager ; au plus `damlink.geo.max-recipients` résultats. La même règle sert à `GET /geo/donors/nearby` et à la création d'une alerte.
+Tri par distance croissante (`earth_distance`, en mètres, convertie en km et arrondie à 0,01, `HALF_UP`), puis par `donorId` pour départager ; au plus `damlink.geo.max-recipients` résultats. La même règle sert à `GET /geo/donors/nearby` et à la création d'une alerte.
+
+### 2.3 Base : plan B `cube` + `earthdistance`
+
+**PostGIS prévu ; remplacé par cube/earthdistance à cause d'un problème d'installation sur le poste** (`postgis-3.dll`, erreur Windows 126, décision d'Amin du 10/12). **Migration vers PostGIS = changement du repository uniquement** : la requête native `DonorLocationRepository.findNearby` (et l'index GiST du script) passerait à `ST_DWithin` / `ST_Distance` sur `geography` ; le domaine, les DTO, les services, l'API et les événements ne changent pas (on peut garder `latitude`/`longitude` et construire le point dans la requête, ou ajouter une colonne `geography` calculée).
+
+Différences assumées avec PostGIS :
+
+- `earthdistance` modélise la Terre comme une **sphère** (rayon 6 378 168 m) et non un ellipsoïde : écart de distance de l'ordre de 0,1 à 0,5 % (≈ 3,01 km au lieu de 3,00 km pour donor1), sans effet sur les règles de démonstration ;
+- `ll_to_earth` et `earth_box` exigent les extensions `cube` et `earthdistance` (créées par le script si absentes ; l'utilisateur `postgres` en a le droit) ;
+- les tests de repository restent sous le profil `it` contre la base locale (H2 ne connaît pas ces fonctions).
 
 ## 3. DTO
 
@@ -295,7 +312,7 @@ Tous les champs sont obligatoires (absent → `INVALID_EVENT_PAYLOAD`) ; `produc
 Effet :
 
 1. Une alerte `OPEN` existe pour (`centerId`, `bloodGroup`) → **aucun nouvel effet**, log INFO (anti-doublon) ; l'événement est marqué traité.
-2. Sinon : création d'une alerte `OPEN` avec `radiusKm` = `default-radius-km`, `compatibleGroups` = ligne §2.1, `centerLocation` = (`latitude`, `longitude`), `sourceEventId` = `eventId` ; recherche des donneurs (règle §2.2) autour du centre ; un `AlertRecipient` par donneur (`notifiedAt` = `createdAt`). L'alerte est créée **même avec 0 destinataire** (le gestionnaire voit qu'aucun donneur n'est disponible).
+2. Sinon : création d'une alerte `OPEN` avec `radiusKm` = `default-radius-km`, `compatibleGroups` = ligne §2.1, `centerLatitude`/`centerLongitude` = (`latitude`, `longitude`), `sourceEventId` = `eventId` ; recherche des donneurs (règle §2.2) autour du centre ; un `AlertRecipient` par donneur (`notifiedAt` = `createdAt`). L'alerte est créée **même avec 0 destinataire** (le gestionnaire voit qu'aucun donneur n'est disponible).
 3. Deux événements traités en parallèle pour le même couple : le second viole l'index partiel, la transaction est annulée, la nouvelle tentative tombe dans le cas 1.
 
 `detectedAt` n'est pas stocké en v1 (journalisé seulement) : `createdAt` date la création de l'alerte par MS7.
@@ -372,6 +389,7 @@ Résultats attendus pour un `stock.level.critical` du centre 1 :
 |---|---|---|---|
 | 2026-12-09 | 1.0 | Amin | création du contrat (G-0), payloads `donor.*` proposés à MS1 |
 | 2026-12-09 | 1.1 | Amin | relecture : COLLECTION_AGENT en lecture, ADMIN peut clôturer, limites v1, script de l'index partiel, scénario de démo O_NEG ; statut « relu » |
+| 2026-12-10 | 1.2 | Amin | G-1, plan B : PostGIS remplacé par `cube`/`earthdistance` (§2.3) ; positions en colonnes `latitude`/`longitude` ; règle §2.2 et script d'index réécrits en conséquence ; API et événements inchangés |
 
 ## 12. Limites et évolutions
 
@@ -384,4 +402,5 @@ Décisions de la relecture du 09/12 (questions ouvertes de G-0) :
 | Réponse du donneur (« je viens ») | **hors v1** : aucun champ ni endpoint | champ de réponse sur `AlertRecipient` et `PATCH /geo/alerts/{id}/response` (DONOR) |
 | Compatibilité | globules rouges uniquement (§2.1) | compatibilité plasma (inversée) selon le type de produit |
 | Destinataires | photographie au moment de l'alerte, pas de recalcul | recalcul quand un donneur devient éligible ou se déplace |
+| Base spatiale | `cube` + `earthdistance` (plan B, §2.3) | retour à PostGIS : changement du repository uniquement |
 | `Place`, `/geo/sites/nearby`, carte des stocks | hors v1 (§1.1) | nécessiteraient des événements de MS2 et MS4 sur les sites et centres |

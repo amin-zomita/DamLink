@@ -1,0 +1,42 @@
+# G-1 verifications 4 a 6 - 2026-12-10T06:23:08Z (jeton stock1 via la Gateway : ***)
+
+## 4. Publication g1-pub-critical-oneg.json (stock.level.critical, centre 1, O_NEG)
+{"routed":true}
+ alerte 4 1 O_NEG OPEN destinataires=1
+GET http://localhost:8090/api/v1/geo/alerts/4
+{"id":4,"centerId":1,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"O_NEG","compatibleGroups":["O_NEG"],"radiusKm":10.0,"availableUnits":4,"threshold":10,"status":"OPEN","recipientCount":1,"createdAt":"2026-12-10T06:23:09.308680Z","closedAt":null,"recipients":[{"donorId":1,"keycloakUsername":"donor1","distanceKm":3.01,"notifiedAt":"2026-12-10T06:23:09.308680Z"}]}
+HTTP 200
+
+## 5a. Meme message republie (meme eventId)
+{"routed":true}
+ lignes de log "deja traite" pour cet eventId : 1
+ alerte 4 1 O_NEG OPEN destinataires=1
+
+## 5b. Nouvel eventId, meme centre et meme groupe (anti-doublon)
+{"routed":true}
+ log : Alerte OPEN deja presente pour le centre 1 et le groupe O_NEG : aucune nouvelle alerte (evenement 6a1f0c2e-1b7d-4c3e-9a10-000000000002)
+ alerte 4 1 O_NEG OPEN destinataires=1
+
+## 5c. Nouvel evenement A_POS, centre 1
+{"routed":true}
+ alerte 5 1 A_POS OPEN destinataires=2
+ alerte 4 1 O_NEG OPEN destinataires=1
+GET http://localhost:8090/api/v1/geo/alerts/5
+{"id":5,"centerId":1,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"A_POS","compatibleGroups":["A_POS","A_NEG","O_POS","O_NEG"],"radiusKm":10.0,"availableUnits":4,"threshold":10,"status":"OPEN","recipientCount":2,"createdAt":"2026-12-10T06:23:21.825092Z","closedAt":null,"recipients":[{"donorId":1,"keycloakUsername":"donor1","distanceKm":3.01,"notifiedAt":"2026-12-10T06:23:21.825092Z"},{"donorId":2,"keycloakUsername":"donor2","distanceKm":6.0,"notifiedAt":"2026-12-10T06:23:21.825092Z"}]}
+HTTP 200
+
+## 6a. donor.updated donneur 2 eligible=false
+{"routed":true}
+GET http://localhost:8090/api/v1/geo/donors/nearby?lat=36.8065&lon=10.1815&radiusKm=10&bloodGroup=A_POS
+[{"donorId":1,"keycloakUsername":"donor1","bloodGroup":"O_NEG","distanceKm":3.01,"nextEligibleDate":null}]
+HTTP 200
+
+## 6b. donor.updated donneur 2 eligible=true (occurredAt plus recent)
+{"routed":true}
+GET http://localhost:8090/api/v1/geo/donors/nearby?lat=36.8065&lon=10.1815&radiusKm=10&bloodGroup=A_POS
+[{"donorId":1,"keycloakUsername":"donor1","bloodGroup":"O_NEG","distanceKm":3.01,"nextEligibleDate":null},{"donorId":2,"keycloakUsername":"donor2","bloodGroup":"A_POS","distanceKm":6.0,"nextEligibleDate":null}]
+HTTP 200
+
+## 6c. bornes : radiusKm=0 via la Gateway
+{"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs paramètres sont invalides","instance":"/api/v1/geo/donors/nearby","code":"VALIDATION_ERROR","errors":[{"field":"radiusKm","message":"doit être supérieur à 0"}]}
+HTTP 400

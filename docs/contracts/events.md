@@ -122,8 +122,14 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 
 ### 4.3 `donation.collected`
 
-- **Statut** : brouillon
+- **Statut** : proposé (phase 0)
 - **Producteur** : MS2 `collection-service`
+- **Consommateurs** : MS3 (`lab-service.donation.collected`), MS1 (`donor-service.donation.collected`), MS6 (`quality-service.donation.collected`).
+- **Payload** : `donationId`, `bagCode`, `donorId`, `siteId`, `campaignId`, `bloodGroup`, `volumeMl`, `collectedAt`.
+
+```json
+{"donationId":42,"bagCode":"DL-2026-000042","donorId":7,"siteId":3,"campaignId":2,"bloodGroup":"O_NEG","volumeMl":450,"collectedAt":"2026-12-08T09:10:00Z"}
+```
 - **Déclencheur** : enregistrement d'un prélèvement (`POST /donations`) sur un rendez-vous confirmé.
 - **Consommateurs et effet** :
   - MS3 `lab-service` — file `lab-service.donation.collected` : création de l'analyse de la poche ;
@@ -239,4 +245,5 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 | Date | Version | Auteur | Changement |
 |---|---|---|---|
 | 2026-12-09 | 0.1 | Amin | création du catalogue (I-0), payloads à définir par les producteurs |
+| 2026-12-09 | 0.2 | Nidhal Gouader | payload `donation.collected` (MS2) |
 | 2026-12-09 | 0.2 | Amin | 09/12 : order.delivered et complaint.unit.reported supprimés (MS6 retiré du périmètre), 8 événements ; consommateur MS6 de `donation.collected` retiré (11 files) ; payload de `stock.level.critical` (S-0 MS4) ; propositions MS4 pour `bag.qualified` et `transfusion.recorded` |

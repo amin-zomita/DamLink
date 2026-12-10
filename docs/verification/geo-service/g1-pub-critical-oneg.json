@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "content_type": "application/json",
+    "delivery_mode": 2
+  },
+  "routing_key": "stock.level.critical",
+  "payload": "{\"eventId\": \"6a1f0c2e-1b7d-4c3e-9a10-000000000001\", \"type\": \"stock.level.critical\", \"version\": 1, \"occurredAt\": \"2026-12-10T06:30:00Z\", \"source\": \"stock-service\", \"payload\": {\"centerId\": 1, \"centerName\": \"CNTS Tunis\", \"latitude\": 36.8065, \"longitude\": 10.1815, \"bloodGroup\": \"O_NEG\", \"availableUnits\": 4, \"threshold\": 10, \"detectedAt\": \"2026-12-10T06:30:00Z\"}}",
+  "payload_encoding": "string"
+}

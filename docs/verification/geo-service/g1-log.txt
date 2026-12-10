@@ -1,0 +1,16 @@
+# G-1 extrait du journal de geo-service (profil dev)
+2026-12-10T07:22:00.668+01:00 INFO com.damlink.geo.GeoServiceApplication    : The following 1 profile is active: "dev"
+2026-12-10T07:22:00.707+01:00 INFO o.s.c.c.c.ConfigServerConfigDataLoader   : Fetching config from server at : http://localhost:8888
+2026-12-10T07:22:00.707+01:00 INFO o.s.c.c.c.ConfigServerConfigDataLoader   : Fetching config from server at : http://localhost:8888
+2026-12-10T07:22:06.158+01:00 INFO com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@4df8443f
+2026-12-10T07:22:06.159+01:00 INFO com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-10T07:22:14.952+01:00 INFO o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8087 (http) with context path '/'
+2026-12-10T07:22:15.272+01:00 INFO com.netflix.discovery.DiscoveryClient    : DiscoveryClient_GEO-SERVICE/DESKTOP-GL53AQM:geo-service:8087 - registration status: 204
+2026-12-10T07:22:15.287+01:00 INFO com.damlink.geo.GeoServiceApplication    : Started GeoServiceApplication in 15.859 seconds (process running for 16.744)
+2026-12-10T07:22:15.711+01:00 INFO com.damlink.geo.config.DataInitializer   : 4 donneurs de demonstration inseres (1 donor1, 2 donor2, 9001 Sfax, 9002 non eligible)
+2026-12-10T07:23:09.517+01:00 INFO com.damlink.geo.service.AlertService     : Alerte 4 creee : centre 1 groupe O_NEG (4 unites, seuil 10, detecte 2026-12-10T06:30:00Z), 1 destinataire(s)
+2026-12-10T07:23:14.510+01:00 INFO c.d.g.m.c.StockLevelCriticalConsumer     : Evenement 6a1f0c2e-1b7d-4c3e-9a10-000000000001 deja traite : ignore
+2026-12-10T07:23:18.129+01:00 INFO com.damlink.geo.service.AlertService     : Alerte OPEN deja presente pour le centre 1 et le groupe O_NEG : aucune nouvelle alerte (evenement 6a1f0c2e-1b7d-4c3e-9a10-000000000002)
+2026-12-10T07:23:21.843+01:00 INFO com.damlink.geo.service.AlertService     : Alerte 5 creee : centre 1 groupe A_POS (4 unites, seuil 10, detecte 2026-12-10T06:30:00Z), 2 destinataire(s)
+2026-12-10T07:23:26.258+01:00 INFO c.d.geo.service.DonorLocationService     : donor.updated donneur 2 mis a jour (eligible=false, position=true)
+2026-12-10T07:23:29.537+01:00 INFO c.d.geo.service.DonorLocationService     : donor.updated donneur 2 mis a jour (eligible=true, position=true)

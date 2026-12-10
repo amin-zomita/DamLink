@@ -12,8 +12,8 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * Resource server Keycloak (guide §10.2, annexe A3) : jeton obligatoire sauf Actuator et
  * Swagger ; rôles de realm lus par {@link KeycloakRealmRoleConverter} ; autorisation fine
- * par @PreAuthorize sur chaque méthode de contrôleur (ajouté en G-2 ; en G-1, tout endpoint
- * exige seulement un jeton valide). Pas de console H2 : base PostgreSQL.
+ * par @PreAuthorize sur chaque méthode de contrôleur (rôles du contrat §4). Pas de console H2 :
+ * base PostgreSQL.
  */
 @Configuration
 @EnableMethodSecurity

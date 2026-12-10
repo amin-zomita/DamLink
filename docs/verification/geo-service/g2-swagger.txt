@@ -1,0 +1,14 @@
+# G-2 verification 4 - Swagger / OpenAPI (direct sur 8087, endpoints permis sans jeton) - 2026-12-10T06:42:33Z
+GET http://localhost:8087/swagger-ui.html -> HTTP 200 (apres redirection vers /swagger-ui/index.html ; sans -L : 302)
+GET http://localhost:8087/v3/api-docs -> HTTP 200
+
+components.securitySchemes = {"bearer-jwt": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}}
+security (global) = [{"bearer-jwt": []}]
+
+| Methode | Chemin | Resume | Codes documentes |
+|---|---|---|---|
+| PATCH | /api/v1/geo/alerts/{id}/status | Clôturer une alerte | 200, 400, 401, 403, 404, 409 |
+| GET | /api/v1/geo/donors/nearby | Donneurs compatibles à proximité | 200, 400, 401, 403 |
+| GET | /api/v1/geo/alerts | Lister les alertes | 200, 400, 401, 403 |
+| GET | /api/v1/geo/alerts/{id} | Détail d'une alerte | 200, 400, 401, 403, 404 |
+| GET | /api/v1/geo/alerts/me | Mes alertes (donneur) | 200, 401, 403 |

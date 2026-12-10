@@ -37,8 +37,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Contrôleurs de MS7 (guide §13.1), repositories simulés. G-1 : jeton exigé partout ; les tests
- * 403 par rôle arrivent avec les @PreAuthorize en G-2.
+ * Contrôleurs de MS7 (guide §13.1), repositories simulés : succès, 400, 404, 409. Les cas
+ * 401 / 403 / 200 par rôle sont dans {@link GeoSecurityTest}.
  */
 @ServiceIntegrationTest
 class GeoControllerTest {

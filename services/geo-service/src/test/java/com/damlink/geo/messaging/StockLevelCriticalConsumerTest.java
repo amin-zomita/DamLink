@@ -11,6 +11,7 @@ import com.damlink.geo.messaging.event.StockLevelCriticalPayload;
 import com.damlink.geo.repository.AlertRecipientRepository;
 import com.damlink.geo.repository.EmergencyAlertRepository;
 import com.damlink.geo.repository.ProcessedEventRepository;
+import com.damlink.geo.security.CurrentUser;
 import com.damlink.geo.service.AlertService;
 import com.damlink.geo.service.NearbyDonorService;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,7 +56,7 @@ class StockLevelCriticalConsumerTest {
         NearbyDonorService nearby = mock(NearbyDonorService.class);
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         alertService = spy(new AlertService(alerts, mock(AlertRecipientRepository.class), nearby,
-                new GeoProperties(10, 100, 50), clock));
+                new GeoProperties(10, 100, 50), clock, mock(CurrentUser.class)));
         consumer = new StockLevelCriticalConsumer(processedEvents, alertService, clock);
     }
 

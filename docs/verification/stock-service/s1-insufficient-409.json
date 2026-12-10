@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Règle métier violée","status":409,"detail":"Stock insuffisant : 3 unité(s) disponible(s) pour 50 demandée(s) (AB_NEG RED_CELLS, CNTS-TUNIS)","instance":"/api/v1/orders","code":"INSUFFICIENT_STOCK"}

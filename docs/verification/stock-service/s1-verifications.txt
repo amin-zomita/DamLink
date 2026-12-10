@@ -1,0 +1,39 @@
+# S-1 stock-service - verifications reelles via la Gateway (http://localhost:8090/api/v1), 2026-12-10T07:28:15
+# Jetons stock1 / hospital1 obtenus avec damlink-postman (secret lu en memoire, jamais ecrit). Aucun jeton dans ce fichier.
+
+1. Eureka STOCK-SERVICE : status=UP instanceId=DESKTOP-GL53AQM:stock-service:8084
+   /actuator/health : UP ; db=UP (MySQL) ; rabbit=UP ; clientConfigServer=UP ; discoveryComposite=UP
+   GET /units sans jeton -> 401
+
+2. GET /centers (stock1) -> 200 : 1 CNTS-TUNIS (36.8065, 10.1815) ; 2 CRTS-SFAX (34.7406, 10.7603)
+   GET /units?bloodGroup=O_NEG&status=AVAILABLE&size=50 -> 200 : totalElements=11 (seuil O_NEG 10 + 1)
+   ordre FEFO : 900004@2026-12-15, 900005@2026-12-18, 900006@2026-12-22, 900007@2026-12-25, 900008@2026-12-29, 900009@2027-01-01, 900010@2027-01-05, 900011@2027-01-08, 900012@2027-01-12, 900013@2027-01-15, 900014@2027-01-19
+
+3. GET /units/DL-2026-900001 -> 200 status=QUARANTINED
+   GET /units/INCONNU -> 404 code=NOT_FOUND title=Ressource introuvable instance=/api/v1/units/INCONNU
+
+4. hospital1 POST /orders O_NEG RED_CELLS 2 URGENT -> 201 ; Location: /api/v1/orders/2 ; id=2 hospitalId=1 status=PENDING note=Bloc opératoire 3
+   quantity 0 -> 400 code=VALIDATION_ERROR errors=quantity: doit être supérieur ou égal à 1
+
+5. stock1 PATCH /orders/2/status RESERVED -> 200 status=RESERVED lignes=DL-2026-900004@2026-12-15, DL-2026-900005@2026-12-18
+   GET /units/summary?centerId=1 -> 200 ; O_NEG available=9 threshold=10 critical=True
+
+6. hospital1 POST /orders A_POS 1 -> 201 id=3
+   stock1 RESERVED -> 200 unite=DL-2026-900034
+   PATCH /units/DL-2026-900034/status QUARANTINED -> 200 status=QUARANTINED
+   DELIVERED -> 409 code=UNIT_NOT_DELIVERABLE detail=Unités non délivrables (périmées, en quarantaine ou plus réservées) : DL-2026-900034
+   PENDING sans motif -> 400 code=VALIDATION_ERROR field=reason
+   PENDING (motif) -> 200 status=PENDING lignes=0 statusReason=Unité en quarantaine, commande à re-préparer
+   levée de quarantaine (PATCH unité AVAILABLE, aucune commande RESERVED) -> 200 status=AVAILABLE
+   RESERVED -> 200 unite=DL-2026-900034
+   DELIVERED -> 200 status=DELIVERED deliveredAt=2026-12-10T06:28:19.412419300Z
+   hospital1 DELIVERED -> CANCELLED -> 409 code=INVALID_STATUS_TRANSITION detail=Transition interdite : DELIVERED -> CANCELLED
+
+7. hospital1 POST /orders AB_NEG 50 -> 409 code=INSUFFICIENT_STOCK detail=Stock insuffisant : 3 unité(s) disponible(s) pour 50 demandée(s) (AB_NEG RED_CELLS, CNTS-TUNIS)
+   GET /units/DL-2026-900034/movements -> 200 :
+     2026-12-10T06:25:55Z ENTRY ->AVAILABLE order= actor=system reason=
+     2026-12-10T06:28:18Z RESERVATION AVAILABLE->RESERVED order=3 actor=sub(stock1) reason=
+     2026-12-10T06:28:18Z QUARANTINE RESERVED->QUARANTINED order= actor=sub(stock1) reason=Caillot visible à l'inspection
+     2026-12-10T06:28:19Z QUARANTINE_LIFTED QUARANTINED->AVAILABLE order= actor=sub(stock1) reason=Contrôle complémentaire conforme
+     2026-12-10T06:28:19Z RESERVATION AVAILABLE->RESERVED order=3 actor=sub(stock1) reason=
+     2026-12-10T06:28:19Z DELIVERY RESERVED->DELIVERED order=3 actor=sub(stock1) reason=

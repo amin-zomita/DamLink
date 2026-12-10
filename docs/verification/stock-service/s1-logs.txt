@@ -1,0 +1,23 @@
+# S-1 stock-service - extraits du log de demarrage et du scenario (profil dev, MySQL)
+
+2026-12-10T07:25:41.383 INFO [main] c.damlink.stock.StockServiceApplication : The following 1 profile is active: "dev"
+2026-12-10T07:25:41.425 INFO [main] o.s.c.c.c.ConfigServerConfigDataLoader : Located environment: name=stock-service, profiles=[default], label=null, version=null, state=null
+2026-12-10T07:25:41.425 INFO [main] o.s.c.c.c.ConfigServerConfigDataLoader : Located environment: name=stock-service, profiles=[dev], label=null, version=null, state=null
+2026-12-10T07:25:46.158 WARN [main] org.hibernate.dialect.Dialect : HHH000511: The 5.5.5 version for [org.hibernate.dialect.MySQLDialect] is no longer supported, hence certain features may not work properly. The minimum supported version is 8.0.0. Check the community dialects project for available l
+2026-12-10T07:25:55.511 INFO [foReplicator-%d] com.netflix.discovery.DiscoveryClient : DiscoveryClient_STOCK-SERVICE/DESKTOP-GL53AQM:stock-service:8084 - registration status: 204
+2026-12-10T07:25:55.558 INFO [main] c.damlink.stock.StockServiceApplication : Started StockServiceApplication in 15.298 seconds (process running for 15.946)
+2026-12-10T07:25:56.055 INFO [main] c.damlink.stock.config.DataInitializer : Donnees de demonstration inserees : 2 centres, 39 unites, 1 commande
+2026-12-10T07:25:56.263 INFO [main] c.d.stock.service.StockLevelMonitor : Etat initial des seuils calcule : 16 couples (centre, groupe), 11 sous le seuil, aucune notification
+2026-12-10T07:28:16.979 WARN [nio-8084-exec-7] c.d.stock.service.HospitalVerifier : Verification de l'hopital 1 desactivee (damlink.stock.hospital-verification.enabled=false) : commande acceptee sans appel a transfusion-service
+2026-12-10T07:28:16.997 INFO [nio-8084-exec-7] com.damlink.stock.service.OrderService : Commande 2 creee : hopital 1, 2 x O_NEG RED_CELLS, URGENT
+2026-12-10T07:28:17.673 WARN [nio-8084-exec-1] c.d.s.service.LoggingStockLevelNotifier : Stock critique : centre 1 (CNTS Tunis) groupe O_NEG : 9 unites disponibles, seuil 10 (detecte a 2026-12-10T06:28:17.666070800Z)
+2026-12-10T07:28:17.687 INFO [nio-8084-exec-1] com.damlink.stock.service.OrderService : Commande 2 : PENDING -> RESERVED
+2026-12-10T07:28:18.173 WARN [nio-8084-exec-4] c.d.stock.service.HospitalVerifier : Verification de l'hopital 1 desactivee (damlink.stock.hospital-verification.enabled=false) : commande acceptee sans appel a transfusion-service
+2026-12-10T07:28:18.182 INFO [nio-8084-exec-4] com.damlink.stock.service.OrderService : Commande 3 creee : hopital 1, 1 x A_POS RED_CELLS, VITAL
+2026-12-10T07:28:18.432 INFO [nio-8084-exec-5] com.damlink.stock.service.OrderService : Commande 3 : PENDING -> RESERVED
+2026-12-10T07:28:18.635 INFO [nio-8084-exec-6] com.damlink.stock.service.UnitService : Unite DL-2026-900034 : RESERVED -> QUARANTINED
+2026-12-10T07:28:19.055 INFO [nio-8084-exec-9] com.damlink.stock.service.OrderService : Commande 3 : RESERVED -> PENDING
+2026-12-10T07:28:19.198 INFO [nio-8084-exec-7] com.damlink.stock.service.UnitService : Unite DL-2026-900034 : QUARANTINED -> AVAILABLE
+2026-12-10T07:28:19.317 INFO [nio-8084-exec-2] com.damlink.stock.service.OrderService : Commande 3 : PENDING -> RESERVED
+2026-12-10T07:28:19.414 INFO [nio-8084-exec-1] com.damlink.stock.service.OrderService : Commande 3 : RESERVED -> DELIVERED
+2026-12-10T07:28:19.590 WARN [nio-8084-exec-4] c.d.stock.service.HospitalVerifier : Verification de l'hopital 1 desactivee (damlink.stock.hospital-verification.enabled=false) : commande acceptee sans appel a transfusion-service

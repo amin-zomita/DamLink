@@ -146,8 +146,8 @@ public class OrderService {
 
     /**
      * PATCH /orders/{id}/status (contrat §1.3). Ordre des contrôles : HOSPITAL propriétaire et cible
-     * CANCELLED (403) ; transition existante (409) ; transition réservée à l'hôpital (403) ; motif
-     * obligatoire (400). Puis effet sur les unités, dans la même transaction.
+     * CANCELLED (403) ; transition existante (409) ; STOCK_MANAGER vers CANCELLED (409
+     * INVALID_STATUS_TRANSITION) ; motif obligatoire (400). Puis effet sur les unités, dans la même transaction.
      */
     @Transactional
     public OrderResponse changeStatus(Long id, OrderStatusUpdateRequest request) {
@@ -163,7 +163,10 @@ public class OrderService {
         }
         OrderStatusPolicy.Rule rule = orderStatusPolicy.ruleFor(from, to);
         if (manager && rule.actor() == OrderStatusPolicy.Actor.HOSPITAL_OWNER) {
-            throw new ForbiddenOperationException("Seul l'hôpital propriétaire peut annuler sa commande");
+            // Transition absente de l'automate du gestionnaire (contrat §1.3 : CANCELLED = hôpital propriétaire seulement)
+            throw new BusinessRuleException(ErrorCodes.INVALID_STATUS_TRANSITION,
+                    "Transition interdite au gestionnaire : " + from + " -> " + to
+                            + " (seul l'hôpital propriétaire annule ; utiliser REJECTED avec un motif)");
         }
         String reason = request.reason() == null || request.reason().isBlank() ? null : request.reason().trim();
         if (rule.reasonRequired() && reason == null) {

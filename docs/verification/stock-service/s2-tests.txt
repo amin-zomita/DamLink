@@ -1,0 +1,32 @@
+# S-2 - .\mvnw.cmd clean test (aucun autre composant demarre)
+[INFO] Building stock-service 1.0.0-SNAPSHOT
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.65 s -- in com.damlink.stock.concurrency.ConcurrentReservationTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.457 s -- in com.damlink.stock.controller.CenterControllerTest
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.568 s -- in com.damlink.stock.controller.OrderControllerTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.022 s -- in com.damlink.stock.controller.UnitControllerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.180 s -- in com.damlink.stock.job.UnitExpiryJobTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.636 s -- in com.damlink.stock.messaging.BagQualifiedConsumerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.272 s -- in com.damlink.stock.messaging.StockLevelCriticalPublicationTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.233 s -- in com.damlink.stock.messaging.TransfusionRecordedConsumerTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.292 s -- in com.damlink.stock.repository.RepositoryTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.264 s -- in com.damlink.stock.service.MovementRecorderTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.656 s -- in com.damlink.stock.service.OrderServiceTest$Read
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.054 s -- in com.damlink.stock.service.OrderServiceTest$CancelRejectRelease
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in com.damlink.stock.service.OrderServiceTest$Deliver
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in com.damlink.stock.service.OrderServiceTest$Reserve
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.036 s -- in com.damlink.stock.service.OrderServiceTest$Create
+[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.814 s -- in com.damlink.stock.service.OrderServiceTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.183 s -- in com.damlink.stock.service.OrderStatusPolicyTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.damlink.stock.service.StockClockTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.194 s -- in com.damlink.stock.service.StockLevelMonitorTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.damlink.stock.service.UnitServiceTest$Read
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.damlink.stock.service.UnitServiceTest$Entry
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.damlink.stock.service.UnitServiceTest$Expiry
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.damlink.stock.service.UnitServiceTest$Destroy
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.damlink.stock.service.UnitServiceTest$LiftQuarantine
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.damlink.stock.service.UnitServiceTest$Quarantine
+[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.141 s -- in com.damlink.stock.service.UnitServiceTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.058 s -- in com.damlink.stock.service.UnitStatusPolicyTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.065 s -- in com.damlink.stock.StockServiceApplicationTests
+[INFO] Tests run: 165, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

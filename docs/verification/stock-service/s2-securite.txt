@@ -1,0 +1,23 @@
+# S-2 - Securite via la Gateway (http://localhost:8090/api/v1), vrais jetons Keycloak
+# 2026-12-10T07:47:37 - aucun jeton n'est enregistre
+
+
+Endpoint                         Utilisateur Obtenu Attendu Resultat Remarque                                        
+--------                         ----------- ------ ------- -------- --------                                        
+GET /units                       (aucun)        401     401 OK                                                       
+GET /units                       donor1         403     403 OK                                                       
+GET /units                       hospital1      403     403 OK                                                       
+GET /units                       stock1         200     200 OK                                                       
+POST /orders                     stock1         403     403 OK                                                       
+POST /orders                     hospital1      201     201 OK       id=2, hospitalId=1                              
+GET /orders/2                    hospital2      403     403 OK       FORBIDDEN                                       
+GET /orders/2                    hospital1      200     200 OK                                                       
+GET /orders/2                    stock1         200     200 OK                                                       
+GET /orders?hospitalId=1         hospital2      200     200 OK       totalElements=0, commandes de l'hopital 1 vues=0
+GET /units/DL-2026-900003        hospital1      200     200 OK       deliveredToHospitalId=1                         
+GET /units/DL-2026-900003        hospital2      403     403 OK       FORBIDDEN                                       
+PATCH /orders/2/status CANCELLED hospital2      403     403 OK       FORBIDDEN                                       
+PATCH /orders/2/status CANCELLED stock1         409     409 OK       INVALID_STATUS_TRANSITION                       
+PATCH /orders/2/status RESERVED  hospital1      403     403 OK       FORBIDDEN
+
+Ecarts : 0 / 15

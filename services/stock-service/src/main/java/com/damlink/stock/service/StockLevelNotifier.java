@@ -2,7 +2,7 @@ package com.damlink.stock.service;
 
 /**
  * Point d'extension appelé par StockLevelMonitor, dans la transaction, quand un groupe passe sous
- * son seuil critique. S-1 : LoggingStockLevelNotifier (WARN). S-2 : publication de
+ * son seuil critique. Implémentation : messaging/EventStockLevelNotifier, qui publie
  * stock.level.critical via EventPublisher (envoi après commit).
  */
 public interface StockLevelNotifier {

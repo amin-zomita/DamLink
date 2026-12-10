@@ -7,6 +7,11 @@ import java.util.UUID;
 public record EventEnvelope<T>(UUID eventId, String type, int version, Instant occurredAt, String source, T payload) {
 
     public static <T> EventEnvelope<T> of(String type, String source, T payload) {
-        return new EventEnvelope<>(UUID.randomUUID(), type, 1, Instant.now(), source, payload);
+        return of(type, source, Instant.now(), payload);
+    }
+
+    /** Variante avec le moment du fait métier (stock.level.critical : occurredAt = detectedAt, contrat §6). */
+    public static <T> EventEnvelope<T> of(String type, String source, Instant occurredAt, T payload) {
+        return new EventEnvelope<>(UUID.randomUUID(), type, 1, occurredAt, source, payload);
     }
 }

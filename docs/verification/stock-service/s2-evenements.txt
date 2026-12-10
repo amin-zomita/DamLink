@@ -1,0 +1,43 @@
+# S-2 - Evenements via l'API HTTP RabbitMQ (guest/guest), 2026-12-10T07:47:37
+
+PUT /api/queues/%2F/stock-verif.tmp (durable : RabbitMQ 4 refuse les files transitoires non exclusives) -> HTTP 201
+POST binding damlink.events -> stock-verif.tmp (stock.level.critical) -> HTTP 201
+file stock-service.bag.qualified : durable=True x-dead-letter-exchange=damlink.events.dlx x-dead-letter-routing-key=stock-service.bag.qualified.dlq consumers=1
+file stock-service.bag.qualified.dlq : durable=True messages=0
+file stock-service.transfusion.recorded : durable=True x-dead-letter-exchange=damlink.events.dlx x-dead-letter-routing-key=stock-service.transfusion.recorded.dlq consumers=1
+file stock-service.transfusion.recorded.dlq : durable=True messages=0
+
+avant : DL-2026-900003 status=DELIVERED ; DL-2026-000042 -> HTTP 404
+publication bag-qualified.json (cle bag.qualified) -> HTTP 200 {"routed":true}
+publication transfusion-recorded.json (cle transfusion.recorded) -> HTTP 200 {"routed":true}
+apres : DL-2026-000042 -> HTTP 200 status=AVAILABLE centerId=1 expiryDate=2027-01-19
+apres : DL-2026-900003 -> HTTP 200 status=TRANSFUSED
+mouvements DL-2026-000042 : ENTRY/event:bag.qualified
+mouvements DL-2026-900003 : ENTRY/system, RESERVATION/system, DELIVERY/system, TRANSFUSION/event:transfusion.recorded
+
+republication des memes eventId :
+publication bag-qualified.json (cle bag.qualified) -> HTTP 200 {"routed":true}
+publication transfusion-recorded.json (cle transfusion.recorded) -> HTTP 200 {"routed":true}
+apres republication : mouvements DL-2026-000042 = 1 (attendu 1), TRANSFUSION de DL-2026-900003 = 1 (attendu 1)
+
+publication invalid.json (cle bag.qualified) -> HTTP 200 {"routed":true}
+stock-service.bag.qualified.dlq messages : avant=0 apres=1 (attendu 1)
+stock-service.bag.qualified messages restants : 0
+
+# 3. Stock critique O_NEG centre 1 (seuil 10)
+niveau O_NEG avant : available=12 threshold=10 critical=False
+hospital1 POST /orders O_NEG x3 -> HTTP 201 id=3
+stock1 PATCH /orders/3/status RESERVED -> HTTP 200 lignes=3
+niveau O_NEG apres : available=9 critical=True
+stock-verif.tmp messages : 0 (attendu 1)
+messages lus : 1, cle(s) : stock.level.critical
+reponse /get : HTTP 200
+payload : centerId=1 centerName=CNTS Tunis bloodGroup=O_NEG availableUnits=9 threshold=10 latitude=36.8065 longitude=10.1815
+
+DELETE /api/queues/%2F/stock-verif.tmp -> HTTP 204
+DELETE /api/queues/%2F/stock-service.bag.qualified.dlq/contents (purge) -> HTTP 204 ; messages=1
+
+# Relecture a 2026-12-10T07:48:09 (les compteurs 'messages' de l'API de gestion sont rafraichis toutes les ~5 s :
+# les valeurs lues juste apres une operation peuvent etre en retard ; /get a lu exactement 1 message stock.level.critical)
+stock-service.bag.qualified.dlq messages apres purge : 0 (attendu 0)
+stock-verif.tmp : absente (404)

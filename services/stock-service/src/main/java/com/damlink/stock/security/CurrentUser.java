@@ -29,10 +29,24 @@ public class CurrentUser {
         return jwt().getClaimAsString("preferred_username");
     }
 
-    /** Claim "hospital_id" (mapper Keycloak), présent seulement pour les comptes HOSPITAL. */
+    /**
+     * Claim "hospital_id" (mapper Keycloak, type long), présent seulement pour les comptes HOSPITAL.
+     * Accepté en nombre (1) ou en chaîne ("1") ; une valeur illisible est traitée comme absente
+     * (403 HOSPITAL_CLAIM_MISSING plutôt qu'une 500).
+     */
     public Optional<Long> hospitalId() {
         Object value = jwt().getClaims().get("hospital_id");
-        return value == null ? Optional.empty() : Optional.of(Long.valueOf(value.toString()));
+        if (value instanceof Number number) {
+            return Optional.of(number.longValue());
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Optional.of(Long.valueOf(text.trim()));
+            } catch (NumberFormatException ex) {
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
     }
 
     /** hospital_id obligatoire : 403 HOSPITAL_CLAIM_MISSING s'il manque (contrat §4). */

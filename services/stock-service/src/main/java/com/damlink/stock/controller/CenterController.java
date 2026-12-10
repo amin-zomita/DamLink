@@ -1,8 +1,10 @@
 package com.damlink.stock.controller;
 
+import com.damlink.stock.config.OpenApiConfig;
 import com.damlink.stock.dto.CenterResponse;
 import com.damlink.stock.service.CenterService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +15,7 @@ import java.util.List;
 
 /** Centres de stockage (contrat §4). */
 @RestController
+@SecurityRequirement(name = OpenApiConfig.BEARER)
 @RequestMapping("/api/v1/centers")
 @Tag(name = "Centres", description = "Centres de stockage")
 public class CenterController {

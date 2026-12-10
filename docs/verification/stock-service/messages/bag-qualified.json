@@ -1,0 +1,17 @@
+{
+  "eventId": "5e1f0a42-0000-4000-8000-000000000042",
+  "type": "bag.qualified",
+  "version": 1,
+  "occurredAt": "2026-12-09T11:00:00Z",
+  "source": "lab-service",
+  "payload": {
+    "bagCode": "DL-2026-000042",
+    "donationId": 42,
+    "bloodGroup": "O_NEG",
+    "productType": "RED_CELLS",
+    "collectedAt": "2026-12-08T09:10:00Z",
+    "qualifiedAt": "2026-12-09T11:00:00Z",
+    "expiryDate": "2027-01-19",
+    "storageCenterId": 1
+  }
+}

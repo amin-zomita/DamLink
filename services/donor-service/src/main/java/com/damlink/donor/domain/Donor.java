@@ -19,8 +19,13 @@ public class Donor {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // claim "sub" du jeton Keycloak ; vide pour les données de démo jusqu'au premier appel
     @Column(unique = true)
     private String keycloakUserId;
+
+    // claim "preferred_username" du jeton Keycloak (donor1, donor2...)
+    @Column(unique = true)
+    private String keycloakUsername;
 
     @Column(nullable = false)
     private String fullName;
@@ -53,6 +58,9 @@ public class Donor {
 
     public String getKeycloakUserId() { return keycloakUserId; }
     public void setKeycloakUserId(String keycloakUserId) { this.keycloakUserId = keycloakUserId; }
+
+    public String getKeycloakUsername() { return keycloakUsername; }
+    public void setKeycloakUsername(String keycloakUsername) { this.keycloakUsername = keycloakUsername; }
 
     public String getFullName() { return fullName; }
     public void setFullName(String fullName) { this.fullName = fullName; }

@@ -3,6 +3,9 @@ package com.damlink.collection;
 import com.damlink.collection.dto.*;
 import com.damlink.collection.enums.AppointmentStatus;
 import com.damlink.collection.enums.BloodGroup;
+import com.damlink.collection.exception.DonorServiceUnavailableException;
+import com.damlink.collection.exception.ResourceNotFoundException;
+import com.damlink.collection.exception.UpstreamAuthException;
 import com.damlink.collection.feign.DonorClient;
 import com.damlink.collection.feign.DonorEligibilityResponse;
 import com.damlink.collection.messaging.DonationCollectedEvent;
@@ -23,13 +26,15 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,6 +45,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class CollectionServiceIntegrationTest {
+
+    // sub Keycloak réalistes (UUID) ; aucun claim donorId fabriqué
+    private static final String DONOR_SUB = "5b0c7f0e-3a51-4c43-9d7e-2f6a1c9b8e01";
+    private static final String OTHER_DONOR_SUB = "9e2d4a6b-71c8-4f05-b3aa-0c1d2e3f4a5b";
 
     @Autowired
     private MockMvc mockMvc;
@@ -136,24 +145,23 @@ class CollectionServiceIntegrationTest {
         Long slotId = readId(slotRes);
 
         // 4. DONOR réserve un rendez-vous (MS1 retourne éligible)
-        when(donorClient.checkEligibility(42L))
-                .thenReturn(new DonorEligibilityResponse(42L, true, null, "O_POS", true));
+        when(donorClient.checkMyEligibility())
+                .thenReturn(new DonorEligibilityResponse(1L, true, "OK", null));
 
         MvcResult apptRes = mockMvc.perform(post("/api/v1/appointments")
-                        .with(jwt().jwt(j -> j.subject("42").claim("donorId", 42L))
-                                .authorities(new SimpleGrantedAuthority("ROLE_DONOR")))
+                        .with(donor(DONOR_SUB))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateAppointmentRequest(slotId))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"))
-                .andExpect(jsonPath("$.donorId").value(42))
+                .andExpect(jsonPath("$.donorId").value(1))
+                .andExpect(jsonPath("$.donorSubject").doesNotExist())
                 .andReturn();
         Long appointmentId = readId(apptRes);
 
         // 5. DONOR consulte ses rendez-vous
         mockMvc.perform(get("/api/v1/appointments/me")
-                        .with(jwt().jwt(j -> j.subject("42").claim("donorId", 42L))
-                                .authorities(new SimpleGrantedAuthority("ROLE_DONOR"))))
+                        .with(donor(DONOR_SUB)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(appointmentId));
 
@@ -165,6 +173,7 @@ class CollectionServiceIntegrationTest {
                         .content(objectMapper.writeValueAsString(donationReq)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.bagCode").isNotEmpty())
+                .andExpect(jsonPath("$.donorId").value(1))
                 .andExpect(jsonPath("$.volumeMl").value(450));
 
         ArgumentCaptor<DonationCollectedEvent> eventCaptor = ArgumentCaptor.forClass(DonationCollectedEvent.class);
@@ -180,47 +189,48 @@ class CollectionServiceIntegrationTest {
         assertNotNull(published.payload());
         assertNotNull(published.payload().collectedAt());
         assertEquals(BloodGroup.O_POS, published.payload().bloodGroup());
+        assertEquals(1L, published.payload().donorId());
     }
 
     @Test
     void booking_whenDonorIneligible_shouldReturn409() throws Exception {
         Long slotId = createSingleSlot(3);
-        when(donorClient.checkEligibility(10L))
-                .thenReturn(new DonorEligibilityResponse(10L, false, "Délai minimum non respecté", "A_POS", true));
+        when(donorClient.checkMyEligibility())
+                .thenReturn(new DonorEligibilityResponse(10L, false, "MIN_DELAY_NOT_ELAPSED", LocalDate.now().plusDays(20)));
 
-        mockMvc.perform(post("/api/v1/appointments")
-                        .with(jwt().jwt(j -> j.subject("10").claim("donorId", 10L))
-                                .authorities(new SimpleGrantedAuthority("ROLE_DONOR")))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CreateAppointmentRequest(slotId))))
+        bookAs(DONOR_SUB, slotId)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("DONOR_NOT_ELIGIBLE"));
+                .andExpect(jsonPath("$.code").value("DONOR_NOT_ELIGIBLE"))
+                .andExpect(jsonPath("$.detail").value("MIN_DELAY_NOT_ELAPSED"));
+
+        assertEquals(0, appointmentRepository.count());
+        assertEquals(0, slotRepository.findById(slotId).orElseThrow().getBookedCount());
     }
 
     @Test
     void booking_whenDonorServiceDown_shouldFallbackToPendingVerification() throws Exception {
         Long slotId = createSingleSlot(3);
-        when(donorClient.checkEligibility(15L))
-                .thenReturn(DonorEligibilityResponse.unavailable(15L));
+        when(donorClient.checkMyEligibility())
+                .thenThrow(new DonorServiceUnavailableException("donor-service injoignable", null));
 
-        mockMvc.perform(post("/api/v1/appointments")
-                        .with(jwt().jwt(j -> j.subject("15").claim("donorId", 15L))
-                                .authorities(new SimpleGrantedAuthority("ROLE_DONOR")))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new CreateAppointmentRequest(slotId))))
+        MvcResult res = bookAs(DONOR_SUB, slotId)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("PENDING_VERIFICATION"));
+                .andExpect(jsonPath("$.status").value("PENDING_VERIFICATION"))
+                .andExpect(jsonPath("$.donorId").doesNotExist())
+                .andExpect(jsonPath("$.statusReason").isNotEmpty())
+                .andReturn();
+
+        assertNull(appointmentRepository.findById(readId(res)).orElseThrow().getDonorId());
     }
 
     @Test
     void donorCancelAppointment_shouldReleaseSlotCapacity() throws Exception {
         Long slotId = createSingleSlot(1);
-        when(donorClient.checkEligibility(20L))
-                .thenReturn(new DonorEligibilityResponse(20L, true, null, "B_POS", true));
+        when(donorClient.checkMyEligibility())
+                .thenReturn(new DonorEligibilityResponse(20L, true, "OK", null));
 
         MvcResult apptRes = mockMvc.perform(post("/api/v1/appointments")
-                        .with(jwt().jwt(j -> j.subject("20").claim("donorId", 20L))
-                                .authorities(new SimpleGrantedAuthority("ROLE_DONOR")))
+                        .with(donor(DONOR_SUB))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateAppointmentRequest(slotId))))
                 .andExpect(status().isCreated())
@@ -228,8 +238,7 @@ class CollectionServiceIntegrationTest {
         Long appointmentId = readId(apptRes);
 
         mockMvc.perform(patch("/api/v1/appointments/{id}/status", appointmentId)
-                        .with(jwt().jwt(j -> j.subject("20").claim("donorId", 20L))
-                                .authorities(new SimpleGrantedAuthority("ROLE_DONOR")))
+                        .with(donor(DONOR_SUB))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new UpdateAppointmentStatusRequest(AppointmentStatus.CANCELLED, "Empêchement")
@@ -262,6 +271,91 @@ class CollectionServiceIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(campaignReq)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void booking_whenUpstreamReturns401_shouldReturn401NotServiceUnavailable() throws Exception {
+        Long slotId = createSingleSlot(3);
+        when(donorClient.checkMyEligibility())
+                .thenThrow(new UpstreamAuthException(401, "Authentification rejetée par donor-service"));
+
+        bookAs(DONOR_SUB, slotId)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        assertEquals(0, appointmentRepository.count());
+    }
+
+    @Test
+    void booking_whenDonorProfileMissing_shouldReturn404DonorNotFound() throws Exception {
+        Long slotId = createSingleSlot(3);
+        when(donorClient.checkMyEligibility())
+                .thenThrow(new ResourceNotFoundException("DONOR_NOT_FOUND", "Aucun profil donneur"));
+
+        bookAs(DONOR_SUB, slotId)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DONOR_NOT_FOUND"));
+
+        assertEquals(0, appointmentRepository.count());
+    }
+
+    @Test
+    void otherDonor_shouldNotAccessAppointment() throws Exception {
+        Long slotId = createSingleSlot(3);
+        when(donorClient.checkMyEligibility())
+                .thenReturn(new DonorEligibilityResponse(1L, true, "OK", null));
+        Long appointmentId = readId(bookAs(DONOR_SUB, slotId).andExpect(status().isCreated()).andReturn());
+
+        // Le propriétaire voit son rendez-vous
+        mockMvc.perform(get("/api/v1/appointments/{id}", appointmentId).with(donor(DONOR_SUB)))
+                .andExpect(status().isOk());
+
+        // Un autre donneur : 403 sur le détail et liste vide
+        mockMvc.perform(get("/api/v1/appointments/{id}", appointmentId).with(donor(OTHER_DONOR_SUB)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/v1/appointments/me").with(donor(OTHER_DONOR_SUB)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // Un autre donneur ne peut pas annuler le rendez-vous
+        mockMvc.perform(patch("/api/v1/appointments/{id}/status", appointmentId)
+                        .with(donor(OTHER_DONOR_SUB))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new UpdateAppointmentStatusRequest(AppointmentStatus.CANCELLED, null))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void agentConfirm_whenDonorIdUnresolved_shouldReturn409() throws Exception {
+        Long slotId = createSingleSlot(3);
+        when(donorClient.checkMyEligibility())
+                .thenThrow(new DonorServiceUnavailableException("donor-service injoignable", null));
+        Long appointmentId = readId(bookAs(DONOR_SUB, slotId)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_VERIFICATION"))
+                .andReturn());
+
+        mockMvc.perform(patch("/api/v1/appointments/{id}/status", appointmentId)
+                        .with(jwt().jwt(j -> j.subject("a7c3e9f1-0b2d-4e6f-8a1c-3d5e7f9b1c2d"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_COLLECTION_AGENT")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new UpdateAppointmentStatusRequest(AppointmentStatus.CONFIRMED, null))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DONOR_ID_UNRESOLVED"));
+    }
+
+    private RequestPostProcessor donor(String subject) {
+        return jwt().jwt(j -> j.subject(subject)).authorities(new SimpleGrantedAuthority("ROLE_DONOR"));
+    }
+
+    private ResultActions bookAs(String subject, Long slotId) throws Exception {
+        return mockMvc.perform(post("/api/v1/appointments")
+                .with(donor(subject))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new CreateAppointmentRequest(slotId))));
     }
 
     private Long createSingleSlot(int capacity) throws Exception {

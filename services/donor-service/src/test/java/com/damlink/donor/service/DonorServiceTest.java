@@ -26,12 +26,14 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,6 +50,10 @@ class DonorServiceTest {
     private CurrentUser currentUser;
 
     private DonorService donorService;
+
+    // "sub" Keycloak réalistes (UUID)
+    private static final String SUB = "3f1c2b9e-7a4d-4e8b-9c1a-2b3c4d5e6f70";
+    private static final String OTHER_SUB = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
 
     @BeforeEach
     void setUp() {
@@ -76,7 +82,7 @@ class DonorServiceTest {
     void create_withExistingCin_throwsConflict() {
         when(donorRepository.existsByCin("12345678")).thenReturn(true);
 
-        assertThrows(ConflictException.class, () -> donorService.create("donor1", request()));
+        assertThrows(ConflictException.class, () -> donorService.create(SUB, "donor1", request()));
         verify(donorRepository, never()).save(any());
     }
 
@@ -85,7 +91,7 @@ class DonorServiceTest {
     void create_withExistingEmail_throwsConflict() {
         when(donorRepository.existsByEmail("amine@example.tn")).thenReturn(true);
 
-        assertThrows(ConflictException.class, () -> donorService.create("donor1", request()));
+        assertThrows(ConflictException.class, () -> donorService.create(SUB, "donor1", request()));
         verify(donorRepository, never()).save(any());
     }
 
@@ -94,7 +100,7 @@ class DonorServiceTest {
     void create_withValidRequest_savesEligibleDonor() {
         when(donorRepository.save(any(Donor.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var response = donorService.create("donor1", request());
+        var response = donorService.create(SUB, "donor1", request());
 
         assertEquals(DonorStatus.ELIGIBLE, response.status());
         assertEquals("12345678", response.cin());
@@ -187,10 +193,10 @@ class DonorServiceTest {
     @Test
     void eligibility_ofAnotherDonor_throwsForbidden() {
         Donor donor = donor();
-        donor.setKeycloakUserId("kc-1");
+        donor.setKeycloakUserId(OTHER_SUB);
         when(donorRepository.findById(1L)).thenReturn(Optional.of(donor));
         when(currentUser.hasRole("COLLECTION_AGENT")).thenReturn(false);
-        when(currentUser.id()).thenReturn("kc-2");
+        when(currentUser.id()).thenReturn(SUB);
 
         assertThrows(ForbiddenOperationException.class, () -> donorService.eligibility(1L));
     }
@@ -233,10 +239,10 @@ class DonorServiceTest {
     @Test
     void update_ofAnotherDonor_throwsForbidden() {
         Donor donor = donor();
-        donor.setKeycloakUserId("kc-1");
+        donor.setKeycloakUserId(OTHER_SUB);
         when(donorRepository.findById(1L)).thenReturn(Optional.of(donor));
         when(currentUser.hasRole("COLLECTION_AGENT")).thenReturn(false);
-        when(currentUser.id()).thenReturn("kc-2");
+        when(currentUser.id()).thenReturn(SUB);
 
         assertThrows(ForbiddenOperationException.class, () -> donorService.update(1L, request()));
         verify(donorRepository, never()).save(any());
@@ -264,12 +270,183 @@ class DonorServiceTest {
     @Test
     void delete_ofAnotherDonor_throwsForbidden() {
         Donor donor = donor();
-        donor.setKeycloakUserId("kc-1");
+        donor.setKeycloakUserId(OTHER_SUB);
         when(donorRepository.findById(1L)).thenReturn(Optional.of(donor));
         when(currentUser.hasRole("COLLECTION_AGENT")).thenReturn(false);
-        when(currentUser.id()).thenReturn("kc-2");
+        when(currentUser.id()).thenReturn(SUB);
 
         assertThrows(ForbiddenOperationException.class, () -> donorService.delete(1L));
         verify(donorRepository, never()).delete(any());
+    }
+
+    // --- Lot B1 : identité du donneur courant (contrat §2.1) ---
+
+    private void actAsDonor(String sub, String username) {
+        // lenient : /me et /me/eligibility ne consultent pas les rôles
+        lenient().when(currentUser.hasRole("COLLECTION_AGENT")).thenReturn(false);
+        when(currentUser.id()).thenReturn(sub);
+        when(currentUser.username()).thenReturn(username);
+    }
+
+    // Donneur de démo rattaché par login : le "sub" est enregistré au premier appel
+    @Test
+    void getMe_firstCall_linksByUsernameAndStoresSub() {
+        Donor donor = donor();
+        donor.setKeycloakUsername("donor1");
+        actAsDonor(SUB, "donor1");
+        when(donorRepository.findByKeycloakUsername("donor1")).thenReturn(Optional.of(donor));
+        when(donorRepository.save(any(Donor.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = donorService.getMe();
+
+        assertEquals(1L, response.id());
+        assertEquals(SUB, donor.getKeycloakUserId());
+        verify(donorRepository, times(1)).save(donor);
+    }
+
+    // Deuxième appel avec le même "sub" : aucune réécriture
+    @Test
+    void getMe_secondCallWithSameSub_doesNotRewrite() {
+        Donor donor = donor();
+        donor.setKeycloakUsername("donor1");
+        donor.setKeycloakUserId(SUB);
+        actAsDonor(SUB, "donor1");
+        when(donorRepository.findByKeycloakUsername("donor1")).thenReturn(Optional.of(donor));
+
+        var response = donorService.getMe();
+
+        assertEquals(1L, response.id());
+        verify(donorRepository, never()).save(any());
+    }
+
+    // "sub" différent de celui déjà enregistré : 409 DONOR_IDENTITY_MISMATCH
+    @Test
+    void getMe_withDifferentSub_throwsIdentityMismatch() {
+        Donor donor = donor();
+        donor.setKeycloakUsername("donor1");
+        donor.setKeycloakUserId(OTHER_SUB);
+        actAsDonor(SUB, "donor1");
+        when(donorRepository.findByKeycloakUsername("donor1")).thenReturn(Optional.of(donor));
+
+        ConflictException ex = assertThrows(ConflictException.class, () -> donorService.getMe());
+
+        assertEquals("DONOR_IDENTITY_MISMATCH", ex.getCode());
+        verify(donorRepository, never()).save(any());
+    }
+
+    // Sans login dans le jeton : recherche par "sub"
+    @Test
+    void getMe_withoutUsername_fallsBackToSub() {
+        Donor donor = donor();
+        donor.setKeycloakUserId(SUB);
+        actAsDonor(SUB, null);
+        when(donorRepository.findByKeycloakUserId(SUB)).thenReturn(Optional.of(donor));
+
+        assertEquals(1L, donorService.getMe().id());
+        verify(donorRepository, never()).findByKeycloakUsername(any());
+    }
+
+    // Aucun donneur pour ce compte : 404 DONOR_NOT_FOUND
+    @Test
+    void getMe_withoutProfile_throwsNotFound() {
+        actAsDonor(SUB, "donor9");
+
+        ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class, () -> donorService.getMe());
+
+        assertEquals("DONOR_NOT_FOUND", ex.getCode());
+    }
+
+    // Éligibilité du donneur connecté
+    @Test
+    void myEligibility_returnsEvaluationOfCurrentDonor() {
+        Donor donor = donor();
+        donor.setKeycloakUsername("donor1");
+        donor.setKeycloakUserId(SUB);
+        actAsDonor(SUB, "donor1");
+        when(donorRepository.findByKeycloakUsername("donor1")).thenReturn(Optional.of(donor));
+
+        EligibilityResponse result = donorService.myEligibility();
+
+        assertEquals(1L, result.donorId());
+        assertTrue(result.eligible());
+        assertEquals("OK", result.reason());
+        assertNull(result.nextEligibleDate());
+    }
+
+    // Propriété : un DONOR rattaché par login voit sa propre éligibilité (200)
+    @Test
+    void eligibility_ofOwnProfileLinkedByUsername_isAllowed() {
+        Donor donor = donor();
+        donor.setKeycloakUsername("donor1");
+        actAsDonor(SUB, "donor1");
+        when(donorRepository.findById(1L)).thenReturn(Optional.of(donor));
+        when(donorRepository.findByKeycloakUsername("donor1")).thenReturn(Optional.of(donor));
+        when(donorRepository.save(any(Donor.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        EligibilityResponse result = donorService.eligibility(1L);
+
+        assertEquals(1L, result.donorId());
+        assertEquals(SUB, donor.getKeycloakUserId());
+    }
+
+    // Propriété : un DONOR rattaché ne voit pas l'éligibilité d'un autre donneur (403)
+    @Test
+    void eligibility_ofOtherDonorWhenLinkedByUsername_throwsForbidden() {
+        Donor mine = donor();
+        mine.setKeycloakUsername("donor1");
+        mine.setKeycloakUserId(SUB);
+        Donor other = donor();
+        other.setId(2L);
+        other.setKeycloakUsername("donor2");
+        actAsDonor(SUB, "donor1");
+        when(donorRepository.findById(2L)).thenReturn(Optional.of(other));
+        when(donorRepository.findByKeycloakUsername("donor1")).thenReturn(Optional.of(mine));
+
+        ForbiddenOperationException ex = assertThrows(ForbiddenOperationException.class,
+                () -> donorService.eligibility(2L));
+
+        assertEquals("DONOR_NOT_OWNED", ex.getCode());
+    }
+
+    // Propriété : identifiant inexistant => 404 avant tout contrôle de propriété
+    @Test
+    void eligibility_ofUnknownIdAsDonor_throwsNotFound() {
+        assertThrows(ResourceNotFoundException.class, () -> donorService.eligibility(999L));
+        verify(currentUser, never()).id();
+    }
+
+    // Inscription : login Keycloak déjà rattaché => 409 DONOR_ALREADY_REGISTERED
+    @Test
+    void create_withAlreadyLinkedUsername_throwsConflict() {
+        when(donorRepository.existsByKeycloakUsername("donor1")).thenReturn(true);
+
+        ConflictException ex = assertThrows(ConflictException.class,
+                () -> donorService.create(SUB, "donor1", request()));
+
+        assertEquals("DONOR_ALREADY_REGISTERED", ex.getCode());
+        verify(donorRepository, never()).save(any());
+    }
+
+    // Inscription : "sub" déjà rattaché => 409 DONOR_ALREADY_REGISTERED
+    @Test
+    void create_withAlreadyLinkedSub_throwsConflict() {
+        when(donorRepository.findByKeycloakUserId(SUB)).thenReturn(Optional.of(donor()));
+
+        ConflictException ex = assertThrows(ConflictException.class,
+                () -> donorService.create(SUB, "donor1", request()));
+
+        assertEquals("DONOR_ALREADY_REGISTERED", ex.getCode());
+        verify(donorRepository, never()).save(any());
+    }
+
+    // Inscription : le "sub" et le login du jeton sont enregistrés
+    @Test
+    void create_storesSubAndUsername() {
+        when(donorRepository.save(any(Donor.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        donorService.create(SUB, "donor1", request());
+
+        verify(donorRepository).save(org.mockito.ArgumentMatchers.argThat(d ->
+                SUB.equals(d.getKeycloakUserId()) && "donor1".equals(d.getKeycloakUsername())));
     }
 }

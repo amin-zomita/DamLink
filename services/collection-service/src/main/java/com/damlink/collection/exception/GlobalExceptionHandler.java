@@ -19,7 +19,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         pd.setTitle("Ressource introuvable");
-        pd.setProperty("code", "RESOURCE_NOT_FOUND");
+        pd.setProperty("code", ex.getCode());
         return pd;
     }
 
@@ -56,6 +56,15 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
         pd.setTitle("Erreur d'autorisation inter-service");
         pd.setProperty("code", status == HttpStatus.UNAUTHORIZED ? "UNAUTHORIZED" : "FORBIDDEN");
+        return pd;
+    }
+
+    // Filet de sécurité : normalement intercepté par AppointmentService (PENDING_VERIFICATION)
+    @ExceptionHandler(DonorServiceUnavailableException.class)
+    public ProblemDetail handleDonorServiceUnavailable(DonorServiceUnavailableException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        pd.setTitle("Service donneurs indisponible");
+        pd.setProperty("code", "DONOR_SERVICE_UNAVAILABLE");
         return pd;
     }
 

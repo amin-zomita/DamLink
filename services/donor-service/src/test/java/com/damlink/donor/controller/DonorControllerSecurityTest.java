@@ -1,6 +1,8 @@
 package com.damlink.donor.controller;
 
 import com.damlink.donor.config.SecurityConfig;
+import com.damlink.donor.dto.EligibilityResponse;
+import com.damlink.donor.exception.ConflictException;
 import com.damlink.donor.exception.ForbiddenOperationException;
 import com.damlink.donor.security.CurrentUser;
 import com.damlink.donor.service.DonorService;
@@ -17,10 +19,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -116,5 +121,62 @@ class DonorControllerSecurityTest {
         mockMvc.perform(get("/api/v1/donors/1/eligibility").with(as("DONOR")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("DONOR_NOT_OWNED"));
+    }
+
+    // --- Lot B1 : GET /api/v1/donors/me/eligibility ---
+
+    private static RequestPostProcessor donorToken() {
+        return jwt().jwt(j -> j.subject("3f1c2b9e-7a4d-4e8b-9c1a-2b3c4d5e6f70")
+                        .claim("preferred_username", "donor1"))
+                .authorities(new SimpleGrantedAuthority("ROLE_DONOR"));
+    }
+
+    @Test
+    void myEligibility_withoutToken_returns401() throws Exception {
+        mockMvc.perform(get("/api/v1/donors/me/eligibility"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void myEligibility_asCollectionAgent_returns403() throws Exception {
+        mockMvc.perform(get("/api/v1/donors/me/eligibility").with(as("COLLECTION_AGENT")))
+                .andExpect(status().isForbidden());
+    }
+
+    // Le littéral /me/eligibility n'est pas capturé par /{id}/eligibility
+    @Test
+    void myEligibility_asDonor_returns200WithBody() throws Exception {
+        when(donorService.myEligibility()).thenReturn(new EligibilityResponse(1L, true, "OK", null));
+
+        mockMvc.perform(get("/api/v1/donors/me/eligibility").with(donorToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.donorId").value(1))
+                .andExpect(jsonPath("$.eligible").value(true))
+                .andExpect(jsonPath("$.reason").value("OK"))
+                .andExpect(jsonPath("$.nextEligibleDate").doesNotExist());
+        verify(donorService, never()).eligibility(any());
+    }
+
+    // Realm recréé : sub différent => 409 Problem Details, jamais 500
+    @Test
+    void me_withDifferentSub_returns409WithCode() throws Exception {
+        when(donorService.getMe()).thenThrow(new ConflictException("DONOR_IDENTITY_MISMATCH",
+                "Ce profil donneur est rattaché à un autre compte Keycloak"));
+
+        mockMvc.perform(get("/api/v1/donors/me").with(donorToken()))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.code").value("DONOR_IDENTITY_MISMATCH"));
+    }
+
+    @Test
+    void myEligibility_withDifferentSub_returns409WithCode() throws Exception {
+        when(donorService.myEligibility()).thenThrow(new ConflictException("DONOR_IDENTITY_MISMATCH",
+                "Ce profil donneur est rattaché à un autre compte Keycloak"));
+
+        mockMvc.perform(get("/api/v1/donors/me/eligibility").with(donorToken()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DONOR_IDENTITY_MISMATCH"));
     }
 }

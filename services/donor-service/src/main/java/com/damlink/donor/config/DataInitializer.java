@@ -25,7 +25,8 @@ public class DataInitializer {
             }
 
             Donor d1 = new Donor();
-            d1.setKeycloakUserId("donor1");
+            // Rattachement par login Keycloak ; le "sub" sera enregistré au premier appel
+            d1.setKeycloakUsername("donor1");
             d1.setFullName("Youssef Ben Ali");
             d1.setEmail("donor1@damlink.test");
             d1.setCin("87654321");
@@ -37,7 +38,7 @@ public class DataInitializer {
             donorRepository.save(d1);
 
             Donor d2 = new Donor();
-            d2.setKeycloakUserId("donor2");
+            d2.setKeycloakUsername("donor2");
             d2.setFullName("Salma Trabelsi");
             d2.setEmail("donor2@damlink.test");
             d2.setCin("11223344");

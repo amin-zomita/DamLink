@@ -7,6 +7,7 @@ import com.damlink.collection.entity.Appointment;
 import com.damlink.collection.entity.Slot;
 import com.damlink.collection.enums.AppointmentStatus;
 import com.damlink.collection.exception.BusinessConflictException;
+import com.damlink.collection.exception.DonorServiceUnavailableException;
 import com.damlink.collection.exception.ForbiddenOperationException;
 import com.damlink.collection.exception.ResourceNotFoundException;
 import com.damlink.collection.feign.DonorClient;
@@ -14,21 +15,26 @@ import com.damlink.collection.feign.DonorEligibilityResponse;
 import com.damlink.collection.repository.AppointmentRepository;
 import com.damlink.collection.repository.SlotRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AppointmentService {
+
+    static final String PENDING_VERIFICATION_REASON =
+            "Service donneurs injoignable : éligibilité à vérifier à l'accueil";
 
     private final AppointmentRepository appointmentRepository;
     private final SlotRepository slotRepository;
     private final DonorClient donorClient;
 
     @Transactional
-    public AppointmentResponse bookAppointment(Long donorId, CreateAppointmentRequest request) {
+    public AppointmentResponse bookAppointment(String donorSubject, CreateAppointmentRequest request) {
         Slot slot = slotRepository.findById(request.slotId())
                 .orElseThrow(() -> new ResourceNotFoundException("Créneau horaire introuvable : " + request.slotId()));
 
@@ -36,30 +42,33 @@ public class AppointmentService {
             throw new BusinessConflictException("SLOT_FULL", "Ce créneau horaire n'a plus de places disponibles");
         }
 
-        boolean hasActiveAppointment = appointmentRepository.existsByDonorIdAndStatusIn(
-                donorId,
+        boolean hasActiveAppointment = appointmentRepository.existsByDonorSubjectAndStatusIn(
+                donorSubject,
                 List.of(AppointmentStatus.PENDING_VERIFICATION, AppointmentStatus.CONFIRMED)
         );
         if (hasActiveAppointment) {
             throw new BusinessConflictException("ACTIVE_APPOINTMENT_EXISTS", "Vous avez déjà un rendez-vous actif");
         }
 
-        DonorEligibilityResponse eligibility = donorClient.checkEligibility(donorId);
-
+        // Le donorId vient toujours de MS1 (contrat §2.1) ; 401/403, 404 et 409 remontent tels quels
+        Long donorId;
         AppointmentStatus initialStatus;
         String statusReason = null;
-
-        if (eligibility.serviceAvailable()) {
+        try {
+            DonorEligibilityResponse eligibility = donorClient.checkMyEligibility();
             if (!eligibility.eligible()) {
                 String reason = eligibility.reason() != null
                         ? eligibility.reason()
                         : "Le donneur n'est pas éligible au don de sang";
                 throw new BusinessConflictException("DONOR_NOT_ELIGIBLE", reason);
             }
+            donorId = eligibility.donorId();
             initialStatus = AppointmentStatus.CONFIRMED;
-        } else {
+        } catch (DonorServiceUnavailableException ex) {
+            log.warn("Éligibilité non vérifiée, rendez-vous créé en PENDING_VERIFICATION : {}", ex.getMessage());
+            donorId = null;
             initialStatus = AppointmentStatus.PENDING_VERIFICATION;
-            statusReason = eligibility.reason();
+            statusReason = PENDING_VERIFICATION_REASON;
         }
 
         slot.setBookedCount(slot.getBookedCount() + 1);
@@ -67,6 +76,7 @@ public class AppointmentService {
 
         Appointment appointment = Appointment.builder()
                 .donorId(donorId)
+                .donorSubject(donorSubject)
                 .slot(slot)
                 .status(initialStatus)
                 .statusReason(statusReason)
@@ -76,18 +86,18 @@ public class AppointmentService {
     }
 
     @Transactional(readOnly = true)
-    public List<AppointmentResponse> getMyAppointments(Long donorId) {
-        return appointmentRepository.findByDonorIdOrderByCreatedAtDesc(donorId).stream()
+    public List<AppointmentResponse> getMyAppointments(String donorSubject) {
+        return appointmentRepository.findByDonorSubjectOrderByCreatedAtDesc(donorSubject).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public AppointmentResponse getAppointmentById(Long id, Long currentDonorId, boolean isStaff) {
+    public AppointmentResponse getAppointmentById(Long id, String donorSubject, boolean isStaff) {
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Rendez-vous introuvable : " + id));
 
-        if (!isStaff && !appointment.getDonorId().equals(currentDonorId)) {
+        if (!isStaff && !isOwner(appointment, donorSubject)) {
             throw new ForbiddenOperationException("Vous n'êtes pas autorisé à consulter ce rendez-vous");
         }
 
@@ -98,7 +108,7 @@ public class AppointmentService {
     public AppointmentResponse updateStatus(
             Long id,
             UpdateAppointmentStatusRequest request,
-            Long currentDonorId,
+            String donorSubject,
             boolean isCollectionAgent
     ) {
         Appointment appointment = appointmentRepository.findById(id)
@@ -123,12 +133,20 @@ public class AppointmentService {
         }
 
         if (!isCollectionAgent) {
-            if (!appointment.getDonorId().equals(currentDonorId)) {
+            if (!isOwner(appointment, donorSubject)) {
                 throw new ForbiddenOperationException("Vous ne pouvez modifier que vos propres rendez-vous");
             }
             if (targetStatus != AppointmentStatus.CANCELLED) {
                 throw new ForbiddenOperationException("Un donneur peut uniquement annuler son rendez-vous");
             }
+        }
+
+        // Un rendez-vous sans donorId (MS1 injoignable à la réservation) ne peut pas être confirmé
+        if (targetStatus == AppointmentStatus.CONFIRMED && appointment.getDonorId() == null) {
+            throw new BusinessConflictException(
+                    "DONOR_ID_UNRESOLVED",
+                    "Identifiant donneur non résolu : le donneur doit annuler et reprendre rendez-vous"
+            );
         }
 
         if (targetStatus == AppointmentStatus.CANCELLED) {
@@ -143,6 +161,10 @@ public class AppointmentService {
         }
 
         return toResponse(appointmentRepository.save(appointment));
+    }
+
+    private boolean isOwner(Appointment appointment, String donorSubject) {
+        return donorSubject != null && donorSubject.equals(appointment.getDonorSubject());
     }
 
     private AppointmentResponse toResponse(Appointment appointment) {

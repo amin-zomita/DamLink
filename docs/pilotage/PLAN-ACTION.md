@@ -13,7 +13,7 @@
 | Lot | Titre | Problèmes couverts | Dépend de | Statut |
 |---|---|---|---|---|
 | B0 | Mise en place du pilotage | — | audit A | validé |
-| B1 | Identité du donneur MS1 ↔ MS2 | B1, B2, B3 | — | en cours |
+| B1 | Identité du donneur MS1 ↔ MS2 | B1, B2, B3 | — | validé |
 | B2 | MS5 ↔ MS4 (transfusion, hôpitaux) | B4, B5, M4 | — | à faire |
 | B3 | Routage Gateway | M2, M3 (+ m8 route MS6 si décidé) | — | à faire |
 | B4 | Événements MS1 | M1 | B1 | à faire |

@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
 
-    List<Appointment> findByDonorIdOrderByCreatedAtDesc(Long donorId);
+    List<Appointment> findByDonorSubjectOrderByCreatedAtDesc(String donorSubject);
 
-    boolean existsByDonorIdAndStatusIn(Long donorId, Collection<AppointmentStatus> statuses);
+    boolean existsByDonorSubjectAndStatusIn(String donorSubject, Collection<AppointmentStatus> statuses);
 }

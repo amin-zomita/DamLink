@@ -12,6 +12,11 @@ public class CurrentUser {
         return jwt().getSubject();
     }
 
+    // claim "preferred_username" (login Keycloak) ; peut être null
+    public String username() {
+        return jwt().getClaimAsString("preferred_username");
+    }
+
     public boolean hasRole(String role) {
         return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_" + role));

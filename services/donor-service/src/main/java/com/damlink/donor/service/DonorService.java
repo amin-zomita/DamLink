@@ -18,15 +18,20 @@ import com.damlink.donor.mapper.DonorMapper;
 import com.damlink.donor.repository.DeferralRepository;
 import com.damlink.donor.repository.DonorRepository;
 import com.damlink.donor.security.CurrentUser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Optional;
 
 @Service
 public class DonorService {
+
+    private static final Logger log = LoggerFactory.getLogger(DonorService.class);
 
     private final DonorRepository donorRepository;
     private final DeferralRepository deferralRepository;
@@ -44,8 +49,11 @@ public class DonorService {
     }
 
     @Transactional
-    public DonorResponse create(String keycloakUserId, CreateDonorRequest request) {
-        if (donorRepository.findByKeycloakUserId(keycloakUserId).isPresent()) {
+    public DonorResponse create(String keycloakUserId, String keycloakUsername, CreateDonorRequest request) {
+        // Un compte Keycloak (sub ou login) ne peut être inscrit qu'une seule fois
+        boolean subTaken = donorRepository.findByKeycloakUserId(keycloakUserId).isPresent();
+        boolean usernameTaken = keycloakUsername != null && donorRepository.existsByKeycloakUsername(keycloakUsername);
+        if (subTaken || usernameTaken) {
             throw new ConflictException("DONOR_ALREADY_REGISTERED", "Ce compte est déjà inscrit comme donneur");
         }
         if (donorRepository.existsByCin(request.cin())) {
@@ -56,15 +64,20 @@ public class DonorService {
         }
         Donor donor = DonorMapper.toEntity(request);
         donor.setKeycloakUserId(keycloakUserId);
+        donor.setKeycloakUsername(keycloakUsername);
         donor.setStatus(DonorStatus.ELIGIBLE);
         return DonorMapper.toResponse(donorRepository.save(donor));
     }
 
-    @Transactional(readOnly = true)
-    public DonorResponse getMe(String keycloakUserId) {
-        Donor donor = donorRepository.findByKeycloakUserId(keycloakUserId)
-                .orElseThrow(() -> new ResourceNotFoundException("DONOR_NOT_FOUND", "Aucun donneur pour ce compte"));
-        return DonorMapper.toResponse(donor);
+    // Transaction en écriture : le premier appel peut enregistrer le "sub" du donneur
+    @Transactional
+    public DonorResponse getMe() {
+        return DonorMapper.toResponse(resolveCurrentDonor());
+    }
+
+    @Transactional
+    public EligibilityResponse myEligibility() {
+        return evaluate(resolveCurrentDonor());
     }
 
     @Transactional(readOnly = true)
@@ -72,13 +85,10 @@ public class DonorService {
         return donorRepository.search(bloodGroup, city, pageable).map(DonorMapper::toResponse);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public EligibilityResponse eligibility(Long donorId) {
         Donor donor = findDonor(donorId);
-        boolean staff = currentUser.hasRole("COLLECTION_AGENT") || currentUser.hasRole("ADMIN");
-        if (!staff && !currentUser.id().equals(donor.getKeycloakUserId())) {
-            throw new ForbiddenOperationException("DONOR_NOT_OWNED", "Ce donneur n'est pas le vôtre");
-        }
+        checkOwnership(donor);
         return evaluate(donor);
     }
 
@@ -112,10 +122,7 @@ public class DonorService {
     @Transactional
     public DonorResponse update(Long id, CreateDonorRequest request) {
         Donor donor = findDonor(id);
-        boolean staff = currentUser.hasRole("COLLECTION_AGENT") || currentUser.hasRole("ADMIN");
-        if (!staff && !currentUser.id().equals(donor.getKeycloakUserId())) {
-            throw new ForbiddenOperationException("DONOR_NOT_OWNED", "Ce donneur n'est pas le vôtre");
-        }
+        checkOwnership(donor);
 
         if (!request.cin().equals(donor.getCin()) && donorRepository.existsByCin(request.cin())) {
             throw new ConflictException("CIN_ALREADY_EXISTS", "CIN déjà utilisé");
@@ -138,11 +145,67 @@ public class DonorService {
     @Transactional
     public void delete(Long id) {
         Donor donor = findDonor(id);
+        checkOwnership(donor);
+        donorRepository.delete(donor);
+    }
+
+    /**
+     * Donneur correspondant au jeton courant (contrat §2.1) : recherche par login Keycloak,
+     * puis par "sub" ; enregistre le "sub" au premier appel ; 409 si un autre "sub" est déjà rattaché.
+     * Appelée uniquement depuis des méthodes publiques transactionnelles en écriture.
+     */
+    private Donor resolveCurrentDonor() {
+        String sub = currentUser.id();
+        String username = currentUser.username();
+
+        Optional<Donor> found = username != null
+                ? donorRepository.findByKeycloakUsername(username)
+                : Optional.empty();
+        if (found.isEmpty()) {
+            found = donorRepository.findByKeycloakUserId(sub);
+        }
+        Donor donor = found.orElseThrow(() ->
+                new ResourceNotFoundException("DONOR_NOT_FOUND", "Aucun donneur pour ce compte"));
+
+        String storedSub = donor.getKeycloakUserId();
+        if (storedSub == null || storedSub.isBlank()) {
+            // Le "sub" ne doit pas déjà appartenir à un autre profil (contrainte d'unicité)
+            Long donorId = donor.getId();
+            if (donorRepository.findByKeycloakUserId(sub).filter(o -> !o.getId().equals(donorId)).isPresent()) {
+                throw new ConflictException("DONOR_IDENTITY_MISMATCH",
+                        "Ce compte Keycloak est déjà rattaché à un autre profil donneur. "
+                                + "Réinitialisez la base de démonstration MS1.");
+            }
+            donor.setKeycloakUserId(sub);
+            donor = donorRepository.save(donor);
+            log.info("Identifiant Keycloak enregistré pour le donneur {} (login {})", donor.getId(), username);
+        } else if (!storedSub.equals(sub)) {
+            throw new ConflictException("DONOR_IDENTITY_MISMATCH",
+                    "Ce profil donneur est rattaché à un autre compte Keycloak (realm recréé ?). "
+                            + "Réinitialisez la base de démonstration MS1.");
+        }
+        return donor;
+    }
+
+    /**
+     * Contrôle de propriété : le personnel (COLLECTION_AGENT, ADMIN) accède à tout ;
+     * un donneur n'accède qu'à son propre profil, sinon 403 DONOR_NOT_OWNED.
+     */
+    private void checkOwnership(Donor target) {
         boolean staff = currentUser.hasRole("COLLECTION_AGENT") || currentUser.hasRole("ADMIN");
-        if (!staff && !currentUser.id().equals(donor.getKeycloakUserId())) {
+        if (staff) {
+            return;
+        }
+        Long currentId;
+        try {
+            currentId = resolveCurrentDonor().getId();
+        } catch (ResourceNotFoundException ex) {
+            // Donneur sans profil : l'identifiant demandé existe mais ne lui appartient pas
+            currentId = null;
+        }
+        if (currentId == null || !currentId.equals(target.getId())) {
             throw new ForbiddenOperationException("DONOR_NOT_OWNED", "Ce donneur n'est pas le vôtre");
         }
-        donorRepository.delete(donor);
     }
 
     private Donor findDonor(Long id) {

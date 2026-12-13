@@ -19,8 +19,13 @@ public class Appointment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    // Identifiant MS1 ; null tant que l'éligibilité n'a pas pu être vérifiée (PENDING_VERIFICATION)
+    @Column
     private Long donorId;
+
+    // sub Keycloak du donneur : propriété et rendez-vous actif, jamais exposé
+    @Column(nullable = false, length = 64)
+    private String donorSubject;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "slot_id", nullable = false)

@@ -29,13 +29,13 @@ public class AppointmentController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody CreateAppointmentRequest request
     ) {
-        return appointmentService.bookAppointment(extractDonorId(jwt), request);
+        return appointmentService.bookAppointment(jwt.getSubject(), request);
     }
 
     @GetMapping("/me")
     @PreAuthorize("hasRole('DONOR')")
     public List<AppointmentResponse> getMyAppointments(@AuthenticationPrincipal Jwt jwt) {
-        return appointmentService.getMyAppointments(extractDonorId(jwt));
+        return appointmentService.getMyAppointments(jwt.getSubject());
     }
 
     @GetMapping("/{id}")
@@ -46,7 +46,7 @@ public class AppointmentController {
             Authentication authentication
     ) {
         boolean isStaff = hasAnyRole(authentication, "ROLE_COLLECTION_AGENT", "ROLE_QUALITY_AGENT");
-        return appointmentService.getAppointmentById(id, extractDonorId(jwt), isStaff);
+        return appointmentService.getAppointmentById(id, jwt.getSubject(), isStaff);
     }
 
     @PatchMapping("/{id}/status")
@@ -58,25 +58,7 @@ public class AppointmentController {
             Authentication authentication
     ) {
         boolean isCollectionAgent = hasAnyRole(authentication, "ROLE_COLLECTION_AGENT");
-        return appointmentService.updateStatus(id, request, extractDonorId(jwt), isCollectionAgent);
-    }
-
-    private Long extractDonorId(Jwt jwt) {
-        Object claim = jwt.getClaims().get("donorId");
-        if (claim == null) {
-            claim = jwt.getClaims().get("donor_id");
-        }
-        if (claim instanceof Number number) {
-            return number.longValue();
-        }
-        if (claim instanceof String str && str.matches("\\d+")) {
-            return Long.parseLong(str);
-        }
-        String sub = jwt.getSubject();
-        if (sub != null && sub.matches("\\d+")) {
-            return Long.parseLong(sub);
-        }
-        return sub != null ? Math.abs((long) sub.hashCode()) + 1L : 1L;
+        return appointmentService.updateStatus(id, request, jwt.getSubject(), isCollectionAgent);
     }
 
     private boolean hasAnyRole(Authentication auth, String... roles) {

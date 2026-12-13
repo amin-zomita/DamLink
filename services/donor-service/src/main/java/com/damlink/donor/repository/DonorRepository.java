@@ -18,6 +18,10 @@ public interface DonorRepository extends JpaRepository<Donor, Long> {
 
     Optional<Donor> findByKeycloakUserId(String keycloakUserId);
 
+    Optional<Donor> findByKeycloakUsername(String keycloakUsername);
+
+    boolean existsByKeycloakUsername(String keycloakUsername);
+
     @Query("""
             select d from Donor d
             where (:bloodGroup is null or d.bloodGroup = :bloodGroup)

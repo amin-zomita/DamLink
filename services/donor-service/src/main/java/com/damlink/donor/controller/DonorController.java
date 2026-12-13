@@ -40,14 +40,21 @@ public class DonorController {
     @PreAuthorize("hasRole('DONOR')")
     @PostMapping
     public ResponseEntity<DonorResponse> create(@Valid @RequestBody CreateDonorRequest request) {
-        DonorResponse created = donorService.create(currentUser.id(), request);
+        DonorResponse created = donorService.create(currentUser.id(), currentUser.username(), request);
         return ResponseEntity.created(URI.create("/api/v1/donors/" + created.id())).body(created);
     }
 
     @PreAuthorize("hasRole('DONOR')")
     @GetMapping("/me")
     public DonorResponse me() {
-        return donorService.getMe(currentUser.id());
+        return donorService.getMe();
+    }
+
+    // Éligibilité du donneur connecté (appelé par MS2 avec le jeton relayé)
+    @PreAuthorize("hasRole('DONOR')")
+    @GetMapping("/me/eligibility")
+    public EligibilityResponse myEligibility() {
+        return donorService.myEligibility();
     }
 
     @PreAuthorize("hasAnyRole('COLLECTION_AGENT','ADMIN')")

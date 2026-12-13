@@ -43,13 +43,13 @@ Les autres services (sites, campagnes, donneurs, positions…) complètent ce ta
 
 Le claim `sub` (UUID de l'utilisateur) est généré par Keycloak au moment de la création de l'utilisateur : il **change d'un poste à l'autre** dès que le realm est recréé par `keycloak/setup-realm.cmd`. On ne peut donc pas l'écrire en dur dans les données de démonstration.
 
-**Proposition à valider en équipe** :
+**Décision (13/12/2026, Amin, lot B1)** :
 
 - les données de démonstration sont rattachées à l'utilisateur par son `preferred_username` (`donor1`, `hospital1`…), stocké dans l'entité ;
 - au premier appel `/me` (ou au premier appel authentifié qui en a besoin), le service retrouve la donnée par `preferred_username`, enregistre le `sub` du jeton dans `keycloakUserId`, puis travaille ensuite par `sub` (guide §8) ;
 - les hôpitaux restent identifiés par le claim `hospital_id`, stable puisqu'il vient d'un attribut fixé par le script.
 
-Cette décision conditionne MS1 (donneurs), MS4 (centre de `stock1`) et MS5 (hôpitaux) : à confirmer avant leur phase 0.
+Appliqué dans MS1 (lot B1) : `donor1` → donneur 1 et `donor2` → donneur 2 par `keycloakUsername` ; le `sub` est enregistré au premier appel authentifié, puis un `sub` différent donne 409 `DONOR_IDENTITY_MISMATCH` (après recréation du realm, réinitialiser la base H2 de démo de MS1). MS2 obtient le `donorId` via MS1 (`/donors/me/eligibility`). Les hôpitaux restent identifiés par `hospital_id`.
 
 ## 5. Mots de passe
 
@@ -62,3 +62,4 @@ Aucun mot de passe ici : voir [keycloak/README.md](../../keycloak/README.md) (se
 | 2026-12-09 | 0.1 | Amin | création (I-0) |
 | 2026-12-09 | 0.2 | Amin | I-3 : realm scripté, claim `hospital_id` numérique, lien vers le README Keycloak |
 | 2026-12-09 | 0.3 | Amin | S-0 MS4 : centres 1 « CNTS Tunis » et 2 « CRTS Sfax » avec coordonnées ; l'alerte O_NEG de la démo est vue par `donor1` (O_NEG, près de Tunis), pas par `donor2` (A_POS) |
+| 2026-12-13 | 0.4 | Amin | B1 : rattachement par `preferred_username` validé et appliqué dans MS1 |

@@ -1,19 +1,14 @@
 package com.damlink.collection.feign;
 
+import java.time.LocalDate;
+
+/**
+ * Réponse de MS1 GET /api/v1/donors/me/eligibility (contrat donor-service §2.2).
+ */
 public record DonorEligibilityResponse(
         Long donorId,
         boolean eligible,
         String reason,
-        String bloodGroup,
-        boolean serviceAvailable
+        LocalDate nextEligibleDate
 ) {
-    public static DonorEligibilityResponse unavailable(Long donorId) {
-        return new DonorEligibilityResponse(
-                donorId,
-                false,
-                "Service donneurs temporairement indisponible",
-                null,
-                false
-        );
-    }
 }

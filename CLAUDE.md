@@ -41,6 +41,7 @@ Sinon le lot reste « en cours ».
 - Aucune suppression avec des variables ou des jokers : chemins littéraux uniquement.
 - Arrêter les services H2 (MS1, MS2, MS3) proprement. N'arrêter que les processus lancés pendant la session, jamais Keycloak, MySQL, RabbitMQ ni PostgreSQL.
 - Ne jamais pousser sur GitHub ni créer de remote sans demande explicite d'Amin.
+- Hygiène Git : aucune suppression de branche ni réécriture d'historique sans approbation écrite d'Amin ; toute branche supprimée est d'abord archivée par un tag `archive/<branche>` ; jamais de `push --force`.
 
 ### Fin de CHAQUE session
 1. Mettre à jour `docs/pilotage/ETAT-PROJET.md` : état des lots, dernier commit, problèmes ouverts, prochaine étape.

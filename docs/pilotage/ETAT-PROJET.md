@@ -2,10 +2,10 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 13/12/2026, fin de la phase B0
+- **Dernière mise à jour** : 13/12/2026, ajout des lots G1 et G2
 - **Dossier de travail** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, dépôt git local (branche `develop`, sans remote)
 - **Référence** : `C:\Users\Amine\Desktop\DamLink`, lecture seule (dépôt GitHub `amin-zomita/DamLink`, `develop` à `ff674cb`)
-- **Dernier commit** : `chore: état intégré audité (phase A) + pilotage B0` (hash : voir `git log -1`)
+- **Dernier commit** : `bf39bee` chore: état intégré audité (phase A) + pilotage B0
 
 ## Où on en est
 
@@ -25,8 +25,8 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | Lot | Titre | Statut | Commit | Preuve |
 |---|---|---|---|---|
 | A | Audit en lecture seule | **validé** | (inclus dans le commit B0) | `docs/verification/audit/AUDIT-PHASE-A.md` |
-| B0 | Mise en place du pilotage | **validé** | commit initial | `CLAUDE.md`, `.claude/agents/`, `docs/pilotage/` |
-| B1 | Identité du donneur (B1, B2, B3) | à faire | — | — |
+| B0 | Mise en place du pilotage | **validé** | `bf39bee` | `CLAUDE.md`, `.claude/agents/`, `docs/pilotage/` |
+| B1 | Identité du donneur (B1, B2, B3) | **en cours** | — | — |
 | B2 | MS5 ↔ MS4 (B4, B5, M4) | à faire | — | — |
 | B3 | Routage Gateway (M2, M3) | à faire | — | — |
 | B4 | Événements MS1 (M1) | à faire | — | — |
@@ -34,7 +34,9 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | B6 | Sécurité et tests (M5, M7) | à faire | — | — |
 | B7 | Documentation, mineurs, cosmétiques | à faire | — | — |
 | B8 | Scénario §19.3 complet et non-régression | à faire | — | — |
-| C | Déplacement vers `Desktop\DamLink-Platform` | à faire | — | — |
+| G1 | Analyse des branches Git (lecture seule) | à faire | — | — |
+| C | Déplacement vers `Desktop\DamLink-Platform` et publication `integration/v1` | à faire | — | — |
+| G2 | Nettoyage Git (après approbation écrite d'Amin) | à faire | — | — |
 
 ## Décisions prises
 
@@ -45,6 +47,7 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 13/12 | Identité du donneur : rattachement par `preferred_username`, `sub` enregistré au premier `/me` ; MS2 obtient le `donorId` via MS1, jamais par hash ; MS2 ne dépend plus de `serviceAvailable` | Amin |
 | 13/12 | MS5 ↔ MS4 : DTO alignés sur le contrat stock-service, un seul circuit breaker, 401/403 relayés, hôpitaux de démo 1 et 2 dans MS5 ; appel MS4 → MS5 implémenté avec interrupteur `false` par défaut | Amin |
 | 13/12 | Dossier cible du déplacement : `C:\Users\Amine\Desktop\DamLink-Platform` (lot C) | Amin |
+| 13/12 | Ordre B1 → B8 → G1 → C → G2 ; publication via `integration/v1` depuis `origin/develop` ; hygiène Git (tag `archive/<branche>` avant toute suppression, jamais de `push --force`) | Amin |
 
 ## Décisions ouvertes
 

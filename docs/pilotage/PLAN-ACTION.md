@@ -13,7 +13,7 @@
 | Lot | Titre | Problèmes couverts | Dépend de | Statut |
 |---|---|---|---|---|
 | B0 | Mise en place du pilotage | — | audit A | validé |
-| B1 | Identité du donneur MS1 ↔ MS2 | B1, B2, B3 | — | à faire |
+| B1 | Identité du donneur MS1 ↔ MS2 | B1, B2, B3 | — | en cours |
 | B2 | MS5 ↔ MS4 (transfusion, hôpitaux) | B4, B5, M4 | — | à faire |
 | B3 | Routage Gateway | M2, M3 (+ m8 route MS6 si décidé) | — | à faire |
 | B4 | Événements MS1 | M1 | B1 | à faire |
@@ -21,9 +21,11 @@
 | B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | à faire |
 | B7 | Documentation, mineurs, cosmétiques | M9, m1..m12, c1..c4 | B1 à B6 | à faire |
 | B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | à faire |
-| C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` | audit §8 | B8 | à faire |
+| G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | à faire |
+| C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | à faire |
+| G2 | Nettoyage Git | rapport G1 | C, approbation écrite d'Amin | à faire |
 
-Les lots B1, B2, B3 et B5 sont indépendants.
+**Ordre d'exécution : B1 → … → B8 → G1 → C → G2.** Les lots B1, B2, B3 et B5 sont indépendants.
 
 ---
 
@@ -169,7 +171,26 @@ Bases de démo **propres** : nouvelles bases H2 dans `services/<svc>/data/` et b
 
 ---
 
-## C : Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform`
+## G1 : Analyse des branches Git (lecture seule)
+
+Dépôt : `C:\Users\Amine\Desktop\DamLink` (remote `amin-zomita/DamLink`). **AUCUNE suppression, AUCUN push.** Seule commande d'écriture autorisée : `git fetch --all --prune` (elle ne modifie que les références distantes).
+
+| Sous-tâche | Agent |
+|---|---|
+| Inventaire de toutes les branches locales et distantes et des worktrees : dernier commit, auteur, date, avance/retard sur `origin/develop` et `origin/main` | auditor |
+| Branches fusionnées : `git branch -r --merged origin/develop` | auditor |
+| Pour chaque branche non fusionnée (une analyse par groupe de branches) : commits absents de develop (`git log origin/develop..<branche>`, `git cherry`), diff résumé (`git diff --stat origin/develop...<branche>`), vérification que le travail n'est pas déjà intégré autrement (commits équivalents ou contenu identique dans la version intégrée) | auditor |
+| Classement : **SUPPRIMABLE** / **À ARCHIVER PUIS SUPPRIMER** / **À CONSERVER** / **À INTÉGRER** | supervisor (synthèse) |
+| État de `main` (très en retard sur develop) et stratégie de stabilisation | supervisor |
+| Structure cible : `main` = versions livrées et taguées, `develop` = intégration, `feature/<msX>-<sujet>` éphémères, tags `infra-v1`, `v1.0`, `archive/<branche>` | supervisor |
+
+**Validation** : rapport `docs/verification/git/RAPPORT-BRANCHES.md` contenant le classement justifié et les **commandes exactes de G2**.
+
+---
+
+## C : Déplacement et publication
+
+### C.1 Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform`
 
 D'après l'audit, point 8 (procédure §8.3, nom cible fixé par Amin) :
 1. Arrêter les services et fermer IntelliJ.
@@ -185,3 +206,24 @@ D'après l'audit, point 8 (procédure §8.3, nom cible fixé par Amin) :
 - 8 applications UP ;
 - 401/200 via la Gateway ;
 - preuve : `docs/verification/integration/C-deplacement.txt`.
+
+### C.2 Publication dans le dépôt GitHub existant (`amin-zomita/DamLink`)
+
+Push autorisé seulement sur demande explicite d'Amin au moment du lot.
+1. Créer une branche `integration/v1` depuis `origin/develop` (worktree dédié).
+2. Recopier le contenu de la version intégrée dans ce worktree (sans `target`, `data`, `.idea`, fichiers `*.local.*`), un commit.
+3. Pousser `integration/v1`, ouvrir une PR vers `develop` ; Amin relit et fusionne.
+4. Puis PR `develop` → `main`, tag `v1.0`.
+
+**Jamais de `push --force`, jamais de réécriture de l'historique.**
+
+---
+
+## G2 : Nettoyage Git
+
+Uniquement après **approbation écrite d'Amin** sur la liste de G1.
+1. Pour chaque branche supprimée : tag `archive/<branche>` créé et **poussé AVANT** la suppression.
+2. Suppression locale, puis distante.
+3. Vérification finale : chaque commit d'une branche supprimée reste atteignable par un tag (`git tag --contains <commit>`).
+
+**Preuve** : `docs/verification/git/G2-nettoyage.txt`.

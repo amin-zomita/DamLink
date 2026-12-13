@@ -8,5 +8,6 @@ public record HospitalResponse(
         String city,
         String address,
         String phone,
+        boolean active,
         Instant createdAt
 ) {}

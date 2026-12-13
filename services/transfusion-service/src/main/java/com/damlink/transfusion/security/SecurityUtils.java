@@ -10,6 +10,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class SecurityUtils {
 
+    /** Vrai si l'utilisateur courant possède le rôle de realm donné (sans préfixe ROLE_). */
+    public boolean hasRole(String role) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) {
+            return false;
+        }
+        String authority = "ROLE_" + role;
+        return auth.getAuthorities().stream().anyMatch(a -> authority.equals(a.getAuthority()));
+    }
+
     public Long getCurrentHospitalId() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof Jwt jwt)) {

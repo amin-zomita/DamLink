@@ -46,6 +46,10 @@
 
 Un rendez-vous `PENDING_VERIFICATION` sans `donorId` ne peut pas passer à `CONFIRMED` par l'agent : 409 `DONOR_ID_UNRESOLVED` (le donneur annule et reprend rendez-vous quand MS1 répond). `POST /donations` exige un rendez-vous `CONFIRMED` (409 `APPOINTMENT_NOT_CONFIRMED`).
 
+**Décisions validées (13/12/2026, Amin)** :
+- Donneur inéligible : **409 `DONOR_NOT_ELIGIBLE`**, aucun rendez-vous créé. Il n'y a **pas** de statut `REFUSED` dans `AppointmentStatus`.
+- **Limite v1** : un rendez-vous `PENDING_VERIFICATION` sans `donorId` n'est pas re-vérifié automatiquement ; le donneur annule et reprend rendez-vous quand MS1 répond. Évolution envisagée (hors v1) : re-vérification auprès de MS1 au prochain appel authentifié du donneur.
+
 Un autre donneur reçoit **403** sur `GET /appointments/{id}` d'un rendez-vous qui n'est pas le sien, et ne le voit pas dans `GET /appointments/me`.
 
 ---
@@ -68,4 +72,5 @@ Un autre donneur reçoit **403** sur `GET /appointments/{id}` d'un rendez-vous q
 
 | Date | Changement |
 |---|---|
+| 13/12/2026 | Lot B2 (étape 0) : décisions B1 validées (pas de `REFUSED`, limite v1 de `PENDING_VERIFICATION`) |
 | 13/12/2026 | Lot B1 : `donorId` obtenu via MS1 `/donors/me/eligibility` (plus de hash du `sub`), suppression de `serviceAvailable`, tableau des résultats, propriété par `sub`, `DONOR_ID_UNRESOLVED` |

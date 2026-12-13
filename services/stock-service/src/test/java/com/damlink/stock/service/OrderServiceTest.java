@@ -1,5 +1,6 @@
 package com.damlink.stock.service;
 
+import com.damlink.stock.client.TransfusionClient;
 import com.damlink.stock.config.StockProperties;
 import com.damlink.stock.domain.BloodGroup;
 import com.damlink.stock.domain.BloodUnit;
@@ -71,6 +72,8 @@ class OrderServiceTest {
     private StockLevelMonitor stockLevelMonitor;
     @Mock
     private CurrentUser currentUser;
+    @Mock
+    private TransfusionClient transfusionClient;
 
     private final StockProperties properties = new StockProperties();
     private final StorageCenter center = Fixtures.center(1);
@@ -82,7 +85,7 @@ class OrderServiceTest {
         StockClock clock = new StockClock(Fixtures.clock());
         MovementRecorder recorder = new MovementRecorder(movementRepository, new UnitStatusPolicy(), currentUser, clock);
         service = new OrderService(orderRepository, orderLineRepository, unitRepository, centerRepository,
-                new OrderStatusPolicy(), recorder, stockLevelMonitor, new HospitalVerifier(properties), properties,
+                new OrderStatusPolicy(), recorder, stockLevelMonitor, new HospitalVerifier(properties, transfusionClient), properties,
                 clock, currentUser, new TransactionTemplate(mock(PlatformTransactionManager.class)));
         lenient().when(currentUser.actor()).thenReturn("stock-sub");
         lenient().when(movementRepository.save(any())).thenAnswer(inv -> {
@@ -174,9 +177,10 @@ class OrderServiceTest {
         }
 
         @Test
-        void hospitalVerificationEnabled_refusesWith503BeforeAnyDatabaseAccess() {
+        void hospitalVerificationEnabled_remoteDown_refusesWith503BeforeAnyDatabaseAccess() {
             asHospital(1L);
             properties.getHospitalVerification().setEnabled(true);
+            when(transfusionClient.getHospital(1L)).thenThrow(new RemoteServiceUnavailableException("MS5 en panne"));
 
             assertThatThrownBy(() -> service.create(request(1, null)))
                     .isInstanceOf(RemoteServiceUnavailableException.class);

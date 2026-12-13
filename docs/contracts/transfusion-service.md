@@ -11,8 +11,10 @@
 * **`POST /api/v1/hospitals`** — Rôle : `ADMIN`
     * **Request Body :** `{ "name": "CHU Charles Nicolle", "city": "Tunis", "address": "Boulevard du 9 Avril", "phone": "+21671578000" }`
     * **Réponses :** `201 Created` | `409 Conflict` (`HOSPITAL_ALREADY_EXISTS`)
-* **`GET /api/v1/hospitals/{id}`** — Rôle : Tout utilisateur authentifié (appel interne `stock-service`)
-    * **Réponses :** `200 OK` | `404 Not Found` (`HOSPITAL_NOT_FOUND`)
+* **`GET /api/v1/hospitals/{id}`** — Rôles : `HOSPITAL` (son propre `hospital_id` seulement, sinon `403 FORBIDDEN`), `STOCK_MANAGER`, `ADMIN`. Appel interne de `stock-service` (MS4) avec le jeton HOSPITAL relayé lors d'une commande.
+    * **Réponse (`HospitalResponse`) :** `{ "id": 1, "name": "CHU démo Tunis", "city": "Tunis", "address": "…", "phone": "…", "active": true, "createdAt": "…" }` ; MS4 ne lit que `id`, `name`, `active`.
+    * **Réponses :** `200 OK` | `401` | `403 Forbidden` | `404 Not Found` (`HOSPITAL_NOT_FOUND`)
+    * **Données de démo** (profil hors `test`, table vide seulement) : hôpital **1** « CHU démo Tunis » et hôpital **2** « Hôpital démo Sfax », actifs, alignés sur les claims `hospital_id` de `hospital1` et `hospital2` (demo-data.md §2).
 
 ### 1.2 Patients
 * **`POST /api/v1/patients`** — Rôle : `HOSPITAL`
@@ -23,11 +25,15 @@
 * **`POST /api/v1/transfusions`** — Rôle : `HOSPITAL`
     * **Request Body :** `{ "patientId": 1, "unitCode": "DL-2026-900003", "nurseName": "Amira Ben Ali", "notes": "RAS" }`
     * **Règles métier :**
-        1. Appel synchrone `GET /api/v1/units/{code}` vers `stock-service` (avec relais JWT). Si indisponible → `503 Service Unavailable` (`STOCK_SERVICE_UNAVAILABLE`).
-        2. Vérification compatibilité ABO/Rhésus entre l'unité et le patient → sinon `409 Conflict` (`INCOMPATIBLE_BLOOD_GROUP`).
-        3. Vérification que l'unité est livrée (`DELIVERED`) et affectée au `hospitalId` du JWT → sinon `409 Conflict` (`UNIT_NOT_AVAILABLE_FOR_HOSPITAL`).
+        1. Appel synchrone `GET /api/v1/units/{code}` vers `stock-service` (Feign, jeton HOSPITAL relayé, **un seul** circuit breaker : celui d'OpenFeign). Réponse lue avec les noms du contrat stock-service §3 (`UnitResponse` : `code`, `bloodGroup`, `productType`, `status`, `expiryDate`, `expired`, `deliveredToHospitalId`).
+            * MS4 répond 404 → `404 Not Found` (`UNIT_NOT_FOUND`) ;
+            * MS4 répond 401 / 403 → statut **relayé tel quel** (`REMOTE_ACCESS_DENIED`), jamais 503. Cas typique : un hôpital demande une unité délivrée à un autre hôpital (MS4 refuse en 403) ;
+            * panne, délai dépassé, 5xx, circuit ouvert → `503 Service Unavailable` (`STOCK_SERVICE_UNAVAILABLE`).
+        2. Vérification que l'unité est livrée (`status = DELIVERED`) et que `deliveredToHospitalId` = `hospital_id` du JWT → sinon `409 Conflict` (`UNIT_NOT_AVAILABLE_FOR_HOSPITAL`) ; unité périmée (`expired = true` ou `expiryDate` passée) → `409 Conflict` (`UNIT_EXPIRED`).
+        3. Vérification compatibilité ABO/Rhésus entre l'unité et le patient → sinon `409 Conflict` (`INCOMPATIBLE_BLOOD_GROUP`).
         4. Vérification que l'unité n'a pas déjà été transfusée → sinon `409 Conflict` (`UNIT_ALREADY_TRANSFUSED`).
-    * **Réponses :** `201 Created` | `404 Not Found` | `409 Conflict` | `503 Service Unavailable`
+        5. Après commit : publication de `transfusion.recorded`.
+    * **Réponses :** `201 Created` | `401` | `403 Forbidden` | `404 Not Found` | `409 Conflict` | `503 Service Unavailable`
 * **`GET /api/v1/patients/{id}/transfusions`** — Rôle : `HOSPITAL`
     * **Réponses :** `200 OK` | `403 Forbidden` | `404 Not Found`
 
@@ -43,6 +49,13 @@
 * **Publié :** `transfusion.recorded` (Routing key : `transfusion.recorded`)
     * Enveloppe standard : `eventId`, `type`, `version`, `occurredAt`, `source`, `payload` (voir [`events.md`](events.md)).
     * Payload : `{ "transfusionId": 10, "unitCode": "DL-2026-900003", "hospitalId": 1, "transfusedAt": "2026-12-09T16:40:00Z" }`.
+    * Publié **après commit** ; dates (`occurredAt`, `transfusedAt`) au format ISO-8601 UTC (sérialisation avec l'`ObjectMapper` de Spring Boot). Consommé par MS4 (`stock-service.transfusion.recorded` : unité `DELIVERED → TRANSFUSED`).
 * **Publié :** `transfusion.reaction.reported` (Routing key : `transfusion.reaction.reported`)
     * Même enveloppe standard.
     * Payload : `{ "reactionId": 7, "transfusionId": 10, "unitCode": "DL-2026-900003", "hospitalId": 1, "severity": "MODERATE", "reactionType": "FEBRILE" }`.
+
+## 3. Historique des versions
+
+| Date | Changement |
+|---|---|
+| 13/12/2026 | Lot B2 : rôles de `GET /hospitals/{id}` (HOSPITAL propriétaire, STOCK_MANAGER, ADMIN), champ `active`, hôpitaux de démo 1 et 2 ; règles de `POST /transfusions` alignées sur `UnitResponse` de MS4, 404 `UNIT_NOT_FOUND`, 401/403 relayés, 503 seulement en cas de panne ; dates ISO dans les événements |

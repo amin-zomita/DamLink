@@ -1,5 +1,6 @@
 package com.damlink.transfusion.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -20,9 +21,10 @@ public class RabbitMQConfig {
         return new TopicExchange(EXCHANGE_NAME, true, false);
     }
 
+    /** JSON avec l'ObjectMapper de Spring Boot : dates ISO-8601 (occurredAt, transfusedAt), pas de timestamps numériques. */
     @Bean
-    public MessageConverter jsonMessageConverter() {
-        return new Jackson2JsonMessageConverter();
+    public MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
+        return new Jackson2JsonMessageConverter(objectMapper);
     }
 
     @Bean

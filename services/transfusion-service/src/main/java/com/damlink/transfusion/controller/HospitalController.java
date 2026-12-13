@@ -24,6 +24,7 @@ public class HospitalController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('HOSPITAL','STOCK_MANAGER','ADMIN')")
     public HospitalResponse getHospitalById(@PathVariable Long id) {
         return hospitalService.getHospitalById(id);
     }

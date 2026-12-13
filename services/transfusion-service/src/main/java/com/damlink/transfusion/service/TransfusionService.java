@@ -5,7 +5,8 @@ import com.damlink.transfusion.entity.AdverseReaction;
 import com.damlink.transfusion.entity.Patient;
 import com.damlink.transfusion.entity.Transfusion;
 import com.damlink.transfusion.exception.BusinessException;
-import com.damlink.transfusion.feign.StockClientGateway;
+import com.damlink.transfusion.feign.StockClient;
+import com.damlink.transfusion.feign.StockUnitResponse;
 import com.damlink.transfusion.messaging.TransfusionEventPublisher;
 import com.damlink.transfusion.repository.AdverseReactionRepository;
 import com.damlink.transfusion.repository.HospitalRepository;
@@ -28,7 +29,7 @@ public class TransfusionService {
     private final PatientRepository patientRepository;
     private final HospitalRepository hospitalRepository;
     private final AdverseReactionRepository reactionRepository;
-    private final StockClientGateway stockClientGateway;
+    private final StockClient stockClient;
     private final TransfusionEventPublisher eventPublisher;
     private final SecurityUtils securityUtils;
     private final HospitalService hospitalService;
@@ -48,12 +49,14 @@ public class TransfusionService {
             throw new BusinessException(HttpStatus.CONFLICT, "UNIT_ALREADY_TRANSFUSED", "Cette unité sanguine a déjà été transfusée");
         }
 
-        StockUnitResponse unit = stockClientGateway.fetchUnitOrThrow(request.unitCode());
+        // Appel distant (un seul circuit breaker, celui d'OpenFeign) : 404, 401/403 et panne
+        // sont traduits par StockClientFallbackFactory.
+        StockUnitResponse unit = stockClient.getUnitByCode(request.unitCode());
 
-        if (!"DELIVERED".equalsIgnoreCase(unit.status()) || unit.hospitalId() == null || !unit.hospitalId().equals(hospitalId)) {
+        if (!"DELIVERED".equalsIgnoreCase(unit.status()) || !hospitalId.equals(unit.deliveredToHospitalId())) {
             throw new BusinessException(HttpStatus.CONFLICT, "UNIT_NOT_AVAILABLE_FOR_HOSPITAL", "L'unité n'est pas livrée à votre hôpital");
         }
-        if (unit.expirationDate() != null && unit.expirationDate().isBefore(LocalDate.now())) {
+        if (unit.expired() || (unit.expiryDate() != null && unit.expiryDate().isBefore(LocalDate.now()))) {
             throw new BusinessException(HttpStatus.CONFLICT, "UNIT_EXPIRED", "Cette unité sanguine est périmée");
         }
 

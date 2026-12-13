@@ -2,6 +2,7 @@ package com.damlink.transfusion.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
 import java.time.Instant;
 
 @Entity
@@ -24,6 +25,12 @@ public class Hospital {
 
     @Column(nullable = false)
     private String phone;
+
+    // Hôpital actif (lu par stock-service lors d'une commande) ; défaut true, y compris en base.
+    @Column(nullable = false)
+    @ColumnDefault("true")
+    @Builder.Default
+    private boolean active = true;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

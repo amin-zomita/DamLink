@@ -1,0 +1,26 @@
+Lot B2 - RabbitMQ : files transfusion.recorded (API de gestion http://localhost:15672, compte guest)
+Date : 2026-12-13 - Agent : integration-tester
+Appel : GET /api/queues/%2F?columns=name,messages,messages_ready,messages_unacknowledged,consumers
+
+== DEBUT 2026-12-13 14:05:02
+{"consumers":0,"messages":0,"messages_ready":0,"messages_unacknowledged":0,"name":"stock-service.transfusion.recorded"
+{"consumers":0,"messages":0,"messages_ready":0,"messages_unacknowledged":0,"name":"stock-service.transfusion.recorded.dlq"
+-- bindings
+"source":""	"routing_key":"stock-service.transfusion.recorded"
+"source":"damlink.events"	"routing_key":"transfusion.recorded"
+{"arguments":{"x-dead-letter-exchange":"damlink.events.dlx","x-dead-letter-routing-key":"stock-service.transfusion.recorded.dlq","x-queue-type":"classic"}}
+(debut : MS4 non demarre, donc 0 consommateur ; DLQ = 0 message)
+
+== PENDANT (MS4 et MS5 demarres, apres etape a) 2026-12-13 14:07:58
+{"consumers":1,"messages":0,"messages_ready":0,"messages_unacknowledged":0,"name":"stock-service.transfusion.recorded"
+{"consumers":0,"messages":0,"messages_ready":0,"messages_unacknowledged":0,"name":"stock-service.transfusion.recorded.dlq"
+(pendant : MS4 tourne -> 1 consommateur sur stock-service.transfusion.recorded)
+
+== FIN (MS4 relance, MS5 arrete) 2026-12-13 14:13:36
+{"consumers":1,"messages":0,"messages_ready":0,"messages_unacknowledged":0,"name":"stock-service.transfusion.recorded"
+{"consumers":0,"messages":0,"messages_ready":0,"messages_unacknowledged":0,"name":"stock-service.transfusion.recorded.dlq"
+-- message_stats (publish/ack) stock-service.transfusion.recorded
+"ack":2 "deliver_get":2 "publish":2 "redeliver":0 
+(fin : 2 evenements transfusion.recorded publies par MS5 (etapes a et c), 2 livres et acquittes, 0 relivraison, DLQ = 0)
+
+Verdict : DLQ stock-service.transfusion.recorded.dlq = 0 message au debut et a la fin ; 1 consommateur pendant que MS4 tourne. OK

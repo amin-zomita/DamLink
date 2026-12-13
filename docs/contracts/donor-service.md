@@ -37,7 +37,7 @@ Résolution du donneur courant (`/me`, `/me/eligibility`, contrôles de proprié
 1. recherche par `keycloakUsername` = `preferred_username` du jeton (à défaut, recherche par `keycloakUserId` = `sub`) ;
 2. aucun donneur → **404** `DONOR_NOT_FOUND` ;
 3. `keycloakUserId` vide → le `sub` du jeton y est enregistré (une seule fois) ;
-4. `keycloakUserId` renseigné et différent du `sub` du jeton → **409** `DONOR_IDENTITY_MISMATCH` (par exemple realm Keycloak recréé : réinitialiser la base de démo MS1). Jamais une 500.
+4. `keycloakUserId` renseigné et différent du `sub` du jeton → **409** `DONOR_IDENTITY_MISMATCH`. Jamais une 500. **Décision validée (13/12/2026, Amin)** : ce 409 est conservé ; après une recréation du realm Keycloak (tous les `sub` changent), on réinitialise la base H2 de démo de MS1 (voir [demo-data.md](demo-data.md) §4).
 
 `POST /donors` refuse (409 `DONOR_ALREADY_REGISTERED`) un compte dont le `sub` ou le `preferred_username` est déjà rattaché.
 
@@ -75,4 +75,5 @@ Ces échanges ne sont pas présents dans les sources MS1 fournies et ne sont pas
 
 | Date | Changement |
 |---|---|
+| 13/12/2026 | Lot B2 (étape 0) : 409 `DONOR_IDENTITY_MISMATCH` confirmé, réinitialisation de la base de démo après recréation du realm |
 | 13/12/2026 | Lot B1 : rattachement par `preferred_username` puis `sub`, `GET /donors/me/eligibility`, 409 `DONOR_IDENTITY_MISMATCH`, `/{id}/eligibility` réservé au propriétaire pour `DONOR` |

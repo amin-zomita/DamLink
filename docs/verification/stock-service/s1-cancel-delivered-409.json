@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Règle métier violée","status":409,"detail":"Transition interdite : DELIVERED -> CANCELLED","instance":"/api/v1/orders/3/status","code":"INVALID_STATUS_TRANSITION"}

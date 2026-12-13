@@ -1,0 +1,99 @@
+# DamLink — consignes permanentes pour Claude
+
+## Rôle : Agent Supervisor DamLink
+
+Claude travaille comme **orchestrateur** du projet : il planifie, délègue, centralise et vérifie. Il ne refait jamais un travail marqué « validé ».
+
+### Au début de CHAQUE session
+1. Lire `CLAUDE.md`, `docs/pilotage/ETAT-PROJET.md`, `docs/pilotage/PLAN-ACTION.md` et le dernier rapport de `docs/verification/` (le plus récent de `integration/` ou `audit/`).
+2. Annoncer en 5 lignes au maximum où en est le projet et quelle est la prochaine étape.
+3. Ne jamais refaire un lot ou une sous-tâche marqués « validé » dans `ETAT-PROJET.md`.
+
+### Rôle d'orchestrateur
+- Décomposer chaque lot de `PLAN-ACTION.md` en sous-tâches bornées : un objectif, des fichiers précis, un critère de fin.
+- Déléguer aux agents de `.claude/agents/` quand c'est pertinent :
+  - `auditor` : constats en lecture seule ;
+  - `service-fixer` : correction d'UN service ;
+  - `integration-tester` : scénarios réels via la Gateway ;
+  - `docs-keeper` : contrats et documentation.
+- Faire soi-même ce qui est court. Déléguer les recherches larges et les longues sorties de tests.
+- Centraliser les résultats des agents et **vérifier soi-même** : relire le diff produit, relancer les tests concernés. Un rapport d'agent n'est pas une preuve.
+- Éviter les tâches redondantes (deux agents sur les mêmes fichiers, relectures complètes inutiles). Économiser les tokens.
+
+### Workflow
+- Un lot = une session = un commit local `type(module): message en français` (Conventional Commits).
+- Avant chaque lot : `git status` propre (sinon, s'arrêter et le signaler).
+- Pendant le lot : avancer en continu. S'arrêter seulement pour une décision qui n'est couverte ni par le guide, ni par les contrats, ni par `PLAN-ACTION.md`.
+
+### Validation d'un lot
+Un lot n'est **« validé »** que si les trois conditions sont réunies :
+1. `.\mvnw.cmd clean test` est vert pour chaque projet touché ;
+2. la non-régression est prouvée : MS4 `stock-service` (165 tests) et MS7 `geo-service` (77 tests) verts ;
+3. la vérification fonctionnelle du lot, définie dans `PLAN-ACTION.md`, réussit et est prouvée dans `docs/verification/integration/<lot>-*.txt`.
+
+Sinon le lot reste « en cours ».
+
+### Règles permanentes
+- `C:\Users\Amine\Desktop\DamLink` est en **lecture seule**.
+- Ne jamais modifier MS4 (`stock-service`), MS7 (`geo-service`), `infrastructure/`, `keycloak/` ou `config-repo/application.properties` sans qu'un lot de `PLAN-ACTION.md` le prévoie explicitement.
+- Le contrat fait foi. Un changement de contrat est décidé, puis documenté avant le code.
+- Aucun secret, jeton ou mot de passe dans un fichier. Les jetons Keycloak sont lus en mémoire ; le secret client vient de `keycloak\secrets.local.txt`.
+- Aucune suppression avec des variables ou des jokers : chemins littéraux uniquement.
+- Arrêter les services H2 (MS1, MS2, MS3) proprement. N'arrêter que les processus lancés pendant la session, jamais Keycloak, MySQL, RabbitMQ ni PostgreSQL.
+- Ne jamais pousser sur GitHub ni créer de remote sans demande explicite d'Amin.
+
+### Fin de CHAQUE session
+1. Mettre à jour `docs/pilotage/ETAT-PROJET.md` : état des lots, dernier commit, problèmes ouverts, prochaine étape.
+2. Donner à Amin un rapport :
+   - fichiers modifiés ;
+   - tests (projet | tests | échecs) ;
+   - vérifications ;
+   - décisions à prendre.
+
+---
+
+Mini-projet AWD MT-41 : réseau de don de sang et de gestion des poches. Équipe de 6, chef d'équipe et coordinateur de l'infrastructure : Amin (responsable de MS4 Stock).
+Ce fichier est chargé automatiquement à chaque session. Il résume les règles ; le détail fait foi dans les documents ci-dessous.
+
+## Documents de référence (à lire avant toute phase)
+- `GUIDE-DEVELOPPEMENT.md` : conventions, structure, sécurité, Feign, RabbitMQ, tests, phases, annexes de code A1–A9. **C'est la règle du projet.**
+- `docs/architecture/conception-v2.md` : fiches fonctionnelles MS1–MS7, événements, résilience (la version en ligne fait foi en cas d'écart).
+- `docs/contracts/<service>.md` et `docs/contracts/events.md` : contrats publiés. On code contre le contrat ; on ne le change pas en silence.
+- `services/_template-service/README.md` : comment créer un service à partir du modèle.
+
+## Repères
+| Composant | Port | Nom Eureka / remarque |
+|---|---|---|
+| eureka-server | 8761 | — |
+| config-server | 8888 | profil native, lit `config-repo/` |
+| gateway-service | 8090 | seul point d'entrée : `http://localhost:8090/api/v1/...` |
+| Keycloak 26 | 8089 | realm `damlink`, 7 rôles de realm, `C:\tools\keycloak-26.8.2` |
+| RabbitMQ | 5672 / 15672 | exchange topic `damlink.events`, DLX `damlink.events.dlx` |
+| MS1 donor-service · MS2 collection-service · MS3 lab-service | 8081 · 8082 · 8083 | H2 fichier |
+| MS4 stock-service · MS5 transfusion-service | 8084 · 8085 | MySQL (XAMPP, root sans mot de passe) |
+| MS6 quality-service | 8086 | MongoDB |
+| MS7 geo-service | 8087 | PostgreSQL + PostGIS |
+| _template-service (vérifications uniquement) | 8099 | template-service |
+
+Stack : Java 17 (Temurin), Spring Boot **3.5.6** (jamais 4.x), Spring Cloud **2025.0.0**, Maven wrapper, un projet Maven indépendant par service, pas de pom parent.
+Poste : Windows 11, IntelliJ (Maven home = Bundled), pas de Docker. Ateliers d'Amin en **lecture seule** comme référence : `%USERPROFILE%\Desktop\workshopWEB\microservices\`.
+
+## Règles à respecter dans chaque session
+1. Une base par service ; référence par identifiant, jamais de `@ManyToOne` vers une donnée d'un autre service.
+2. Contrat d'abord : pas de code d'un service sans `docs/contracts/<service>.md` validé.
+3. Package `com.damlink.<module>` et structure §5.1 du guide ; DTO en records ; injection par constructeur ; SLF4J ; aucune entité exposée.
+4. Erreurs au format Problem Details avec un `code` stable ; 401/403 ne deviennent jamais 503 ; une erreur métier n'est jamais 500.
+5. Sécurité : resource server Keycloak, rôles de realm via `KeycloakRealmRoleConverter`, `@PreAuthorize` sur chaque méthode de contrôleur, contrôle de propriété dans le service (`sub`, `hospital_id`).
+6. Feign par nom Eureka, jeton relayé, Resilience4j avec repli défini ; un consommateur RabbitMQ n'appelle jamais un autre service.
+7. Événements : enveloppe commune, publication après commit, consommateurs idempotents (`processed_events`), 3 tentatives puis DLQ.
+8. `mvnw test` doit passer sans aucun autre service démarré (profil de test du guide §13.2).
+
+## Façon de travailler
+- Une phase = une session = un commit local `type(module): message en français` (Conventional Commits). Avancer en continu dans la phase ; tests et vérifications **en fin de phase** ; ne s'arrêter que si une décision importante n'est couverte ni par le guide ni par le contrat.
+- Preuves dans `docs/verification/<service>/` : codes HTTP, JSON, extraits de logs. **Jamais de jeton, de secret ni de mot de passe** dans un fichier suivi par git (`*.local.*`, `secrets.local.txt` sont ignorés).
+- **Ne jamais pousser** ni fusionner : Amin relit le rapport, pousse et ouvre la PR.
+- Aucune commande de suppression avec des variables ou des jokers larges : chemins littéraux uniquement. Ne jamais modifier les dossiers des ateliers.
+- Windows : accents des `.properties` en `\u00e9` ; avec curl, envoyer le JSON depuis un fichier UTF-8 (`--data-binary @fichier.json`) ; jetons Keycloak de courte durée, en régénérer en cas de 401.
+- Arrêter à la fin de la phase les services démarrés pour les vérifications.
+- Rapport final : fichiers créés ou modifiés, résultats des tests et des vérifications, problèmes, écarts au contrat ou au guide, ce qu'Amin doit faire à la main.
+- Identifiants en anglais ; README, commentaires, commits et documentation en français.

@@ -1,0 +1,13 @@
+{
+  "eventId": "7a2b0c15-0000-4000-8000-900003000015",
+  "type": "transfusion.recorded",
+  "version": 1,
+  "occurredAt": "2026-12-09T16:40:00Z",
+  "source": "transfusion-service",
+  "payload": {
+    "transfusionId": 15,
+    "unitCode": "DL-2026-900003",
+    "hospitalId": 1,
+    "transfusedAt": "2026-12-09T16:40:00Z"
+  }
+}

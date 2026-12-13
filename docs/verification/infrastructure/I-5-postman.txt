@@ -1,0 +1,32 @@
+Phase I-5 - exécution de la collection Postman de l'infrastructure (09/12/2026)
+Outil : Postman CLI (installé sur le poste ; newman non nécessaire), sans connexion au compte Postman.
+Commande (secrets lus dans keycloak\secrets.local.txt, passés en ligne de commande, jamais écrits dans un fichier) :
+  postman collection run docs\postman\infrastructure.postman_collection.json
+    -e docs\postman\damlink-local.postman_environment.json
+    --env-var postman_client_secret=*** --env-var gateway_client_secret=***
+Composants démarrés : RabbitMQ, Keycloak, eureka-server, config-server, gateway-service, template-service.
+L'environnement versionné n'a pas été modifié par l'exécution (valeurs sensibles toujours vides).
+
+Dossier 0 · Jetons
+  Jeton donor1 (token_donor)            POST .../token  200  Pass
+  Jeton donor2 (token_donor2)           POST .../token  200  Pass
+  Jeton agent1 (token_agent)            POST .../token  200  Pass
+  Jeton lab1 (token_lab)                POST .../token  200  Pass
+  Jeton stock1 (token_stock)            POST .../token  200  Pass
+  Jeton hospital1 (token_hospital)      POST .../token  200  Pass
+  Jeton hospital2 (token_hospital2)     POST .../token  200  Pass
+  Jeton quality1 (token_quality)        POST .../token  200  Pass
+  Jeton admin1 (token_admin)            POST .../token  200  Pass
+  Client credentials damlink-gateway    POST .../token  200  Pass
+
+Dossier 1 · Infrastructure
+  GET  /actuator/health                              attendu 200  obtenu 200  Pass
+  GET  /api/v1/units sans jeton                      attendu 401  obtenu 401  Pass
+  GET  /api/v1/units token_stock                     attendu 503  obtenu 503  Pass (stock-service absent)
+  GET  /api/v1/template/ping sans jeton              attendu 401  obtenu 401  Pass
+  GET  /api/v1/template/ping token_admin             attendu 200  obtenu 200  Pass
+  POST /api/v1/template/samples token_donor          attendu 403  obtenu 403  Pass
+  POST /api/v1/template/samples token_admin          attendu 201  obtenu 201  Pass
+
+Bilan : 1 itération, 17 requêtes, 17 scripts de test, 17 assertions, 0 échec ; durée 2,6 s ;
+temps de réponse moyen 69 ms (min 7, max 115).

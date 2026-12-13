@@ -1,0 +1,34 @@
+{
+  "phase": "I-3",
+  "date": "2026-12-09",
+  "note": "Claims non sensibles extraits des jetons d'acces (payload decode en PowerShell, jeton jamais enregistre). exp_minus_iat = exp - iat en secondes.",
+  "hospital1": {
+    "grant": "password via damlink-postman",
+    "http_status": 200,
+    "iss": "http://localhost:8089/realms/damlink",
+    "azp": "damlink-postman",
+    "realm_access.roles": ["HOSPITAL", "offline_access", "default-roles-damlink", "uma_authorization"],
+    "hospital_id": 1,
+    "hospital_id_json_type": "number",
+    "exp_minus_iat": 900
+  },
+  "donor1": {
+    "grant": "password via damlink-postman",
+    "http_status": 200,
+    "iss": "http://localhost:8089/realms/damlink",
+    "azp": "damlink-postman",
+    "realm_access.roles": ["DONOR", "offline_access", "default-roles-damlink", "uma_authorization"],
+    "hospital_id": "absent (claim non emis)",
+    "exp_minus_iat": 900
+  },
+  "service-account-damlink-gateway": {
+    "grant": "client_credentials via damlink-gateway",
+    "http_status": 200,
+    "iss": "http://localhost:8089/realms/damlink",
+    "azp": "damlink-gateway",
+    "realm_access.roles": ["offline_access", "default-roles-damlink", "uma_authorization"],
+    "roles_metier_damlink": "aucun",
+    "hospital_id": "absent (claim non emis)",
+    "exp_minus_iat": 900
+  }
+}

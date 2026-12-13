@@ -1,0 +1,23 @@
+# G-2 verification 1 - matrice reelle 401/403/200 via la Gateway - 2026-12-10T06:41:53Z
+# Jetons Keycloak (password grant, client damlink-postman) : *** (jamais enregistres)
+# Alertes de la matrice : 12 (B_NEG) et 13 (AB_NEG), centre 1, creees par g2-pub-matrix-bneg.json et g2-pub-matrix-abneg.json
+
+| Endpoint | sans jeton | donor1 (DONOR) | stock1 (STOCK_MANAGER) | admin1 (ADMIN) | agent1 (COLLECTION_AGENT) |
+|---|---|---|---|---|---|
+| GET /geo/alerts | 401 | 403 | 200 | 200 | 200 |
+| GET /geo/alerts/{id} (12) | 401 | 403 | 200 | 200 | 200 |
+| GET /geo/alerts/me | 401 | 200 | 403 | 403 | 403 |
+| GET /geo/donors/nearby (O_NEG, Tunis) | 401 | 403 | 200 | 200 | 200 |
+| PATCH /geo/alerts/{id}/status CLOSED (12 ; admin1 sur 13) | 401 | 403 | 200 | 200 | 403 |
+
+Ordre des appels PATCH : sans jeton, donor1, stock1 (cloture 12 -> 200), admin1 (cloture 13 -> 200), agent1 (sur 12 deja CLOSED : 403 car le role est verifie avant tout acces aux donnees).
+
+## Contre-verification : etat des alertes de la matrice apres les PATCH
+ alerte 12 B_NEG CLOSED closedAt 2026-12-10T06:41:57.086999Z
+ alerte 13 AB_NEG CLOSED closedAt 2026-12-10T06:41:57.307602Z
+
+## Corps d'un 403 (donor1 sur GET /geo/alerts) et d'un 401 (sans jeton)
+HTTP/1.1 403 Forbidden
+WWW-Authenticate: Bearer error="insufficient_scope", error_description="The request requires higher privileges than provided by the access token.", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer

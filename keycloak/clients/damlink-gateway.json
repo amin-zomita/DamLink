@@ -1,0 +1,12 @@
+{
+  "clientId" : "damlink-gateway",
+  "name" : "DamLink - tests Client Credentials",
+  "enabled" : true,
+  "protocol" : "openid-connect",
+  "publicClient" : false,
+  "clientAuthenticatorType" : "client-secret",
+  "standardFlowEnabled" : false,
+  "implicitFlowEnabled" : false,
+  "directAccessGrantsEnabled" : false,
+  "serviceAccountsEnabled" : true
+}

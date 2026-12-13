@@ -1,0 +1,181 @@
+# G-2 verification 5 - collection Postman geo-service via Postman CLI 1.75.0 - 2026-12-10T06:43:49Z
+# newman absent du poste : Postman CLI utilise a la place. Jetons passes en --env-var (obtenus a la volee), jamais ecrits dans un fichier.
+# Commande : postman collection run docs/postman/geo-service.postman_collection.json -e docs/postman/damlink-local.postman_environment.json --env-var token_stock=*** --env-var token_admin=*** --env-var token_donor=*** --env-var token_donor2=*** --env-var token_agent=***
+
+
+Running your collection...
+postman
+
+DamLink · geo-service (MS7)
+
+Folder 1 · Lecture et sécurité
+Sub-folder Alertes sans jeton → 401
+
+  GET http://localhost:8090/api/v1/geo/alerts [401 Unauthorized, 274 B, 35 ms]
+  Pass  401 : jeton exigé
+
+Sub-folder Alertes avec token_donor → 403
+
+  GET http://localhost:8090/api/v1/geo/alerts [403 Forbidden, 580 B, 23 ms]
+  Pass  403 : DONOR n'est pas un rôle de lecture
+
+Sub-folder Alertes OPEN avec token_stock → 200 (range alert_id)
+
+  GET http://localhost:8090/api/v1/geo/alerts?status=OPEN [200 OK, 774 B, 33 ms]
+  Pass  200 : page d'alertes
+  Pass  format stable { content, page }
+  Pass  une alerte OPEN O_NEG du centre 1 existe (prérequis du scénario)
+
+Sub-folder Alertes avec token_agent → 200
+
+  GET http://localhost:8090/api/v1/geo/alerts [200 OK, 2.06 KB, 28 ms]
+  Pass  200 : COLLECTION_AGENT peut lire
+
+Sub-folder Détail {{alert_id}} avec token_admin → 200
+
+  GET http://localhost:8090/api/v1/geo/alerts/14 [200 OK, 815 B, 23 ms]
+  Pass  200 : détail de l'alerte
+  Pass  donor1 est destinataire
+
+Sub-folder Détail {{alert_id}} sans jeton → 401
+
+  GET http://localhost:8090/api/v1/geo/alerts/14 [401 Unauthorized, 274 B, 5 ms]
+  Pass  401 : jeton exigé
+
+Sub-folder Détail {{alert_id}} avec token_donor → 403
+
+  GET http://localhost:8090/api/v1/geo/alerts/14 [403 Forbidden, 580 B, 16 ms]
+  Pass  403 : DONOR refusé
+
+Sub-folder Détail 999999 avec token_stock → 404
+
+  GET http://localhost:8090/api/v1/geo/alerts/999999 [404 Not Found, 582 B, 27 ms]
+  Pass  404 : alerte inexistante
+  Pass  Problem Details code = NOT_FOUND
+
+Sub-folder Mes alertes sans jeton → 401
+
+  GET http://localhost:8090/api/v1/geo/alerts/me [401 Unauthorized, 274 B, 7 ms]
+  Pass  401 : jeton exigé
+
+Sub-folder Mes alertes avec token_stock → 403
+
+  GET http://localhost:8090/api/v1/geo/alerts/me [403 Forbidden, 580 B, 14 ms]
+  Pass  403 : réservé à DONOR
+
+Sub-folder Mes alertes avec token_admin → 403
+
+  GET http://localhost:8090/api/v1/geo/alerts/me [403 Forbidden, 580 B, 22 ms]
+  Pass  403 : réservé à DONOR
+
+Sub-folder Mes alertes avec token_donor (donor1) → 200, l'alerte O_NEG
+
+  GET http://localhost:8090/api/v1/geo/alerts/me [200 OK, 579 B, 25 ms]
+  Pass  200 : alertes de donor1
+  Pass  donor1 voit l'alerte O_NEG à environ 3 km
+
+Sub-folder Mes alertes avec token_donor2 (donor2) → 200, sans l'alerte O_NEG
+
+  GET http://localhost:8090/api/v1/geo/alerts/me [200 OK, 407 B, 27 ms]
+  Pass  200 : alertes de donor2
+  Pass  donor2 (A_POS) ne voit pas l'alerte O_NEG
+
+Sub-folder Donneurs à proximité sans jeton → 401
+
+  GET http://localhost:8090/api/v1/geo/donors/nearby?lat=36.8065&lon=10.1815&radiusKm=10&bloodGroup=O_NEG [401 Unauthorized, 274 B, 8 ms]
+  Pass  401 : jeton exigé
+
+Sub-folder Donneurs à proximité avec token_donor → 403
+
+  GET http://localhost:8090/api/v1/geo/donors/nearby?lat=36.8065&lon=10.1815&radiusKm=10&bloodGroup=O_NEG [403 Forbidden, 580 B, 24 ms]
+  Pass  403 : DONOR refusé
+
+Sub-folder Donneurs à proximité O_NEG avec token_agent → 200
+
+  GET http://localhost:8090/api/v1/geo/donors/nearby?lat=36.8065&lon=10.1815&radiusKm=10&bloodGroup=O_NEG [200 OK, 511 B, 34 ms]
+  Pass  200 : donneurs compatibles
+  Pass  donor1 (O_NEG, ~3 km) en tête ; 9001 hors rayon et 9002 non éligible absents
+
+Sub-folder Donneurs à proximité lat=100 → 400
+
+  GET http://localhost:8090/api/v1/geo/donors/nearby?lat=100&lon=10.1815&bloodGroup=O_NEG [400 Bad Request, 680 B, 104 ms]
+  Pass  400 : latitude hors bornes
+  Pass  Problem Details code = VALIDATION_ERROR
+
+Sub-folder Donneurs à proximité sans bloodGroup → 400
+
+  GET http://localhost:8090/api/v1/geo/donors/nearby?lat=36.8065&lon=10.1815 [400 Bad Request, 672 B, 27 ms]
+  Pass  400 : paramètre obligatoire manquant
+  Pass  Problem Details code = VALIDATION_ERROR
+
+Sub-folder Donneurs à proximité radiusKm=150 → 400
+
+  GET http://localhost:8090/api/v1/geo/donors/nearby?lat=36.8065&lon=10.1815&radiusKm=150&bloodGroup=O_NEG [400 Bad Request, 687 B, 27 ms]
+  Pass  400 : rayon au-delà de max-radius-km (100)
+  Pass  Problem Details code = VALIDATION_ERROR
+
+Folder 2 · Clôture
+Sub-folder Clôture sans jeton → 401
+
+  PATCH http://localhost:8090/api/v1/geo/alerts/14/status [401 Unauthorized, 274 B, 8 ms]
+  Pass  401 : jeton exigé
+
+Sub-folder Clôture avec token_agent → 403
+
+  PATCH http://localhost:8090/api/v1/geo/alerts/14/status [403 Forbidden, 580 B, 24 ms]
+  Pass  403 : COLLECTION_AGENT ne clôture pas
+
+Sub-folder Clôture avec token_donor → 403
+
+  PATCH http://localhost:8090/api/v1/geo/alerts/14/status [403 Forbidden, 580 B, 18 ms]
+  Pass  403 : DONOR ne clôture pas
+
+Sub-folder Statut OPEN avec token_stock → 409
+
+  PATCH http://localhost:8090/api/v1/geo/alerts/14/status [409 Conflict, 636 B, 27 ms]
+  Pass  409 : seule la cible CLOSED est permise
+  Pass  Problem Details code = INVALID_STATUS_TRANSITION
+
+Sub-folder Corps sans status avec token_stock → 400
+
+  PATCH http://localhost:8090/api/v1/geo/alerts/14/status [400 Bad Request, 666 B, 25 ms]
+  Pass  400 : status obligatoire
+  Pass  Problem Details code = VALIDATION_ERROR
+
+Sub-folder Clôture 999999 avec token_stock → 404
+
+  PATCH http://localhost:8090/api/v1/geo/alerts/999999/status [404 Not Found, 589 B, 30 ms]
+  Pass  404 : alerte inexistante
+  Pass  Problem Details code = NOT_FOUND
+
+Sub-folder Clôture {{alert_id}} avec token_admin → 200 (modifie les données)
+
+  PATCH http://localhost:8090/api/v1/geo/alerts/14/status [200 OK, 727 B, 40 ms]
+  Pass  200 : alerte clôturée
+  Pass  status CLOSED et closedAt renseigné
+
+Sub-folder Seconde clôture avec token_stock → 409
+
+  PATCH http://localhost:8090/api/v1/geo/alerts/14/status [409 Conflict, 603 B, 26 ms]
+  Pass  409 : alerte déjà CLOSED
+  Pass  Problem Details code = INVALID_STATUS_TRANSITION
+
+----------------------------------------------------------------------
+|                         |            executed |             failed |
+--------------------------+---------------------+---------------------
+|              iterations |                   1 |                  0 |
+--------------------------+---------------------+---------------------
+|                requests |                  27 |                  0 |
+--------------------------+---------------------+---------------------
+|            test-scripts |                  27 |                  0 |
+--------------------------+---------------------+---------------------
+|      prerequest-scripts |                   0 |                  0 |
+--------------------------+---------------------+---------------------
+|              assertions |                  42 |                  0 |
+----------------------------------------------------------------------
+| total run duration: 3 s                                            |
+----------------------------------------------------------------------
+| total data received: 4.72 KB (approx)                              |
+----------------------------------------------------------------------
+| average response time: 26 ms [min: 5 ms, max: 104 ms, s.d.: 17 ms] |
+----------------------------------------------------------------------

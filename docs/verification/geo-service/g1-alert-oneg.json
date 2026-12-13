@@ -1,0 +1,26 @@
+{
+    "id": 4,
+    "centerId": 1,
+    "centerName": "CNTS Tunis",
+    "centerLatitude": 36.8065,
+    "centerLongitude": 10.1815,
+    "bloodGroup": "O_NEG",
+    "compatibleGroups": [
+        "O_NEG"
+    ],
+    "radiusKm": 10.0,
+    "availableUnits": 4,
+    "threshold": 10,
+    "status": "OPEN",
+    "recipientCount": 1,
+    "createdAt": "2026-12-10T06:23:09.308680Z",
+    "closedAt": null,
+    "recipients": [
+        {
+            "donorId": 1,
+            "keycloakUsername": "donor1",
+            "distanceKm": 3.01,
+            "notifiedAt": "2026-12-10T06:23:09.308680Z"
+        }
+    ]
+}

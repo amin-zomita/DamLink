@@ -1,0 +1,59 @@
+# Phase I-3 - sortie de la 2e execution consecutive de keycloak\setup-realm.cmd (2026-12-09)
+# Commande : cmd /c keycloak\setup-realm.cmd  -> code de sortie 0 (1re execution : code 0 egalement)
+# Aucun secret dans cette sortie : les secrets clients sont ecrits dans keycloak\secrets.local.txt (ignore par git).
+
+[1/9] Connexion admin (realm master)
+Logging into http://localhost:8089 as user admin of realm master
+[2/9] Realm damlink
+  realm damlink deja existant : mis a jour
+[3/9] Roles de realm
+  role DONOR deja existant
+  role COLLECTION_AGENT deja existant
+  role LAB_TECHNICIAN deja existant
+  role STOCK_MANAGER deja existant
+  role HOSPITAL deja existant
+  role QUALITY_AGENT deja existant
+  role ADMIN deja existant
+[4/9] User Profile : attribut hospitalId
+  profil applique (user-profile.json)
+[5/9] Client scope damlink-claims et mapper hospital_id
+  client scope damlink-claims deja existant : mis a jour
+  mapper hospital_id deja existant : mis a jour
+  damlink-claims deja dans les scopes par defaut du realm
+[6/9] Clients
+  client damlink-web deja existant : configuration mise a jour
+  client damlink-postman deja existant : configuration mise a jour
+  client damlink-gateway deja existant : configuration mise a jour
+  damlink-claims deja dans les scopes par defaut de damlink-web
+  damlink-claims deja dans les scopes par defaut de damlink-postman
+  damlink-claims deja dans les scopes par defaut de damlink-gateway
+[7/9] Utilisateurs de demonstration
+  utilisateur donor1 mis a jour : role DONOR
+  utilisateur donor2 mis a jour : role DONOR
+  utilisateur agent1 mis a jour : role COLLECTION_AGENT
+  utilisateur lab1 mis a jour : role LAB_TECHNICIAN
+  utilisateur stock1 mis a jour : role STOCK_MANAGER
+  utilisateur hospital1 mis a jour : role HOSPITAL, hospitalId=1
+  utilisateur hospital2 mis a jour : role HOSPITAL, hospitalId=2
+  utilisateur quality1 mis a jour : role QUALITY_AGENT
+  utilisateur admin1 mis a jour : role ADMIN
+[8/9] Secrets clients -> secrets.local.txt (NE PAS COMMITER)
+  ecrits dans keycloak\secrets.local.txt
+[9/9] Resume
+damlink,true,900
+  (realm, enabled, accessTokenLifespan)
+  role DONOR : donor1 donor2
+  role COLLECTION_AGENT : agent1
+  role LAB_TECHNICIAN : lab1
+  role STOCK_MANAGER : stock1
+  role HOSPITAL : hospital1 hospital2
+  role QUALITY_AGENT : quality1
+  role ADMIN : admin1
+  client damlink-web,true,true,false,false
+  client damlink-postman,false,false,true,false
+  client damlink-gateway,false,false,false,true
+  (clientId, public, standard flow, direct access grants, service accounts)
+  scope damlink-claims present sur damlink-postman
+
+Realm damlink pret : 7 roles, 3 clients, 9 utilisateurs (mot de passe de demo dans keycloak\README.md).
+Secrets clients dans keycloak\secrets.local.txt (non versionne).

@@ -8,10 +8,13 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDate;
 
+// @DynamicUpdate : seules les colonnes modifiées sont écrites, deux mises à jour concurrentes ne s'écrasent pas
 @Entity
+@DynamicUpdate
 @Table(name = "donors")
 public class Donor {
 
@@ -53,6 +56,10 @@ public class Donor {
     @Column(nullable = false)
     private DonorStatus status = DonorStatus.ELIGIBLE;
 
+    // Dernier état d'éligibilité communiqué par événement (vide = jamais communiqué) ; non exposé par l'API
+    private Boolean publishedEligible;
+    private LocalDate publishedNextEligibleDate;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -91,4 +98,12 @@ public class Donor {
 
     public DonorStatus getStatus() { return status; }
     public void setStatus(DonorStatus status) { this.status = status; }
+
+    public Boolean getPublishedEligible() { return publishedEligible; }
+    public void setPublishedEligible(Boolean publishedEligible) { this.publishedEligible = publishedEligible; }
+
+    public LocalDate getPublishedNextEligibleDate() { return publishedNextEligibleDate; }
+    public void setPublishedNextEligibleDate(LocalDate publishedNextEligibleDate) {
+        this.publishedNextEligibleDate = publishedNextEligibleDate;
+    }
 }

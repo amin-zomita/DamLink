@@ -50,6 +50,12 @@ public class DonorController {
         return donorService.getMe();
     }
 
+    @PreAuthorize("hasRole('DONOR')")
+    @PutMapping("/me")
+    public DonorResponse updateMe(@Valid @RequestBody CreateDonorRequest request) {
+        return donorService.updateMe(request);
+    }
+
     // Éligibilité du donneur connecté (appelé par MS2 avec le jeton relayé)
     @PreAuthorize("hasRole('DONOR')")
     @GetMapping("/me/eligibility")

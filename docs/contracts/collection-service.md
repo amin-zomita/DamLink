@@ -57,7 +57,7 @@ Un autre donneur reçoit **403** sur `GET /appointments/{id}` d'un rendez-vous q
 MS2 génère le code au prélèvement (`POST /donations`) ; MS3, MS4 et MS5 le reprennent tel quel. Format : `DL-AAAA-NNNNNN`.
 
 - `AAAA` : année du prélèvement (fuseau `Africa/Tunis`).
-- `NNNNNN` : numéro issu de la séquence de base `bag_code_seq`, de `001000` à `899999`. Il ne repart pas à zéro au changement d'année ; des trous sont possibles après un rollback.
+- `NNNNNN` : numéro issu de la séquence de base `bag_code_seq`, de `001000` à `899999` (plage `DL-AAAA-001000` à `DL-AAAA-899999`). Il ne repart pas à zéro au changement d'année (décision confirmée par Amin le 14/12/2026) ; des trous sont possibles après un rollback.
 - Au-delà de `899999` : **409** `BAG_CODE_RANGE_EXHAUSTED`, aucun prélèvement enregistré.
 - Colonne `donations.bag_code` unique et non nulle, 20 caractères au plus.
 
@@ -123,6 +123,7 @@ Les plages réservées sont décrites dans [demo-data.md](demo-data.md) §3.
 
 | Date | Changement |
 |---|---|
+| 14/12/2026 | Lot B4 : plage des codes de poche et absence de remise à zéro annuelle confirmées (§2.2), sans changement de comportement |
 | 14/12/2026 | Lot B5 : code de poche `DL-AAAA-NNNNNN` généré par MS2 (§2.2), exemple de `POST /donations`, événement `donation.collected` (§4) |
 | 13/12/2026 | Lot B2 (étape 0) : décisions B1 validées (pas de `REFUSED`, limite v1 de `PENDING_VERIFICATION`) |
 | 13/12/2026 | Lot B1 : `donorId` obtenu via MS1 `/donors/me/eligibility` (plus de hash du `sub`), suppression de `serviceAvailable`, tableau des résultats, propriété par `sub`, `DONOR_ID_UNRESOLVED` |

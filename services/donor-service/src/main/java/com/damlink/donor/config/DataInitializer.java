@@ -13,6 +13,10 @@ import org.springframework.context.annotation.Profile;
 
 import java.time.LocalDate;
 
+/**
+ * Données de démonstration (docs/contracts/demo-data.md). Ne publie aucun événement : l'état publié est
+ * renseigné avec l'état réel, pour que le contrôle périodique ne publie rien non plus.
+ */
 @Configuration
 @Profile("!test")
 public class DataInitializer {
@@ -32,10 +36,14 @@ public class DataInitializer {
             d1.setCin("87654321");
             d1.setBloodGroup(BloodGroup.O_NEG);
             d1.setCity("Tunis");
-            d1.setLatitude(36.8065);
+            d1.setLatitude(36.8335);
             d1.setLongitude(10.1815);
             d1.setStatus(DonorStatus.ELIGIBLE);
+            d1.setPublishedEligible(true);
             donorRepository.save(d1);
+
+            LocalDate today = BusinessDates.today();
+            LocalDate deferralEnd = today.plusDays(14);
 
             Donor d2 = new Donor();
             d2.setKeycloakUsername("donor2");
@@ -43,17 +51,19 @@ public class DataInitializer {
             d2.setEmail("donor2@damlink.test");
             d2.setCin("11223344");
             d2.setBloodGroup(BloodGroup.A_POS);
-            d2.setCity("Sfax");
-            d2.setLatitude(34.7406);
-            d2.setLongitude(10.7603);
+            d2.setCity("Tunis");
+            d2.setLatitude(36.8065);
+            d2.setLongitude(10.2488);
             d2.setStatus(DonorStatus.DEFERRED);
+            d2.setPublishedEligible(false);
+            d2.setPublishedNextEligibleDate(deferralEnd.plusDays(1));
             Donor saved2 = donorRepository.save(d2);
 
             Deferral def = new Deferral();
             def.setDonor(saved2);
             def.setReason("Traitement médical temporaire");
-            def.setStartDate(LocalDate.now().minusDays(2));
-            def.setEndDate(LocalDate.now().plusDays(14));
+            def.setStartDate(today.minusDays(2));
+            def.setEndDate(deferralEnd);
             def.setPermanent(false);
             deferralRepository.save(def);
         };

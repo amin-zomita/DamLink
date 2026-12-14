@@ -16,7 +16,7 @@
 | B1 | Identité du donneur MS1 ↔ MS2 | B1, B2, B3 | — | validé |
 | B2 | MS5 ↔ MS4 (transfusion, hôpitaux) | B4, B5, M4 | — | validé |
 | B3 | Routage Gateway | M2, M3 (+ m8 route MS6 si décidé) | — | validé |
-| B4 | Événements MS1 | M1 | B1 | à faire |
+| B4 | Événements MS1 | M1 | B1 | validé |
 | B5 | Données d'analyse et codes de poche | M6, M8 | — | validé |
 | B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | à faire |
 | B7 | Documentation, mineurs, cosmétiques | M9, m1..m12, c1..c4 | B1 à B6 | à faire |
@@ -90,17 +90,17 @@
 
 ## B4 : Événements MS1 (M1)
 
-Prérequis : B1 validé. Payloads de `events.md` §4.1, §4.2, §4.5 et §4.8 confirmés (proposition MS7 pour `donor.*` ; payload MS3 réel pour `bag.rejected` ; payload MS5 réel pour la réaction).
+Prérequis : B1 validé. Payloads de `events.md` §4.1, §4.2, §4.5 et §4.8 confirmés le 14/12 (payload MS7 pour `donor.*` ; payload MS3 réel pour `bag.rejected` ; payload MS5 réel pour la réaction, que MS1 ne consomme pas).
 
 | Sous-tâche | Fichiers | Agent |
 |---|---|---|
 | Contrat : `events.md` (statuts, payloads `bag.rejected` et `transfusion.reaction.reported` avec types), `donor-service.md` §4 | docs | docs-keeper |
 | MS1 producteur : `RabbitMQConfig` (exchange, DLX), `EventPublisher` + `RabbitEventRelay` après commit, `donor.registered` / `donor.updated` / `donor.eligibility.changed` (payload `DonorSnapshotPayload` de MS7) | `donor-service/.../messaging/**`, `DonorService` | service-fixer |
-| MS1 consommateurs : `donor-service.donation.collected` (dernier don, `nextEligibleDate` = date + `min-days-between-donations`), `donor-service.bag.rejected` (ajournement si le motif l'exige), `donor-service.transfusion.reaction.reported` (évaluation d'ajournement). Files + DLQ, `processed_events`, idempotence | `donor-service/.../messaging/consumer/**` | service-fixer |
+| MS1 consommateurs : `donor-service.donation.collected` (dernier don, `nextEligibleDate` = date + `min-days-between-donations`), `donor-service.bag.rejected` (ajournement de précaution de `rejected-bag-deferral-days` jours pour tout rejet). Files + DLQ, `processed_events`, idempotence | `donor-service/.../messaging/consumer/**` | service-fixer |
 | Vérification réelle | `docs/verification/integration/B4-*.txt` | integration-tester |
 
 **Validation fonctionnelle** :
-- 11 files, chacune avec 1 consommateur ;
+- 10 files, chacune avec 1 consommateur ;
 - un don enregistré par MS2 met à jour `nextEligibleDate` de donor1 et publie `donor.eligibility.changed`, reçu par MS7 ;
 - la mise à jour du profil de donor1 publie `donor.updated` (MS7 à jour) ;
 - un message rejoué (même `eventId`) n'a qu'un effet ;
@@ -146,6 +146,7 @@ Prérequis : B1 validé. Payloads de `events.md` §4.1, §4.2, §4.5 et §4.8 co
 |---|---|---|
 | Contrats : MS2 complet (modèle), MS1 et MS5 au format du modèle, `events.md` (statut global, historique), `demo-data.md` (MS1, MS5, MS7 alignés : coordonnées, e-mails, statut de donor2) | `docs/contracts/**` | docs-keeper |
 | `.properties` en ASCII (m1), réduction des `application.properties` locaux au modèle A2 (m2), URL H2 et console en profil dev (m3), Problem Details A5 dans MS1/MS2/MS5 (m4), relais après commit A7 dans MS2/MS5 (m6), pom MS5 / wrapper MS3 / `.gitattributes` (m11), constante orpheline MS2 (m12) | services MS1, MS2, MS3, MS5 ; `config-repo/lab-service.properties`, `transfusion-service.properties` | service-fixer |
+| MS3 doit journaliser (WARN), et non ignorer silencieusement, un `bagCode` déjà connu : vérifier que c'est journalisé pour `donation.collected` (WARN présent dans `AnalysisService.createFromEvent` au 14/12) | `lab-service/.../service/AnalysisService.java`, tests | service-fixer |
 | Structure des packages et Lombok hors entités (m5) : **facultatif**, seulement si le temps le permet, un service à la fois | MS2, MS5 | service-fixer |
 | Restes de MS6 (m8) selon la décision d'Amin ; README, PROJECT_STATUS, rapport d'intégration, guide A8 `URGENT` (c1, sur accord), `.idea` (m9, consignes seulement) | docs, Gateway | docs-keeper, supervisor |
 
@@ -171,7 +172,7 @@ Bases de démo **propres** : nouvelles bases H2 dans `services/<svc>/data/` et b
 
 **Validation fonctionnelle** :
 - les 7 étapes sont OK sans appel direct à un port de service ;
-- 11 files avec 1 consommateur, DLQ vides ;
+- 10 files avec 1 consommateur, DLQ vides ;
 - preuve : `docs/verification/integration/B8-scenario-19-3.txt`.
 
 ---

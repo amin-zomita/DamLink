@@ -1,12 +1,18 @@
 package com.damlink.donor.controller;
 
 import com.damlink.donor.config.SecurityConfig;
+import com.damlink.donor.domain.BloodGroup;
+import com.damlink.donor.domain.DonorStatus;
+import com.damlink.donor.dto.DonorResponse;
 import com.damlink.donor.dto.EligibilityResponse;
 import com.damlink.donor.exception.ConflictException;
 import com.damlink.donor.exception.ForbiddenOperationException;
 import com.damlink.donor.security.CurrentUser;
 import com.damlink.donor.service.DonorService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -25,6 +31,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -178,5 +185,55 @@ class DonorControllerSecurityTest {
         mockMvc.perform(get("/api/v1/donors/me/eligibility").with(donorToken()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DONOR_IDENTITY_MISMATCH"));
+    }
+
+    // --- Lot B4 : PUT /api/v1/donors/me et bornes de position ---
+
+    private static String donorAt(String latitude, String longitude) {
+        return """
+                {"fullName":"Youssef Ben Ali","email":"donor1@damlink.test","cin":"87654321",
+                 "bloodGroup":"O_NEG","city":"Tunis","latitude":%s,"longitude":%s}
+                """.formatted(latitude, longitude);
+    }
+
+    @Test
+    void updateMe_withoutToken_returns401() throws Exception {
+        mockMvc.perform(put("/api/v1/donors/me")
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_DONOR))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"COLLECTION_AGENT", "ADMIN"})
+    void updateMe_withoutDonorRole_returns403(String role) throws Exception {
+        mockMvc.perform(put("/api/v1/donors/me").with(as(role))
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_DONOR))
+                .andExpect(status().isForbidden());
+        verify(donorService, never()).updateMe(any());
+    }
+
+    // Le littéral /me n'est pas capturé par /{id} ; les bornes elles-mêmes sont acceptées
+    @Test
+    void updateMe_asDonor_atBounds_returns200() throws Exception {
+        when(donorService.updateMe(any())).thenReturn(new DonorResponse(1L, "Youssef Ben Ali", "donor1@damlink.test",
+                "87654321", BloodGroup.O_NEG, "Tunis", -90.0, 180.0, null, null, DonorStatus.ELIGIBLE));
+
+        mockMvc.perform(put("/api/v1/donors/me").with(donorToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(donorAt("-90", "180")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.longitude").value(180.0));
+        verify(donorService, never()).update(any(), any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"90.01,10,latitude", "-90.01,10,latitude", "36,180.01,longitude", "36,-180.01,longitude"})
+    void updateMe_outOfBounds_returns400WithCode(String latitude, String longitude, String field) throws Exception {
+        mockMvc.perform(put("/api/v1/donors/me").with(donorToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(donorAt(latitude, longitude)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors." + field).exists());
+        verify(donorService, never()).updateMe(any());
     }
 }

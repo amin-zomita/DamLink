@@ -12,9 +12,11 @@ import com.damlink.donor.exception.BadRequestException;
 import com.damlink.donor.exception.ConflictException;
 import com.damlink.donor.exception.ForbiddenOperationException;
 import com.damlink.donor.exception.ResourceNotFoundException;
+import com.damlink.donor.messaging.EventPublisher;
 import com.damlink.donor.repository.DeferralRepository;
 import com.damlink.donor.repository.DonorRepository;
 import com.damlink.donor.security.CurrentUser;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,6 +51,12 @@ class DonorServiceTest {
     @Mock
     private CurrentUser currentUser;
 
+    @Mock
+    private EventPublisher eventPublisher;
+
+    @Mock
+    private EntityManager entityManager;
+
     private DonorService donorService;
 
     // "sub" Keycloak réalistes (UUID)
@@ -57,7 +65,8 @@ class DonorServiceTest {
 
     @BeforeEach
     void setUp() {
-        donorService = new DonorService(donorRepository, deferralRepository, currentUser, new DonorProperties(56));
+        donorService = new DonorService(donorRepository, deferralRepository, currentUser,
+                new DonorProperties(56, 180), eventPublisher, entityManager);
         lenient().when(currentUser.hasRole("COLLECTION_AGENT")).thenReturn(true);
     }
 
@@ -122,15 +131,15 @@ class DonorServiceTest {
     @Test
     void eligibility_withActiveDeferral_isNotEligible() {
         when(donorRepository.findById(1L)).thenReturn(Optional.of(donor()));
-        when(deferralRepository
-                .existsByDonorIdAndPermanentFalseAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
-                        eq(1L), any(LocalDate.class), any(LocalDate.class)))
-                .thenReturn(true);
+        LocalDate end = LocalDate.now().plusDays(5);
+        when(deferralRepository.findLatestActiveEndDate(eq(1L), any(LocalDate.class)))
+                .thenReturn(Optional.of(end));
 
         EligibilityResponse result = donorService.eligibility(1L);
 
         assertFalse(result.eligible());
         assertEquals("ACTIVE_DEFERRAL", result.reason());
+        assertEquals(end.plusDays(1), result.nextEligibleDate());
     }
 
     // Règle 4 : délai minimal entre deux dons
@@ -167,7 +176,7 @@ class DonorServiceTest {
     // Ajournement non permanent sans date de fin : 400
     @Test
     void addDeferral_nonPermanentWithoutEndDate_throwsBadRequest() {
-        when(donorRepository.findById(1L)).thenReturn(Optional.of(donor()));
+        when(donorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(donor()));
         CreateDeferralRequest request = new CreateDeferralRequest("Fièvre", null, null, false);
 
         assertThrows(BadRequestException.class, () -> donorService.addDeferral(1L, request));
@@ -178,7 +187,7 @@ class DonorServiceTest {
     @Test
     void addDeferral_permanent_setsDonorStatusDeferred() {
         Donor donor = donor();
-        when(donorRepository.findById(1L)).thenReturn(Optional.of(donor));
+        when(donorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(donor));
         when(deferralRepository.save(any(Deferral.class))).thenAnswer(inv -> inv.getArgument(0));
         when(deferralRepository.existsByDonorIdAndPermanentTrue(1L)).thenReturn(true);
         CreateDeferralRequest request = new CreateDeferralRequest("Maladie chronique", null, null, true);
@@ -204,7 +213,7 @@ class DonorServiceTest {
     // Update valide : met à jour les champs et retourne la réponse
     @Test
     void update_withValidRequest_updatesAndReturnsResponse() {
-        when(donorRepository.findById(1L)).thenReturn(Optional.of(donor()));
+        when(donorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(donor()));
         when(donorRepository.save(any(Donor.class))).thenAnswer(inv -> inv.getArgument(0));
         CreateDonorRequest updatedRequest = new CreateDonorRequest("Amine Modifié", "amine@example.tn",
                 "12345678", BloodGroup.A_POS, "Sfax", 34.7406, 10.7603);
@@ -220,7 +229,7 @@ class DonorServiceTest {
     // Update : CIN déjà utilisé par un autre donneur (409)
     @Test
     void update_withDuplicateCin_throwsConflict() {
-        when(donorRepository.findById(1L)).thenReturn(Optional.of(donor()));
+        when(donorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(donor()));
         when(donorRepository.existsByCin("99999999")).thenReturn(true);
         CreateDonorRequest updatedRequest = new CreateDonorRequest("Amine Ben Salah", "amine@example.tn",
                 "99999999", BloodGroup.O_NEG, "Tunis", 36.8065, 10.1815);
@@ -240,7 +249,7 @@ class DonorServiceTest {
     void update_ofAnotherDonor_throwsForbidden() {
         Donor donor = donor();
         donor.setKeycloakUserId(OTHER_SUB);
-        when(donorRepository.findById(1L)).thenReturn(Optional.of(donor));
+        when(donorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(donor));
         when(currentUser.hasRole("COLLECTION_AGENT")).thenReturn(false);
         when(currentUser.id()).thenReturn(SUB);
 

@@ -28,8 +28,16 @@ Créés par `keycloak/setup-realm.cmd` (e-mail `<utilisateur>@damlink.local`). L
 | Centre de stockage | 2 | CRTS Sfax — code `CRTS-SFAX`, Sfax (34.7406, 10.7603) | MS4 `stock-service` |
 | Hôpital | 1 | CHU démo Tunis | MS5 `transfusion-service` |
 | Hôpital | 2 | Hôpital démo Sfax | MS5 `transfusion-service` |
+| Donneur | 1 | `donor1`, O_NEG, Tunis (36.8335, 10.1815) | MS1 `donor-service`, copie dans MS7 |
+| Donneur | 2 | `donor2`, A_POS, Tunis (36.8065, 10.2488) | MS1 `donor-service`, copie dans MS7 |
 
-Les autres services (sites, campagnes, donneurs, positions…) complètent ce tableau pendant leur phase 0.
+Les positions des donneurs sont identiques dans MS1 et MS7 ([geo-service.md](geo-service.md) §10) ; `DataInitializer` de MS1 aligné au lot B4.
+
+**Écart connu, laissé au lot B7** : `donor2` est ajourné dans MS1 (fin 14 jours après le premier démarrage) mais éligible dans MS7, tant qu'aucun événement n'est publié pour lui. Les données de démonstration ne publient rien.
+
+Réinitialiser la base de MS1 et la table `donor_locations` de MS7 **ensemble** : sinon MS1 réattribue des identifiants que MS7 associe encore aux anciens donneurs.
+
+Les autres services (sites, campagnes…) complètent ce tableau pendant leur phase 0.
 
 ## 3. Conventions de codes
 
@@ -44,7 +52,7 @@ Plages de numéros des codes de poche :
 | Numéros | Usage |
 |---|---|
 | `000001`–`000999` | réservés : analyses de démo de MS3 (`000001` à `000004`) et exemples des contrats |
-| `001000`–`899999` | codes générés par MS2 |
+| `001000`–`899999` | codes générés par MS2, sans remise à zéro annuelle (décision confirmée par Amin le 14/12/2026) |
 | `900000`–`999999` | jamais générés par MS2 ; `9000xx` = unités de démo de MS4 (contrat stock-service §10) |
 
 Analyses de démo de MS3 (`collectedAt` = premier démarrage − 2 jours, pour que la péremption reste valable le jour de la démonstration) :
@@ -83,3 +91,4 @@ Aucun mot de passe ici : voir [keycloak/README.md](../../keycloak/README.md) (se
 | 2026-12-09 | 0.3 | Amin | S-0 MS4 : centres 1 « CNTS Tunis » et 2 « CRTS Sfax » avec coordonnées ; l'alerte O_NEG de la démo est vue par `donor1` (O_NEG, près de Tunis), pas par `donor2` (A_POS) |
 | 2026-12-13 | 0.4 | Amin | B1 : rattachement par `preferred_username` validé et appliqué dans MS1 |
 | 2026-12-14 | 0.5 | Amin | 14/12, lot B5 : plages de numéros des codes de poche, analyses de démo de MS3, réinitialisation conjointe de MS2, MS3 et MS4 |
+| 2026-12-14 | 0.6 | Amin | 14/12, lot B4 : donneurs 1 et 2 avec position (§2), écart d'éligibilité de `donor2`, réinitialisation conjointe de MS1 et MS7, plage des codes de poche confirmée |

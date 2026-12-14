@@ -42,7 +42,7 @@ Le payload transporte **toutes** les données dont les consommateurs ont besoin 
 - **Idempotence** : chaque consommateur enregistre l'`eventId` dans `processed_events` dans la même transaction que son traitement, et ignore un `eventId` déjà vu.
 - **Format** : JSON (`Jackson2JsonMessageConverter`), dates ISO-8601, groupes sanguins selon l'enum `BloodGroup` du guide §6.2.
 
-## 3. Vue d'ensemble : 8 événements, 11 files
+## 3. Vue d'ensemble : 8 événements, 10 files
 
 `donor.registered` et `donor.updated` comptent pour un seul événement dans la conception (même effet, même consommateur), mais ont chacun leur clé et leur file.
 
@@ -55,9 +55,9 @@ Le payload transporte **toutes** les données dont les consommateurs ont besoin 
 | 5 | `bag.rejected` | MS3 `lab-service` | MS1 | `donor-service.bag.rejected` |
 | 6 | `stock.level.critical` | MS4 `stock-service` | MS7 | `geo-service.stock.level.critical` |
 | 7 | `transfusion.recorded` | MS5 `transfusion-service` | MS4 | `stock-service.transfusion.recorded` |
-| 8 | `transfusion.reaction.reported` | MS5 `transfusion-service` | MS3, MS1 | `lab-service.transfusion.reaction.reported`, `donor-service.transfusion.reaction.reported` |
+| 8 | `transfusion.reaction.reported` | MS5 `transfusion-service` | MS3 | `lab-service.transfusion.reaction.reported` |
 
-Liste exhaustive des 11 files (chacune avec sa `.dlq`) :
+Liste exhaustive des 10 files (chacune avec sa `.dlq`) :
 
 ```text
 geo-service.donor.registered
@@ -70,8 +70,9 @@ donor-service.bag.rejected
 geo-service.stock.level.critical
 stock-service.transfusion.recorded
 lab-service.transfusion.reaction.reported
-donor-service.transfusion.reaction.reported
 ```
+
+MS1 ne consomme pas `transfusion.reaction.reported` (décision du 14/12, lot B4, justification au §4.8).
 
 MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne produit ni ne consomme plus aucun événement.
 
@@ -81,13 +82,18 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 
 ### 4.1 `donor.registered` et `donor.updated`
 
-- **Statut** : brouillon
+- **Statut** : **validé** (14/12/2026) ; consommé par MS7 ; produit par MS1 (lot B4).
 - **Producteur** : MS1 `donor-service`
-- **Déclencheur** : inscription d'un donneur (`donor.registered`) ; modification de son profil, notamment groupe sanguin, ville ou position (`donor.updated`).
+- **Déclencheurs** :
+  - `donor.registered` : inscription d'un donneur (`POST /donors`) ;
+  - `donor.updated` : changement de `bloodGroup`, `latitude`, `longitude` ou `keycloakUsername`. Un changement de ville, de nom, d'e-mail ou de CIN seul ne publie rien.
 - **Consommateurs et effet** :
   - MS7 `geo-service` — files `geo-service.donor.registered`, `geo-service.donor.updated` (et leurs `.dlq`) : création ou mise à jour de la copie de localisation du donneur (`DonorLocation`).
-- **Payload** : **proposition du consommateur MS7, à confirmer par MS1** (contrat [geo-service.md](geo-service.md) §7.2). État courant du donneur ; même payload pour `donor.registered`, `donor.updated` et `donor.eligibility.changed`.
-- **État côté MS7** (G-1, G-2) : consommateurs implémentés exactement sur ce payload, idempotents, vérifiés par publication manuelle ; la proposition reste **à confirmer par MS1** (aucun changement depuis la v1 du contrat MS7).
+- **Payload** : celui de MS7, adopté tel quel (contrat [geo-service.md](geo-service.md) §7.2). État courant et **complet** du donneur, `bloodGroup` compris ; même payload pour `donor.registered`, `donor.updated` et `donor.eligibility.changed`.
+- **`occurredAt`** : instant du changement dans MS1, précision milliseconde ; même valeur dans le payload et dans l'enveloppe. Ce n'est jamais le `collectedAt` d'un don.
+- **`nextEligibleDate`** : premier jour où le donneur peut redonner = le plus tardif entre la date issue du délai entre dons et la fin de l'ajournement en cours + 1 jour. `null` si aucune contrainte n'est connue, ou en cas d'ajournement permanent (`eligible` = `false`).
+- **État côté MS7** (G-1, G-2) : consommateurs implémentés exactement sur ce payload, idempotents, vérifiés par publication manuelle.
+- **Limites v1** : les données de démonstration de MS1 ne publient rien ; la suppression d'un donneur (`DELETE /donors/{id}`) ne publie rien non plus, MS7 garde donc sa copie.
 
 | Champ | Type | Obligatoire | Remarque |
 |---|---|---|---|
@@ -107,12 +113,12 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 
 ### 4.2 `donor.eligibility.changed`
 
-- **Statut** : brouillon
+- **Statut** : **validé** (14/12/2026) ; consommé par MS7 ; produit par MS1 (lot B4).
 - **Producteur** : MS1 `donor-service`
-- **Déclencheur** : changement d'éligibilité du donneur (don enregistré, ajournement, fin de délai ou d'ajournement).
+- **Déclencheur** : changement de `eligible` ou de `nextEligibleDate`, quelle qu'en soit la cause : don enregistré, ajournement saisi, poche rejetée, fin de délai ou d'ajournement. Les fins de délai et d'ajournement sont détectées par un contrôle périodique de MS1 (1 minute après le démarrage, puis toutes les heures).
 - **Consommateurs et effet** :
   - MS7 `geo-service` — file `geo-service.donor.eligibility.changed` (et sa `.dlq`) : le donneur entre dans les recherches d'urgence ou en sort.
-- **Payload** : **proposition du consommateur MS7, à confirmer par MS1** : même payload que §4.1 (état courant du donneur). Seule différence : `bloodGroup` est toléré absent (MS7 garde la valeur connue ; pour un donneur encore inconnu de MS7, l'événement est acquitté sans effet).
+- **Payload** : même payload et mêmes règles que §4.1 (`occurredAt`, `nextEligibleDate`). MS1 envoie toujours l'état complet, `bloodGroup` compris. MS7 tolère seulement son absence (il garde la valeur connue ; pour un donneur encore inconnu de MS7, l'événement est alors acquitté sans effet).
 
 ```json
 { "donorId": 1, "keycloakUsername": "donor1", "bloodGroup": "O_NEG",
@@ -122,15 +128,16 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 
 ### 4.3 `donation.collected`
 
-- **Statut** : implémenté par MS2 et consommé par MS3 (MS1 est intégré côté API, mais son consommateur RabbitMQ reste à implémenter).
+- **Statut** : implémenté par MS2, consommé par MS3 et par MS1 (lot B4).
 - **Producteur** : MS2 `collection-service`
 - **Déclencheur** : enregistrement d'un prélèvement (`POST /donations`) sur un rendez-vous confirmé.
 - **Consommateurs et effet** :
   - MS3 `lab-service` — file `lab-service.donation.collected` : création de l'analyse de la poche ;
-  - MS1 `donor-service` — file `donor-service.donation.collected` : mise à jour du dernier don et calcul de la prochaine date d'éligibilité.
+  - MS1 `donor-service` — file `donor-service.donation.collected` : `lastDonationDate` = date de `collectedAt` (`Africa/Tunis`) et date issue du délai entre dons = cette date + `damlink.donor.min-days-between-donations`, puis `donor.eligibility.changed` (§4.2). Un don plus ancien arrivé en retard ne fait jamais reculer ces dates.
 - **Enveloppe** : format commun de §1 (`eventId`, `type`, `version`, `occurredAt`, `source`, `payload`). Publication après commit par MS2.
 - **Payload** : `donationId` (long), `bagCode` (string `DL-AAAA-NNNNNN`, généré par MS2, [collection-service.md](collection-service.md) §2.2), `donorId` (long), `bloodGroup` (enum `BloodGroup`), `collectedAt` (Instant UTC). MS2 n'émet aucun autre champ ; champs inconnus ignorés par les consommateurs.
 - **Contrôle côté MS3** : les cinq champs et l'`eventId` sont obligatoires ; s'il en manque un, le message est refusé et finit en DLQ. Un `bagCode` déjà connu est ignoré (WARN).
+- **Contrôle côté MS1** : `eventId`, `donorId`, `bagCode` et `collectedAt` sont obligatoires, sinon DLQ. Donneur inconnu : WARN et acquittement. Le `bloodGroup` de l'événement n'est pas recopié sur le profil (WARN s'il est différent).
 
 ```json
 {"eventId":"8f0c3c1e-3e0b-4a5e-9f43-2a7d3f0f9a11","type":"donation.collected","version":1,"occurredAt":"2026-12-08T09:15:00Z","source":"collection-service","payload":{"donationId":42,"bagCode":"DL-2026-000042","donorId":7,"bloodGroup":"O_NEG","collectedAt":"2026-12-08T09:10:00Z"}}
@@ -145,7 +152,7 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
   - MS4 `stock-service` — file `stock-service.bag.qualified` : l'unité entre en stock avec sa date de péremption.
 - **Payload** : MS3 émet exactement `bagCode`, `donationId`, `bloodGroup` (groupe confirmé par le laboratoire), `productType` (toujours `RED_CELLS` en v1), `collectedAt`, `qualifiedAt` et `expiryDate`. Il n'émet pas `storageCenterId` : MS4 applique son centre par défaut.
 - **Péremption** : `expiryDate` = date de prélèvement (`Africa/Tunis`) + `damlink.lab.red-cells-shelf-life-days` (42 par défaut), qui doit rester égal à `damlink.stock.shelf-life-days.RED_CELLS` (MS4).
-- **Champs retirés (lot B5)** : `analysisId` et `donorId` ne sont plus émis. Ils ne figuraient pas dans le tableau ci-dessous et MS4, seul consommateur, les ignorait : la version reste `1`.
+- **Champs retirés (lot B5)** : `analysisId` et `donorId` ne sont plus émis. Ils n'ont jamais été contractuels (absents du tableau ci-dessous) et MS4, seul consommateur, les ignorait : la version reste `1` (décision confirmée par Amin le 14/12/2026).
 
 | Champ | Type | Obligatoire | Si absent (côté MS4) |
 |---|---|---|---|
@@ -165,12 +172,30 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 
 ### 4.5 `bag.rejected`
 
-- **Statut** : brouillon
+- **Statut** : **validé** (14/12/2026), aligné sur le producteur MS3 ; consommé par MS1 (lot B4).
 - **Producteur** : MS3 `lab-service`
-- **Déclencheur** : décision « rejetée » sur l'analyse d'une poche, avec motif.
+- **Déclencheur** : décision `REJECTED` sur l'analyse d'une poche, uniquement par `PATCH /analyses/{id}/decision`.
 - **Consommateurs et effet** :
-  - MS1 `donor-service` — file `donor-service.bag.rejected` : ajournement du donneur si le motif l'exige.
-- **Payload** : à définir par le producteur (phase 0).
+  - MS1 `donor-service` — file `donor-service.bag.rejected` : pour **tout** rejet, ajournement de précaution **non permanent** de `damlink.donor.rejected-bag-deferral-days` jours (180 par défaut) à partir de la date de `rejectedAt` (`Africa/Tunis`), puis `donor.eligibility.changed` (§4.2).
+- **Payload** (version 1) :
+
+| Champ | Type | Obligatoire | Description |
+|---|---|---|---|
+| `analysisId` | long | oui | analyse MS3 |
+| `bagCode` | string `DL-AAAA-NNNNNN` | oui | |
+| `donationId` | long | oui | don MS2 |
+| `donorId` | long | oui | donneur MS1 |
+| `reason` | string | oui | motif en texte libre, 500 caractères au plus |
+| `rejectedAt` | Instant UTC | oui | moment de la décision |
+
+```json
+{ "analysisId": 12, "bagCode": "DL-2026-001000", "donationId": 5, "donorId": 1,
+  "reason": "Test VHB positif", "rejectedAt": "2026-12-14T11:00:00Z" }
+```
+
+- **Contrôle côté MS1** : `eventId`, `donorId`, `bagCode`, `reason` et `rejectedAt` sont exigés, sinon DLQ. Donneur inconnu : WARN et acquittement.
+- **Limite v1** : le motif est un texte libre, sans marqueur codé. MS1 ne peut donc pas savoir si le motif exige un ajournement, ni lequel.
+- **Évolution proposée, à décider par Amin** : champ facultatif `positiveMarkers` émis par MS3 (ajout sans changement de version, §5).
 
 ### 4.6 `stock.level.critical`
 
@@ -234,14 +259,29 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 
 ### 4.8 `transfusion.reaction.reported`
 
-- **Statut** : produit par MS5 et consommé par MS3 (MS1 est intégré côté API, mais son consommateur RabbitMQ reste à implémenter).
+- **Statut** : **validé** (14/12/2026) ; produit par MS5 et consommé par MS3 seul.
 - **Producteur** : MS5 `transfusion-service`
 - **Déclencheur** : déclaration d'une réaction indésirable (`POST /transfusions/{id}/reactions`).
 - **Consommateurs et effet** :
-  - MS3 `lab-service` — file `lab-service.transfusion.reaction.reported` : réexamen de l'analyse de l'unité ;
-  - MS1 `donor-service` — file `donor-service.transfusion.reaction.reported` : évaluation d'un ajournement du donneur.
+  - MS3 `lab-service` — file `lab-service.transfusion.reaction.reported` : réexamen de l'analyse de l'unité.
+- **MS1 n'est pas consommateur** : un consommateur n'appelle aucun service et MS5 ne connaît pas le donneur ; l'événement ne permet donc pas à MS1 de retrouver la personne concernée. MS3, qui connaît la poche, reste consommateur.
+- **Limite v1** : l'ajournement du donneur après une réaction est saisi à la main par un agent (`POST /donors/{id}/deferrals`).
 - **Enveloppe** : format commun de §1, publiée après commit par MS5.
-- **Payload** : `reactionId`, `transfusionId`, `unitCode`, `hospitalId`, `severity`, `reactionType`. MS3 utilise `unitCode`, `severity` et `reactionType` pour cibler l'analyse à réexaminer.
+- **Payload** (version 1) : MS3 retrouve l'analyse par `unitCode` et reprend `severity` dans le motif de réexamen.
+
+| Champ | Type | Valeurs |
+|---|---|---|
+| `reactionId` | long | |
+| `transfusionId` | long | |
+| `unitCode` | string `DL-AAAA-NNNNNN` | |
+| `hospitalId` | long | |
+| `severity` | string | `MILD`, `MODERATE`, `SEVERE`, `LIFE_THREATENING` |
+| `reactionType` | string | `FEBRILE`, `ALLERGIC`, `HEMOLYTIC`, `TACO`, `TRALI`, `OTHER` |
+
+```json
+{ "reactionId": 7, "transfusionId": 15, "unitCode": "DL-2026-900003", "hospitalId": 1,
+  "severity": "MODERATE", "reactionType": "FEBRILE" }
+```
 
 ---
 
@@ -258,3 +298,4 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 | 2026-12-09 | 0.1 | Amin | création du catalogue (I-0), payloads à définir par les producteurs |
 | 2026-12-09 | 0.2 | Amin | 09/12 : order.delivered et complaint.unit.reported supprimés (MS6 retiré du périmètre), 8 événements ; consommateur MS6 de `donation.collected` retiré (11 files) ; payload de `stock.level.critical` (S-0 MS4) ; propositions MS4 pour `bag.qualified` et `transfusion.recorded` |
 | 2026-12-14 | 0.3 | Amin | 14/12, lot B5 : `donation.collected` (§1, §4.3) sans `siteId` ni `campaignId`, champs obligatoires côté MS3 ; `bag.qualified` (§4.4) : `productType` et `expiryDate` émis, `analysisId` et `donorId` retirés, `storageCenterId` non émis ; payloads en version 1 |
+| 2026-12-14 | 0.4 | Amin | 14/12, lot B4 : payloads `donor.*` de MS7 adoptés, déclencheurs, `occurredAt` et `nextEligibleDate` définis (§4.1, §4.2) ; effets et contrôles de MS1 (§4.3, §4.5) ; payloads typés de `bag.rejected` et `transfusion.reaction.reported` (§4.5, §4.8) ; MS1 retiré des consommateurs de la réaction (10 files) ; retrait de `analysisId` et `donorId` de `bag.qualified` confirmé sans version 2, ces champs n'ayant jamais été contractuels |

@@ -1,5 +1,6 @@
 package com.damlink.collection;
 
+import java.time.Year;
 import com.damlink.collection.dto.*;
 import com.damlink.collection.enums.AppointmentStatus;
 import com.damlink.collection.enums.BloodGroup;
@@ -172,7 +173,7 @@ class CollectionServiceIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(donationReq)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.bagCode").isNotEmpty())
+                .andExpect(jsonPath("$.bagCode").value(org.hamcrest.Matchers.matchesPattern("^DL-" + Year.now(java.time.ZoneId.of("Africa/Tunis")) + "-\\d{6}$")))
                 .andExpect(jsonPath("$.donorId").value(1))
                 .andExpect(jsonPath("$.volumeMl").value(450));
 

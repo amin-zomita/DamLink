@@ -15,8 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.util.UUID;
+import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +24,7 @@ public class DonationService {
     private final DonationRepository donationRepository;
     private final AppointmentRepository appointmentRepository;
     private final CollectionEventPublisher eventPublisher;
+    private final BagCodeGenerator bagCodeGenerator;
 
     @Transactional
     public DonationResponse recordDonation(CreateDonationRequest request) {
@@ -46,16 +46,17 @@ public class DonationService {
         }
 
         Slot slot = appointment.getSlot();
-        String bagCode = "BAG-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        Instant collectedAt = Instant.now();
 
         Donation donation = Donation.builder()
-                .bagCode(bagCode)
+                .bagCode(bagCodeGenerator.next(collectedAt))
                 .appointment(appointment)
                 .donorId(appointment.getDonorId())
                 .siteId(slot.getSite().getId())
                 .campaignId(slot.getCampaign() != null ? slot.getCampaign().getId() : null)
                 .bloodGroup(request.bloodGroup())
                 .volumeMl(request.volumeMl())
+                .collectedAt(collectedAt)
                 .build();
 
         Donation saved = donationRepository.save(donation);

@@ -1,5 +1,6 @@
 package com.damlink.lab.messaging.consumer;
 
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import com.damlink.lab.config.RabbitMQConfig;
 import com.damlink.lab.domain.ProcessedEvent;
 import com.damlink.lab.messaging.event.DonationCollectedPayload;
@@ -31,11 +32,25 @@ public class DonationCollectedConsumer {
     @RabbitListener(queues = RabbitMQConfig.Q_DONATION_COLLECTED)
     @Transactional
     public void onDonationCollected(EventEnvelope<DonationCollectedPayload> event) {
+        if (event == null || event.eventId() == null) {
+            throw new AmqpRejectAndDontRequeueException("donation.collected refusé : enveloppe sans eventId");
+        }
         if (processedEvents.existsById(event.eventId())) {
             log.info("Événement {} déjà traité, ignoré", event.eventId());
             return;
         }
+        validate(event);
         analysisService.createFromEvent(event.payload());
         processedEvents.save(new ProcessedEvent(event.eventId(), event.type(), Instant.now()));
+    }
+
+    /** Payload incomplet : refusé sans effet, le message finit en DLQ (après les tentatives configurées). */
+    private static void validate(EventEnvelope<DonationCollectedPayload> event) {
+        DonationCollectedPayload p = event.payload();
+        if (p == null || p.bagCode() == null || p.bagCode().isBlank() || p.donationId() == null
+                || p.donorId() == null || p.bloodGroup() == null || p.collectedAt() == null) {
+            throw new AmqpRejectAndDontRequeueException("donation.collected " + event.eventId()
+                    + " refusé : champ obligatoire absent " + p);
+        }
     }
 }

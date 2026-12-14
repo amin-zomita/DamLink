@@ -1,5 +1,6 @@
 package com.damlink.lab.controller;
 
+import java.time.Instant;
 import com.damlink.lab.domain.Analysis;
 import com.damlink.lab.domain.BloodGroup;
 import com.damlink.lab.repository.AnalysisRepository;
@@ -42,7 +43,8 @@ class AnalysisControllerTest {
     @BeforeEach
     void setUp() {
         repository.deleteAll();
-        analysisId = repository.save(new Analysis("DL-T-1", 1L, 1L, BloodGroup.O_NEG)).getId();
+        analysisId = repository.save(new Analysis("DL-2026-000051", 1L, 1L, BloodGroup.O_NEG,
+                Instant.parse("2026-12-08T09:10:00Z"))).getId();
     }
 
     private static RequestPostProcessor as(String role) {
@@ -86,7 +88,7 @@ class AnalysisControllerTest {
         mvc.perform(get("/api/v1/analyses").param("status", "PENDING").with(as("LAB_TECHNICIAN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
-                .andExpect(jsonPath("$.content[0].bagCode").value("DL-T-1"));
+                .andExpect(jsonPath("$.content[0].bagCode").value("DL-2026-000051"));
         mvc.perform(get("/api/v1/analyses").param("status", "QUALIFIED").with(as("LAB_TECHNICIAN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(0));
@@ -111,7 +113,7 @@ class AnalysisControllerTest {
     @Test
     void create_valid_returns201WithLocation() throws Exception {
         mvc.perform(post("/api/v1/analyses").with(as("LAB_TECHNICIAN")).contentType(APPLICATION_JSON)
-                .content("{\"bagCode\":\"DL-T-2\",\"donationId\":2,\"donorId\":2,\"bloodGroup\":\"A_POS\"}"))
+                .content("{\"bagCode\":\"DL-2026-000052\",\"donationId\":2,\"donorId\":2,\"bloodGroup\":\"A_POS\",\"collectedAt\":\"2026-12-08T09:10:00Z\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.status").value("PENDING"));
@@ -120,7 +122,7 @@ class AnalysisControllerTest {
     @Test
     void create_duplicateBag_returns409() throws Exception {
         mvc.perform(post("/api/v1/analyses").with(as("ADMIN")).contentType(APPLICATION_JSON)
-                .content("{\"bagCode\":\"DL-T-1\",\"donationId\":2,\"donorId\":2,\"bloodGroup\":\"A_POS\"}"))
+                .content("{\"bagCode\":\"DL-2026-000051\",\"donationId\":2,\"donorId\":2,\"bloodGroup\":\"A_POS\",\"collectedAt\":\"2026-12-08T09:10:00Z\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("BAG_ALREADY_ANALYSED"));
     }
@@ -131,6 +133,26 @@ class AnalysisControllerTest {
                 .content("{\"bagCode\":\"\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void create_withoutCollectedAt_returns400() throws Exception {
+        mvc.perform(post("/api/v1/analyses").with(as("LAB_TECHNICIAN")).contentType(APPLICATION_JSON)
+                .content("{\"bagCode\":\"DL-2026-000053\",\"donationId\":2,\"donorId\":2,\"bloodGroup\":\"A_POS\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.startsWith("collectedAt")));
+    }
+
+    @Test
+    void create_withFutureCollectedAtOrWrongBagCode_returns400() throws Exception {
+        for (String body : new String[]{
+                "{\"bagCode\":\"DL-2026-000053\",\"donationId\":2,\"donorId\":2,\"bloodGroup\":\"A_POS\",\"collectedAt\":\"2999-01-01T00:00:00Z\"}",
+                "{\"bagCode\":\"BAG-2026-D88BE918\",\"donationId\":2,\"donorId\":2,\"bloodGroup\":\"A_POS\",\"collectedAt\":\"2026-12-08T09:10:00Z\"}"}) {
+            mvc.perform(post("/api/v1/analyses").with(as("LAB_TECHNICIAN")).contentType(APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
     }
 
     // ---------- résultats ----------

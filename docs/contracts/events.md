@@ -26,7 +26,7 @@ Tous les messages publiés sur le bus ont la même enveloppe (guide §12.2, reco
   "version": 1,
   "occurredAt": "2026-12-08T09:15:00Z",
   "source": "collection-service",
-  "payload": { "donationId": 42, "bagCode": "DL-2026-000042", "donorId": 7, "siteId": 3, "campaignId": 2, "bloodGroup": "O_NEG", "collectedAt": "2026-12-08T09:10:00Z" }
+  "payload": { "donationId": 42, "bagCode": "DL-2026-000042", "donorId": 7, "bloodGroup": "O_NEG", "collectedAt": "2026-12-08T09:10:00Z" }
 }
 ```
 
@@ -129,7 +129,8 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
   - MS3 `lab-service` — file `lab-service.donation.collected` : création de l'analyse de la poche ;
   - MS1 `donor-service` — file `donor-service.donation.collected` : mise à jour du dernier don et calcul de la prochaine date d'éligibilité.
 - **Enveloppe** : format commun de §1 (`eventId`, `type`, `version`, `occurredAt`, `source`, `payload`). Publication après commit par MS2.
-- **Payload** (champs utilisés par MS3) : `donationId` (long), `bagCode` (string), `donorId` (long), `bloodGroup` (enum `BloodGroup`), `collectedAt` (Instant UTC). Champs inconnus ignorés par les consommateurs.
+- **Payload** : `donationId` (long), `bagCode` (string `DL-AAAA-NNNNNN`, généré par MS2, [collection-service.md](collection-service.md) §2.2), `donorId` (long), `bloodGroup` (enum `BloodGroup`), `collectedAt` (Instant UTC). MS2 n'émet aucun autre champ ; champs inconnus ignorés par les consommateurs.
+- **Contrôle côté MS3** : les cinq champs et l'`eventId` sont obligatoires ; s'il en manque un, le message est refusé et finit en DLQ. Un `bagCode` déjà connu est ignoré (WARN).
 
 ```json
 {"eventId":"8f0c3c1e-3e0b-4a5e-9f43-2a7d3f0f9a11","type":"donation.collected","version":1,"occurredAt":"2026-12-08T09:15:00Z","source":"collection-service","payload":{"donationId":42,"bagCode":"DL-2026-000042","donorId":7,"bloodGroup":"O_NEG","collectedAt":"2026-12-08T09:10:00Z"}}
@@ -142,7 +143,9 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 - **Déclencheur** : décision « qualifiée » sur l'analyse d'une poche (`PATCH /analyses/{id}/decision`).
 - **Consommateurs et effet** :
   - MS4 `stock-service` — file `stock-service.bag.qualified` : l'unité entre en stock avec sa date de péremption.
-- **Payload** : `bagCode`, `donationId`, `bloodGroup`, `collectedAt`, `qualifiedAt` sont émis par MS3 et obligatoires pour MS4. `productType`, `expiryDate` et `storageCenterId` sont optionnels ; MS4 applique ses valeurs par défaut. `analysisId` et `donorId` transmis par MS3 sont des champs supplémentaires ignorés par MS4.
+- **Payload** : MS3 émet exactement `bagCode`, `donationId`, `bloodGroup` (groupe confirmé par le laboratoire), `productType` (toujours `RED_CELLS` en v1), `collectedAt`, `qualifiedAt` et `expiryDate`. Il n'émet pas `storageCenterId` : MS4 applique son centre par défaut.
+- **Péremption** : `expiryDate` = date de prélèvement (`Africa/Tunis`) + `damlink.lab.red-cells-shelf-life-days` (42 par défaut), qui doit rester égal à `damlink.stock.shelf-life-days.RED_CELLS` (MS4).
+- **Champs retirés (lot B5)** : `analysisId` et `donorId` ne sont plus émis. Ils ne figuraient pas dans le tableau ci-dessous et MS4, seul consommateur, les ignorait : la version reste `1`.
 
 | Champ | Type | Obligatoire | Si absent (côté MS4) |
 |---|---|---|---|
@@ -157,7 +160,7 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 
 ```json
 { "bagCode": "DL-2026-000042", "donationId": 42, "bloodGroup": "O_NEG", "productType": "RED_CELLS",
-  "collectedAt": "2026-12-08T09:10:00Z", "qualifiedAt": "2026-12-09T11:00:00Z", "expiryDate": "2027-01-19", "storageCenterId": 1 }
+  "collectedAt": "2026-12-08T09:10:00Z", "qualifiedAt": "2026-12-09T11:00:00Z", "expiryDate": "2027-01-19" }
 ```
 
 ### 4.5 `bag.rejected`
@@ -254,3 +257,4 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 |---|---|---|---|
 | 2026-12-09 | 0.1 | Amin | création du catalogue (I-0), payloads à définir par les producteurs |
 | 2026-12-09 | 0.2 | Amin | 09/12 : order.delivered et complaint.unit.reported supprimés (MS6 retiré du périmètre), 8 événements ; consommateur MS6 de `donation.collected` retiré (11 files) ; payload de `stock.level.critical` (S-0 MS4) ; propositions MS4 pour `bag.qualified` et `transfusion.recorded` |
+| 2026-12-14 | 0.3 | Amin | 14/12, lot B5 : `donation.collected` (§1, §4.3) sans `siteId` ni `campaignId`, champs obligatoires côté MS3 ; `bag.qualified` (§4.4) : `productType` et `expiryDate` émis, `analysisId` et `donorId` retirés, `storageCenterId` non émis ; payloads en version 1 |

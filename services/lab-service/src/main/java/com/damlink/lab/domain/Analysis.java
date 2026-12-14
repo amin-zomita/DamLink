@@ -58,7 +58,8 @@ public class Analysis {
 
     private Instant decidedAt;
 
-    /** Date du prélèvement, transmise à MS4 pour calculer la péremption (peut être absente). */
+    /** Date du prélèvement, obligatoire : transmise à MS4 avec la péremption (bag.qualified). */
+    @Column(nullable = false)
     private Instant collectedAt;
 
     /** Posé quand une réaction transfusionnelle est signalée : l'analyse est à réexaminer. */
@@ -76,11 +77,13 @@ public class Analysis {
     protected Analysis() {
     }
 
-    public Analysis(String bagCode, Long donationId, Long donorId, BloodGroup declaredBloodGroup) {
+    public Analysis(String bagCode, Long donationId, Long donorId, BloodGroup declaredBloodGroup,
+                    Instant collectedAt) {
         this.bagCode = bagCode;
         this.donationId = donationId;
         this.donorId = donorId;
         this.declaredBloodGroup = declaredBloodGroup;
+        this.collectedAt = collectedAt;
     }
 
     public boolean isDecided() {
@@ -107,10 +110,6 @@ public class Analysis {
         this.status = AnalysisStatus.REJECTED;
         this.rejectionReason = reason;
         this.decidedAt = Instant.now();
-    }
-
-    public void setCollectedAt(Instant collectedAt) {
-        this.collectedAt = collectedAt;
     }
 
     public void requestReview(String reason) {

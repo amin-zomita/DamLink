@@ -1,5 +1,10 @@
 package com.damlink.lab.service;
 
+import com.damlink.lab.config.LabProperties;
+import com.damlink.lab.domain.ProductType;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import com.damlink.lab.domain.Analysis;
 import com.damlink.lab.domain.AnalysisStatus;
 import com.damlink.lab.domain.TestResult;
@@ -31,12 +36,16 @@ public class AnalysisService {
 
     private static final Logger log = LoggerFactory.getLogger(AnalysisService.class);
 
+    private static final ZoneId ZONE = ZoneId.of("Africa/Tunis");
+
     private final AnalysisRepository repository;
     private final EventPublisher events;
+    private final LabProperties properties;
 
-    public AnalysisService(AnalysisRepository repository, EventPublisher events) {
+    public AnalysisService(AnalysisRepository repository, EventPublisher events, LabProperties properties) {
         this.repository = repository;
         this.events = events;
+        this.properties = properties;
     }
 
     @Transactional(readOnly = true)
@@ -56,8 +65,8 @@ public class AnalysisService {
             throw new BusinessRuleException("BAG_ALREADY_ANALYSED",
                     "Une analyse existe déjà pour la poche " + request.bagCode());
         }
-        Analysis analysis = new Analysis(request.bagCode(), request.donationId(), request.donorId(), request.bloodGroup());
-        analysis.setCollectedAt(request.collectedAt());
+        Analysis analysis = new Analysis(request.bagCode(), request.donationId(), request.donorId(), request.bloodGroup(),
+                request.collectedAt());
         Analysis saved = repository.save(analysis);
         log.info("Analyse créée pour la poche {}", saved.getBagCode());
         return AnalysisMapper.toResponse(saved);
@@ -67,11 +76,12 @@ public class AnalysisService {
     @Transactional
     public void createFromEvent(DonationCollectedPayload payload) {
         if (repository.existsByBagCode(payload.bagCode())) {
-            log.info("Analyse déjà existante pour la poche {}, événement ignoré", payload.bagCode());
+            log.warn("Analyse déjà existante pour la poche {}, événement du don {} ignoré", payload.bagCode(),
+                    payload.donationId());
             return;
         }
-        Analysis analysis = new Analysis(payload.bagCode(), payload.donationId(), payload.donorId(), payload.bloodGroup());
-        analysis.setCollectedAt(payload.collectedAt());
+        Analysis analysis = new Analysis(payload.bagCode(), payload.donationId(), payload.donorId(), payload.bloodGroup(),
+                payload.collectedAt());
         repository.save(analysis);
         log.info("Analyse créée depuis donation.collected pour la poche {}", payload.bagCode());
     }
@@ -113,6 +123,11 @@ public class AnalysisService {
                 throw new BusinessRuleException("POSITIVE_RESULT",
                         "Impossible de qualifier une poche dont un test est positif");
             }
+            // Analyse antérieure au lot B5 : sans date de prélèvement, MS4 refuserait bag.qualified.
+            if (analysis.getCollectedAt() == null) {
+                throw new BusinessRuleException("COLLECTED_AT_MISSING",
+                        "Impossible de qualifier : la date de prélèvement de la poche est inconnue");
+            }
             analysis.qualify();
         } else {
             analysis.reject(request.reason().trim());
@@ -127,13 +142,19 @@ public class AnalysisService {
     private void publishDecision(Analysis a) {
         if (a.getStatus() == AnalysisStatus.QUALIFIED) {
             events.publish(EventEnvelope.of(EventTypes.BAG_QUALIFIED,
-                    new BagQualifiedPayload(a.getId(), a.getBagCode(), a.getDonationId(), a.getDonorId(),
-                            a.getConfirmedBloodGroup(), a.getCollectedAt(), a.getDecidedAt())));
+                    new BagQualifiedPayload(a.getBagCode(), a.getDonationId(), a.getConfirmedBloodGroup(),
+                            ProductType.RED_CELLS, a.getCollectedAt(), a.getDecidedAt(),
+                            expiryDate(a.getCollectedAt()), null)));
         } else {
             events.publish(EventEnvelope.of(EventTypes.BAG_REJECTED,
                     new BagRejectedPayload(a.getId(), a.getBagCode(), a.getDonationId(), a.getDonorId(),
                             a.getRejectionReason(), a.getDecidedAt())));
         }
+    }
+
+    /** Même calcul que MS4 : date du prélèvement (Africa/Tunis) + durée de conservation. */
+    private LocalDate expiryDate(Instant collectedAt) {
+        return LocalDate.ofInstant(collectedAt, ZONE).plusDays(properties.redCellsShelfLifeDays());
     }
 
     private Analysis find(Long id) {

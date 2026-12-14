@@ -35,9 +35,28 @@ Les autres services (sites, campagnes, donneurs, positions…) complètent ce ta
 
 | Objet | Format | Exemple | Service |
 |---|---|---|---|
-| Poche / unité | `DL-AAAA-NNNNNN` (année, 6 chiffres) | `DL-2026-000001` | MS2 (création), repris par MS3, MS4, MS5 ; plage `DL-2026-9000xx` réservée aux unités de démo de MS4 (contrat stock-service §10) |
+| Poche / unité | `DL-AAAA-NNNNNN` (année, 6 chiffres) | `DL-2026-000001` | MS2 (création, [collection-service.md](collection-service.md) §2.2), repris par MS3, MS4, MS5 ; plages ci-dessous |
 | Réclamation | `REC-AAAA-NNNN` (année, 4 chiffres) | `REC-2026-0001` | MS6 `quality-service` |
 | _autres codes_ | à déclarer ici par leur service | | |
+
+Plages de numéros des codes de poche :
+
+| Numéros | Usage |
+|---|---|
+| `000001`–`000999` | réservés : analyses de démo de MS3 (`000001` à `000004`) et exemples des contrats |
+| `001000`–`899999` | codes générés par MS2 |
+| `900000`–`999999` | jamais générés par MS2 ; `9000xx` = unités de démo de MS4 (contrat stock-service §10) |
+
+Analyses de démo de MS3 (`collectedAt` = premier démarrage − 2 jours, pour que la péremption reste valable le jour de la démonstration) :
+
+| Code | Don | Donneur | Groupe | État |
+|---|---|---|---|---|
+| `DL-2026-000001` | 1 | 1 | O_NEG | `PENDING`, sans résultats |
+| `DL-2026-000002` | 2 | 2 | A_POS | `PENDING`, résultats négatifs saisis, prête à être décidée |
+| `DL-2026-000003` | 3 | 3 | B_POS | `QUALIFIED` |
+| `DL-2026-000004` | 4 | 4 | AB_NEG | `REJECTED` (test VHB positif) |
+
+Réinitialiser les bases de MS2, MS3 et MS4 **ensemble** : si seule celle de MS2 est réinitialisée, la numérotation repart à `001000` et MS3 ignore les codes qu'il connaît déjà (WARN dans le journal).
 
 ## 4. Lien avec Keycloak
 
@@ -63,3 +82,4 @@ Aucun mot de passe ici : voir [keycloak/README.md](../../keycloak/README.md) (se
 | 2026-12-09 | 0.2 | Amin | I-3 : realm scripté, claim `hospital_id` numérique, lien vers le README Keycloak |
 | 2026-12-09 | 0.3 | Amin | S-0 MS4 : centres 1 « CNTS Tunis » et 2 « CRTS Sfax » avec coordonnées ; l'alerte O_NEG de la démo est vue par `donor1` (O_NEG, près de Tunis), pas par `donor2` (A_POS) |
 | 2026-12-13 | 0.4 | Amin | B1 : rattachement par `preferred_username` validé et appliqué dans MS1 |
+| 2026-12-14 | 0.5 | Amin | 14/12, lot B5 : plages de numéros des codes de poche, analyses de démo de MS3, réinitialisation conjointe de MS2, MS3 et MS4 |

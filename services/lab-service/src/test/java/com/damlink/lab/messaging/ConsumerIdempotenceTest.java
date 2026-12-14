@@ -1,5 +1,6 @@
 package com.damlink.lab.messaging;
 
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import com.damlink.lab.domain.BloodGroup;
 import com.damlink.lab.domain.ProcessedEvent;
 import com.damlink.lab.messaging.consumer.DonationCollectedConsumer;
@@ -17,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -54,6 +56,19 @@ class ConsumerIdempotenceTest {
 
         verify(analysisService, times(1)).createFromEvent(event.payload());
         verify(processedEvents, times(1)).save(any(ProcessedEvent.class));
+    }
+
+    @Test
+    void donationCollected_withoutCollectedAt_goesToDlqWithoutEffect() {
+        var consumer = new DonationCollectedConsumer(processedEvents, analysisService);
+        var event = EventEnvelope.of(EventTypes.DONATION_COLLECTED,
+                new DonationCollectedPayload(1L, "DL-1", 2L, BloodGroup.O_NEG, null));
+
+        assertThatThrownBy(() -> consumer.onDonationCollected(event))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+
+        verify(analysisService, never()).createFromEvent(any());
+        verify(processedEvents, never()).save(any());
     }
 
     @Test

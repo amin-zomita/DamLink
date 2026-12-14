@@ -19,7 +19,8 @@ public class Donation {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, length = 32)
+    /** DL-AAAA-NNNNNN, généré par BagCodeGenerator. 20 caractères au plus, comme dans MS4. */
+    @Column(nullable = false, unique = true, length = 20)
     private String bagCode;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)

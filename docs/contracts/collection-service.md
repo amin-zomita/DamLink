@@ -52,6 +52,19 @@ Un rendez-vous `PENDING_VERIFICATION` sans `donorId` ne peut pas passer à `CONF
 
 Un autre donneur reçoit **403** sur `GET /appointments/{id}` d'un rendez-vous qui n'est pas le sien, et ne le voit pas dans `GET /appointments/me`.
 
+### 2.2 Code de poche (`bagCode`, lot B5)
+
+MS2 génère le code au prélèvement (`POST /donations`) ; MS3, MS4 et MS5 le reprennent tel quel. Format : `DL-AAAA-NNNNNN`.
+
+- `AAAA` : année du prélèvement (fuseau `Africa/Tunis`).
+- `NNNNNN` : numéro issu de la séquence de base `bag_code_seq`, de `001000` à `899999`. Il ne repart pas à zéro au changement d'année ; des trous sont possibles après un rollback.
+- Au-delà de `899999` : **409** `BAG_CODE_RANGE_EXHAUSTED`, aucun prélèvement enregistré.
+- Colonne `donations.bag_code` unique et non nulle, 20 caractères au plus.
+
+Les plages réservées sont décrites dans [demo-data.md](demo-data.md) §3.
+
+**Limite** : réinitialiser la base H2 de MS2 sans celles de MS3 et MS4 fait repartir la numérotation à `001000`. MS3 ignore alors les codes qu'il connaît déjà (WARN dans le journal) et aucune analyse n'est créée pour ces prélèvements. Réinitialiser les trois bases ensemble.
+
 ---
 
 ## 3. DTOs & Exemples JSON
@@ -65,6 +78,44 @@ Un autre donneur reçoit **403** sur `GET /appointments/{id}` d'un rendez-vous q
   "startDate": "2026-12-10",
   "endDate": "2026-12-20"
 }
+```
+
+### `POST /api/v1/donations`
+**Requête (`CreateDonationRequest`) :**
+```json
+{ "appointmentId": 1, "bloodGroup": "O_NEG", "volumeMl": 450 }
+```
+
+**Réponse `201` (`DonationResponse`)** — `campaignId` vaut `null` si le créneau n'est rattaché à aucune campagne :
+```json
+{
+  "id": 1,
+  "bagCode": "DL-2026-001000",
+  "appointmentId": 1,
+  "donorId": 1,
+  "siteId": 1,
+  "campaignId": null,
+  "bloodGroup": "O_NEG",
+  "volumeMl": 450,
+  "collectedAt": "2026-12-14T09:10:00Z"
+}
+```
+
+---
+
+## 4. Événement publié
+
+`donation.collected`, publié après commit de `POST /donations` (enveloppe et détail : [events.md](events.md) §1 et §4.3).
+
+| Champ du payload | Type |
+|---|---|
+| `donationId` | long |
+| `bagCode` | string `DL-AAAA-NNNNNN` |
+| `donorId` | long |
+| `bloodGroup` | string (`BloodGroup`) |
+| `collectedAt` | Instant UTC |
+
+`siteId` et `campaignId` ne sont pas émis.
 
 ---
 
@@ -72,5 +123,6 @@ Un autre donneur reçoit **403** sur `GET /appointments/{id}` d'un rendez-vous q
 
 | Date | Changement |
 |---|---|
+| 14/12/2026 | Lot B5 : code de poche `DL-AAAA-NNNNNN` généré par MS2 (§2.2), exemple de `POST /donations`, événement `donation.collected` (§4) |
 | 13/12/2026 | Lot B2 (étape 0) : décisions B1 validées (pas de `REFUSED`, limite v1 de `PENDING_VERIFICATION`) |
 | 13/12/2026 | Lot B1 : `donorId` obtenu via MS1 `/donors/me/eligibility` (plus de hash du `sub`), suppression de `serviceAvailable`, tableau des résultats, propriété par `sub`, `DONOR_ID_UNRESOLVED` |

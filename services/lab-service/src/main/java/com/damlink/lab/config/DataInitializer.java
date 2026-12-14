@@ -1,5 +1,7 @@
 package com.damlink.lab.config;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import com.damlink.lab.domain.Analysis;
 import com.damlink.lab.domain.BloodGroup;
 import com.damlink.lab.domain.TestOutcome;
@@ -31,24 +33,27 @@ public class DataInitializer implements CommandLineRunner {
         if (repository.count() > 0) {
             return;
         }
+        // Prélevées il y a 2 jours : péremption toujours valable le jour de la démonstration.
+        Instant collectedAt = Instant.now().minus(2, ChronoUnit.DAYS);
+
         // 1 : en attente, sans résultats
-        repository.save(new Analysis("DL-2026-000001", 1L, 1L, BloodGroup.O_NEG));
+        repository.save(new Analysis("DL-2026-000001", 1L, 1L, BloodGroup.O_NEG, collectedAt));
 
         // 2 : en attente, résultats saisis, prête à être décidée
-        Analysis ready = new Analysis("DL-2026-000002", 2L, 2L, BloodGroup.A_POS);
+        Analysis ready = new Analysis("DL-2026-000002", 2L, 2L, BloodGroup.A_POS, collectedAt);
         ready.recordResults(new TestResult(TestOutcome.NEGATIVE, TestOutcome.NEGATIVE, TestOutcome.NEGATIVE,
                 TestOutcome.NEGATIVE, new BigDecimal("14.2")), BloodGroup.A_POS);
         repository.save(ready);
 
         // 3 : déjà qualifiée
-        Analysis qualified = new Analysis("DL-2026-000003", 3L, 3L, BloodGroup.B_POS);
+        Analysis qualified = new Analysis("DL-2026-000003", 3L, 3L, BloodGroup.B_POS, collectedAt);
         qualified.recordResults(new TestResult(TestOutcome.NEGATIVE, TestOutcome.NEGATIVE, TestOutcome.NEGATIVE,
                 TestOutcome.NEGATIVE, new BigDecimal("13.5")), BloodGroup.B_POS);
         qualified.qualify();
         repository.save(qualified);
 
         // 4 : rejetée (test positif)
-        Analysis rejected = new Analysis("DL-2026-000004", 4L, 4L, BloodGroup.AB_NEG);
+        Analysis rejected = new Analysis("DL-2026-000004", 4L, 4L, BloodGroup.AB_NEG, collectedAt);
         rejected.recordResults(new TestResult(TestOutcome.NEGATIVE, TestOutcome.POSITIVE, TestOutcome.NEGATIVE,
                 TestOutcome.NEGATIVE, new BigDecimal("12.8")), BloodGroup.AB_NEG);
         rejected.reject("Test VHB positif");

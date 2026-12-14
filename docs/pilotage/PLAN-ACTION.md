@@ -17,7 +17,7 @@
 | B2 | MS5 ↔ MS4 (transfusion, hôpitaux) | B4, B5, M4 | — | validé |
 | B3 | Routage Gateway | M2, M3 (+ m8 route MS6 si décidé) | — | validé |
 | B4 | Événements MS1 | M1 | B1 | à faire |
-| B5 | Données d'analyse et codes de poche | M6, M8 | — | à faire |
+| B5 | Données d'analyse et codes de poche | M6, M8 | — | validé |
 | B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | à faire |
 | B7 | Documentation, mineurs, cosmétiques | M9, m1..m12, c1..c4 | B1 à B6 | à faire |
 | B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | à faire |
@@ -166,6 +166,7 @@ Bases de démo **propres** : nouvelles bases H2 dans `services/<svc>/data/` et b
 | `clean test` des 10 projets (tableau projet / tests / échecs) | supervisor (délégation possible) |
 | Activer `damlink.stock.hospital-verification.enabled=true` dans `config-repo/stock-service.properties` (décision du 14/12, **modification autorisée par ce lot**) | supervisor |
 | Scénario §19.3 étapes 1 à 7 via la Gateway, sans contournement, avec RabbitMQ et DLQ vides | integration-tester |
+| Réinitialiser ensemble les bases de MS2, MS3, MS4 et MS5 (numérotation des poches et transfusions cohérentes) | supervisor, après accord d'Amin |
 | Mise à jour de README, PROJECT_STATUS et ETAT-PROJET | docs-keeper |
 
 **Validation fonctionnelle** :

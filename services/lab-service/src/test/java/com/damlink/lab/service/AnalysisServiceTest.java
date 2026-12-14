@@ -1,5 +1,8 @@
 package com.damlink.lab.service;
 
+import com.damlink.lab.config.LabProperties;
+import com.damlink.lab.domain.ProductType;
+import java.time.LocalDate;
 import com.damlink.lab.domain.Analysis;
 import com.damlink.lab.domain.AnalysisStatus;
 import com.damlink.lab.domain.BloodGroup;
@@ -42,6 +45,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AnalysisServiceTest {
 
+    private static final Instant COLLECTED_AT = Instant.parse("2026-12-08T09:10:00Z");
+
     @Mock
     AnalysisRepository repository;
 
@@ -55,7 +60,7 @@ class AnalysisServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AnalysisService(repository, events);
+        service = new AnalysisService(repository, events, new LabProperties(42));
     }
 
     private static ResultsRequest negativeResults() {
@@ -64,7 +69,7 @@ class AnalysisServiceTest {
     }
 
     private Analysis pending() {
-        Analysis a = new Analysis("DL-1", 1L, 1L, BloodGroup.O_NEG);
+        Analysis a = new Analysis("DL-1", 1L, 1L, BloodGroup.O_NEG, COLLECTED_AT);
         when(repository.findById(1L)).thenReturn(Optional.of(a));
         lenient().when(repository.save(any(Analysis.class))).thenAnswer(i -> i.getArgument(0));
         return a;
@@ -75,7 +80,7 @@ class AnalysisServiceTest {
         when(repository.existsByBagCode("DL-1")).thenReturn(false);
         when(repository.save(any(Analysis.class))).thenAnswer(i -> i.getArgument(0));
 
-        AnalysisResponse response = service.create(new CreateAnalysisRequest("DL-1", 1L, 1L, BloodGroup.O_NEG, null));
+        AnalysisResponse response = service.create(new CreateAnalysisRequest("DL-1", 1L, 1L, BloodGroup.O_NEG, COLLECTED_AT));
 
         assertThat(response.status()).isEqualTo(AnalysisStatus.PENDING);
         assertThat(response.results()).isNull();
@@ -85,7 +90,7 @@ class AnalysisServiceTest {
     void create_duplicateBag_throws409Rule() {
         when(repository.existsByBagCode("DL-1")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(new CreateAnalysisRequest("DL-1", 1L, 1L, BloodGroup.O_NEG, null)))
+        assertThatThrownBy(() -> service.create(new CreateAnalysisRequest("DL-1", 1L, 1L, BloodGroup.O_NEG, COLLECTED_AT)))
                 .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.getCode()).isEqualTo("BAG_ALREADY_ANALYSED"));
         verify(repository, never()).save(any());
     }
@@ -183,8 +188,7 @@ class AnalysisServiceTest {
 
     @Test
     void decide_qualified_publishesBagQualifiedWithConfirmedGroup() {
-        Analysis a = pending();
-        a.setCollectedAt(Instant.parse("2026-12-08T09:10:00Z"));
+        pending();
         service.recordResults(1L, new ResultsRequest(TestOutcome.NEGATIVE, TestOutcome.NEGATIVE, TestOutcome.NEGATIVE,
                 TestOutcome.NEGATIVE, new BigDecimal("14.0"), BloodGroup.A_POS));
 
@@ -196,7 +200,43 @@ class AnalysisServiceTest {
         BagQualifiedPayload payload = (BagQualifiedPayload) published.getValue().payload();
         assertThat(payload.bagCode()).isEqualTo("DL-1");
         assertThat(payload.bloodGroup()).isEqualTo(BloodGroup.A_POS);
-        assertThat(payload.collectedAt()).isEqualTo(Instant.parse("2026-12-08T09:10:00Z"));
+        assertThat(payload.donationId()).isEqualTo(1L);
+        assertThat(payload.productType()).isEqualTo(ProductType.RED_CELLS);
+        assertThat(payload.collectedAt()).isEqualTo(COLLECTED_AT);
+        assertThat(payload.qualifiedAt()).isAfter(COLLECTED_AT);
+        assertThat(payload.expiryDate()).isEqualTo(LocalDate.of(2027, 1, 19));
+        assertThat(payload.storageCenterId()).isNull();
+    }
+
+    @Test
+    void decide_qualified_expiryUsesTunisDate() {
+        // 23:30 UTC le 08/12 = 00:30 le 09/12 à Tunis
+        Analysis a = new Analysis("DL-1", 1L, 1L, BloodGroup.O_NEG, Instant.parse("2026-12-08T23:30:00Z"));
+        when(repository.findById(1L)).thenReturn(Optional.of(a));
+        when(repository.save(any(Analysis.class))).thenAnswer(i -> i.getArgument(0));
+        service.recordResults(1L, negativeResults());
+
+        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null));
+
+        verify(events).publish(published.capture());
+        assertThat(((BagQualifiedPayload) published.getValue().payload()).expiryDate())
+                .isEqualTo(LocalDate.of(2027, 1, 20));
+    }
+
+    @Test
+    void decide_withoutCollectedAt_refusesQualificationButAllowsRejection() {
+        Analysis old = new Analysis("DL-1", 1L, 1L, BloodGroup.O_NEG, null);
+        when(repository.findById(1L)).thenReturn(Optional.of(old));
+        when(repository.save(any(Analysis.class))).thenAnswer(i -> i.getArgument(0));
+        service.recordResults(1L, negativeResults());
+
+        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null)))
+                .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.getCode()).isEqualTo("COLLECTED_AT_MISSING"));
+        assertThat(old.getStatus()).isEqualTo(AnalysisStatus.PENDING);
+        verify(events, never()).publish(any());
+
+        assertThat(service.decide(1L, new DecisionRequest(Decision.REJECTED, "date inconnue")).status())
+                .isEqualTo(AnalysisStatus.REJECTED);
     }
 
     @Test
@@ -259,7 +299,7 @@ class AnalysisServiceTest {
 
     @Test
     void requestReview_knownBag_marksAnalysisWithoutChangingDecision() {
-        Analysis a = new Analysis("DL-1", 1L, 1L, BloodGroup.O_NEG);
+        Analysis a = new Analysis("DL-1", 1L, 1L, BloodGroup.O_NEG, COLLECTED_AT);
         a.recordResults(new com.damlink.lab.domain.TestResult(TestOutcome.NEGATIVE, TestOutcome.NEGATIVE,
                 TestOutcome.NEGATIVE, TestOutcome.NEGATIVE, new BigDecimal("14.0")), BloodGroup.O_NEG);
         a.qualify();

@@ -29,7 +29,8 @@ public class TransfusionController {
         return transfusionService.reportReaction(id, request);
     }
 
-    @GetMapping("/units/{code}/trace")
+    // Sous /transfusions : le préfixe /api/v1/units/** est routé vers stock-service (MS4).
+    @GetMapping("/transfusions/units/{code}/trace")
     @PreAuthorize("hasAnyRole('ADMIN', 'QUALITY_AGENT')")
     public UnitTraceResponse traceUnit(@PathVariable String code) {
         return transfusionService.traceUnit(code);

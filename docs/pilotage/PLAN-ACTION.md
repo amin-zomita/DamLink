@@ -15,7 +15,7 @@
 | B0 | Mise en place du pilotage | — | audit A | validé |
 | B1 | Identité du donneur MS1 ↔ MS2 | B1, B2, B3 | — | validé |
 | B2 | MS5 ↔ MS4 (transfusion, hôpitaux) | B4, B5, M4 | — | validé |
-| B3 | Routage Gateway | M2, M3 (+ m8 route MS6 si décidé) | — | à faire |
+| B3 | Routage Gateway | M2, M3 (+ m8 route MS6 si décidé) | — | validé |
 | B4 | Événements MS1 | M1 | B1 | à faire |
 | B5 | Données d'analyse et codes de poche | M6, M8 | — | à faire |
 | B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | à faire |
@@ -78,7 +78,7 @@
 | Sous-tâche | Fichiers | Agent |
 |---|---|---|
 | Ajouter `/api/v1/slots/**` à la route `collection-service` | `infrastructure/gateway-service/src/main/resources/application.properties`, README Gateway, guide §2.1 (ligne MS2, sur décision) | service-fixer, docs-keeper |
-| MS5 : déplacer `GET /units/{code}/trace` hors de `/units/**` (proposition : `GET /api/v1/transfusions/trace/{unitCode}`), contrat MS5 mis à jour | `transfusion-service/.../controller/TransfusionController.java`, `docs/contracts/transfusion-service.md` | service-fixer, docs-keeper |
+| MS5 : `GET /units/{code}/trace` déplacé vers `GET /api/v1/transfusions/units/{code}/trace` (décision du 14/12), contrat MS5 mis à jour | `transfusion-service/.../controller/TransfusionController.java`, `docs/contracts/transfusion-service.md` | service-fixer, docs-keeper |
 | Route `quality-service` : retrait **seulement si Amin le décide** (PROJECT_STATUS point 2) | Gateway | supervisor |
 
 **Validation fonctionnelle** :
@@ -128,11 +128,14 @@ Prérequis : B1 validé. Payloads de `events.md` §4.1, §4.2, §4.5 et §4.8 co
 |---|---|---|
 | `@PreAuthorize` sur chaque méthode : MS5 `GET /hospitals/{id}` (rôles du contrat : HOSPITAL, STOCK_MANAGER, ADMIN) ; MS2 `GET /campaigns`, `/sites`, `/sites/{id}/slots` | contrôleurs MS2, MS5 | service-fixer |
 | Profil de test §13.2 dans MS1, MS2, MS3, MS5 : `application-test.properties` + `support/ServiceIntegrationTest.java` (copié du modèle) ; suppression des `src/test/resources/application.properties` (chemins littéraux) ; une exécution de `clean test` | `src/test/**` des 4 services | service-fixer (un service à la fois) |
+| Circuits Feign : `ignore-exceptions` pour les 4xx des appelés, dans `config-repo/application.properties` (**modification autorisée par ce lot**) ; `timelimiter` de 4 s conservé | `config-repo/application.properties` | supervisor |
+| Codes d'erreur : `HOSPITAL_NOT_FOUND` / `HOSPITAL_INACTIVE` dans `ErrorCodes` de MS4 ; un seul code 403 par cas dans MS5 (`ACCESS_DENIED` / `FORBIDDEN`), aligné sur le guide §9 (à faire en B6, sinon en B7) | `stock-service/.../exception/ErrorCodes.java`, `transfusion-service/.../exception/**` | service-fixer |
 | Tests manquants : MS5 contrôleurs (401/403/200 par endpoint), MS1 test de chargement de la configuration, MS2 tests 403 de propriété | `src/test/**` | service-fixer |
 
 **Validation fonctionnelle** :
 - via la Gateway, pour chaque service : sans jeton → 401, mauvais rôle → 403, bon rôle → 200 ;
 - `GET /hospitals/1` [donor1] → 403 ;
+- une série de refus (401/403/404/409) n'ouvre pas le circuit ; une vraie panne de l'appelé l'ouvre ;
 - preuve : `docs/verification/integration/B6-securite.txt`.
 
 ---
@@ -161,6 +164,7 @@ Bases de démo **propres** : nouvelles bases H2 dans `services/<svc>/data/` et b
 | Sous-tâche | Agent |
 |---|---|
 | `clean test` des 10 projets (tableau projet / tests / échecs) | supervisor (délégation possible) |
+| Activer `damlink.stock.hospital-verification.enabled=true` dans `config-repo/stock-service.properties` (décision du 14/12, **modification autorisée par ce lot**) | supervisor |
 | Scénario §19.3 étapes 1 à 7 via la Gateway, sans contournement, avec RabbitMQ et DLQ vides | integration-tester |
 | Mise à jour de README, PROJECT_STATUS et ETAT-PROJET | docs-keeper |
 

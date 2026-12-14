@@ -3,7 +3,7 @@
 - **Port :** `8085`
 - **Nom Eureka :** `TRANSFUSION-SERVICE`
 - **Base de données :** `damlink_transfusion` (MySQL)
-- **Préfixe des routes :** `/api/v1`
+- **Préfixes Gateway :** `/api/v1/hospitals/**`, `/api/v1/patients/**`, `/api/v1/transfusions/**`
 
 ## 1. Endpoints REST
 
@@ -41,8 +41,9 @@
 * **`POST /api/v1/transfusions/{id}/reactions`** — Rôle : `HOSPITAL`
     * **Request Body :** `{ "reactionType": "FEBRILE", "severity": "MODERATE", "description": "Fièvre 38.5°C 20 min après début" }`
     * **Réponses :** `201 Created` | `404 Not Found`
-* **`GET /api/v1/units/{code}/trace`** — Rôles : `ADMIN`, `QUALITY_AGENT`
-    * **Réponses :** `200 OK` | `404 Not Found`
+* **`GET /api/v1/transfusions/units/{code}/trace`** — Rôles : `ADMIN`, `QUALITY_AGENT`
+    * Sous `/transfusions/**` car le préfixe `/api/v1/units/**` appartient à MS4 dans la Gateway (ancien chemin `/api/v1/units/{code}/trace` supprimé).
+    * **Réponses :** `200 OK` | `401` | `403` | `404 Not Found` (`UNIT_TRACE_NOT_FOUND` : aucune transfusion pour cette unité)
 
 ## 2. Événements RabbitMQ (Exchange : `damlink.events`)
 
@@ -58,4 +59,5 @@
 
 | Date | Changement |
 |---|---|
+| 14/12/2026 | Lot B3 : traçabilité déplacée de `/api/v1/units/{code}/trace` vers `/api/v1/transfusions/units/{code}/trace` (routage Gateway) |
 | 13/12/2026 | Lot B2 : rôles de `GET /hospitals/{id}` (HOSPITAL propriétaire, STOCK_MANAGER, ADMIN), champ `active`, hôpitaux de démo 1 et 2 ; règles de `POST /transfusions` alignées sur `UnitResponse` de MS4, 404 `UNIT_NOT_FOUND`, 401/403 relayés, 503 seulement en cas de panne ; dates ISO dans les événements |

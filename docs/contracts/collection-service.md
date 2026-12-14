@@ -4,7 +4,7 @@
 - **Nom Eureka** : `COLLECTION-SERVICE` (`spring.application.name=collection-service`)
 - **Port** : `8082`
 - **Base de données** : H2 fichier (`jdbc:h2:file:./data/collection-service`)
-- **Préfixes Gateway** : `/api/v1/campaigns/**`, `/api/v1/sites/**`, `/api/v1/appointments/**`, `/api/v1/donations/**`
+- **Préfixes Gateway** : `/api/v1/campaigns/**`, `/api/v1/sites/**`, `/api/v1/slots/**`, `/api/v1/appointments/**`, `/api/v1/donations/**`
 
 ---
 

@@ -1,0 +1,90 @@
+Lot B3 - routage complet de la Gateway : verification fonctionnelle
+Date : 2026-12-14T01:06:55
+9 composants lances (eureka, config, gateway, MS1..MS5, MS7). Tous les appels passent par http://localhost:8090.
+
+== 1. GET /actuator/gateway/routes -> HTTP 200
+   collection-service | lb://collection-service | (RouteDefinitionRouteLocator$$Lambda$1349/0x000002a3336b6280 && Paths: [/api/v1/campaigns/**, /api/v1/sites/**, /api/v1/slots/**, /api/v1/appointments/**, /api/v1/donations/**], match trailing slash: true)
+   donor-service | lb://donor-service | (RouteDefinitionRouteLocator$$Lambda$1349/0x000002a3336b6280 && Paths: [/api/v1/donors/**], match trailing slash: true)
+   geo-service | lb://geo-service | (RouteDefinitionRouteLocator$$Lambda$1349/0x000002a3336b6280 && Paths: [/api/v1/geo/**], match trailing slash: true)
+   lab-service | lb://lab-service | (RouteDefinitionRouteLocator$$Lambda$1349/0x000002a3336b6280 && Paths: [/api/v1/analyses/**], match trailing slash: true)
+   quality-service | lb://quality-service | (RouteDefinitionRouteLocator$$Lambda$1349/0x000002a3336b6280 && Paths: [/api/v1/complaints/**, /api/v1/feedbacks/**], match trailing slash: true)
+   stock-service | lb://stock-service | (RouteDefinitionRouteLocator$$Lambda$1349/0x000002a3336b6280 && Paths: [/api/v1/units/**, /api/v1/orders/**, /api/v1/centers/**], match trailing slash: true)
+   template-service | lb://template-service | (RouteDefinitionRouteLocator$$Lambda$1349/0x000002a3336b6280 && Paths: [/api/v1/template/**], match trailing slash: true)
+   transfusion-service | lb://transfusion-service | (RouteDefinitionRouteLocator$$Lambda$1349/0x000002a3336b6280 && Paths: [/api/v1/hospitals/**, /api/v1/patients/**, /api/v1/transfusions/**], match trailing slash: true)
+
+== 2. Appels demandes par le lot
+[OK] POST /api/v1/slots [agent1] -> HTTP 201 (attendu 201)
+      {"id": 33, "siteId": 1, "siteName": "Site B1 Verification", "campaignId": null, "slotDate": "2026-12-15", "startTime": "09:00:00", "endTime": "10:00:00", "capacity": 2, "bookedCount": 0, "remainingCapacity": 2}
+[OK] POST /api/v1/slots [donor1] -> HTTP 403 (attendu 403)
+      {"type": "about:blank", "title": "Accès refusé", "status": 403, "detail": "Access Denied", "instance": "/api/v1/slots", "code": "FORBIDDEN"}
+[OK] POST /api/v1/slots [sans jeton] -> HTTP 401 (attendu 401)
+      
+[OK] GET /api/v1/transfusions/units/DL-2026-900034/trace [admin1] -> HTTP 200 (attendu 200)
+      {"unitCode": "DL-2026-900034", "transfusionId": 1, "transfusedAt": "2026-12-13T13:07:44Z", "nurseName": "Amira Ben Ali", "notes": "Lot B2 étape a", "hospital": {"id": 1, "name": "CHU démo Tunis", "city": "Tunis", "address": "Boulevard du 9 Avril, Tunis", "phone": "+21671000001", "active": true, "createdAt": "2026-12-13T13:07:06Z
+[OK] GET /api/v1/transfusions/units/DL-2026-900034/trace [quality1] -> HTTP 200 (attendu 200)
+      {"unitCode": "DL-2026-900034", "transfusionId": 1, "transfusedAt": "2026-12-13T13:07:44Z", "nurseName": "Amira Ben Ali", "notes": "Lot B2 étape a", "hospital": {"id": 1, "name": "CHU démo Tunis", "city": "Tunis", "address": "Boulevard du 9 Avril, Tunis", "phone": "+21671000001", "active": true, "createdAt": "2026-12-13T13:07:06Z
+[OK] GET /api/v1/transfusions/units/DL-2026-900034/trace [hospital1] -> HTTP 403 (attendu 403)
+      {"type": "about:blank", "title": "Forbidden", "status": 403, "detail": "Accès refusé pour ce rôle", "instance": "/api/v1/transfusions/units/DL-2026-900034/trace", "code": "ACCESS_DENIED"}
+[OK] GET /api/v1/transfusions/units/DL-2026-900034/trace [sans jeton] -> HTTP 401 (attendu 401)
+      
+[OK] GET /api/v1/transfusions/units/DL-2026-999999/trace [admin1] -> HTTP 404 (attendu 404)
+      {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "Aucune transfusion enregistrée pour l'unité : DL-2026-999999", "instance": "/api/v1/transfusions/units/DL-2026-999999/trace", "code": "UNIT_TRACE_NOT_FOUND"}
+[OK] GET /api/v1/units/DL-2026-900034/trace [admin1] -> HTTP 404 (attendu 404)
+      {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "No static resource api/v1/units/DL-2026-900034/trace.", "instance": "/api/v1/units/DL-2026-900034/trace"}
+[OK] GET /api/v1/units/DL-2026-900034/trace [sans jeton] -> HTTP 401 (attendu 401)
+      
+
+== 3. Les 46 endpoints de l inventaire, jeton du role prevu
+Corps {} ou identifiant 999999 pour les ecritures : 400/404 METIER prouve que le service a repondu, sans modifier les donnees.
+NON ROUTE = 404 sans code metier (404 de la Gateway ou "No static resource").
+
+| Service | Methode | Chemin | Jeton | HTTP | code metier | Route |
+|---|---|---|---|---|---|---|
+| MS1 | POST | /api/v1/donors | donor1 | 400 | VALIDATION_ERROR | OK |
+| MS1 | GET | /api/v1/donors/me | donor1 | 200 | - | OK |
+| MS1 | GET | /api/v1/donors/me/eligibility | donor1 | 200 | - | OK |
+| MS1 | GET | /api/v1/donors | agent1 | 200 | - | OK |
+| MS1 | GET | /api/v1/donors/1/eligibility | agent1 | 200 | - | OK |
+| MS1 | POST | /api/v1/donors/1/deferrals | agent1 | 400 | VALIDATION_ERROR | OK |
+| MS1 | PUT | /api/v1/donors/1 | agent1 | 400 | VALIDATION_ERROR | OK |
+| MS1 | DELETE | /api/v1/donors/999999 | admin1 | 404 | DONOR_NOT_FOUND | OK |
+| MS2 | POST | /api/v1/campaigns | admin1 | 400 | VALIDATION_ERROR | OK |
+| MS2 | GET | /api/v1/campaigns | admin1 | 200 | - | OK |
+| MS2 | POST | /api/v1/sites | admin1 | 400 | VALIDATION_ERROR | OK |
+| MS2 | GET | /api/v1/sites | admin1 | 200 | - | OK |
+| MS2 | POST | /api/v1/slots | agent1 | 400 | VALIDATION_ERROR | OK |
+| MS2 | GET | /api/v1/sites/1/slots?date=2026-12-15 | donor1 | 200 | - | OK |
+| MS2 | POST | /api/v1/appointments | donor1 | 400 | VALIDATION_ERROR | OK |
+| MS2 | GET | /api/v1/appointments/me | donor1 | 200 | - | OK |
+| MS2 | GET | /api/v1/appointments/999999 | agent1 | 404 | RESOURCE_NOT_FOUND | OK |
+| MS2 | PATCH | /api/v1/appointments/999999/status | agent1 | 400 | VALIDATION_ERROR | OK |
+| MS2 | POST | /api/v1/donations | agent1 | 400 | VALIDATION_ERROR | OK |
+| MS3 | GET | /api/v1/analyses | lab1 | 200 | - | OK |
+| MS3 | GET | /api/v1/analyses/1 | lab1 | 200 | - | OK |
+| MS3 | POST | /api/v1/analyses | lab1 | 400 | VALIDATION_ERROR | OK |
+| MS3 | PUT | /api/v1/analyses/999999/results | lab1 | 400 | VALIDATION_ERROR | OK |
+| MS3 | PATCH | /api/v1/analyses/999999/decision | lab1 | 400 | VALIDATION_ERROR | OK |
+| MS4 | GET | /api/v1/units | stock1 | 200 | - | OK |
+| MS4 | GET | /api/v1/units/summary?centerId=1 | stock1 | 200 | - | OK |
+| MS4 | GET | /api/v1/units/DL-2026-900034 | stock1 | 200 | - | OK |
+| MS4 | GET | /api/v1/units/DL-2026-900034/movements | stock1 | 200 | - | OK |
+| MS4 | PATCH | /api/v1/units/DL-2026-900034/status | stock1 | 400 | VALIDATION_ERROR | OK |
+| MS4 | POST | /api/v1/orders | hospital1 | 400 | VALIDATION_ERROR | OK |
+| MS4 | GET | /api/v1/orders | stock1 | 200 | - | OK |
+| MS4 | GET | /api/v1/orders/1 | stock1 | 200 | - | OK |
+| MS4 | PATCH | /api/v1/orders/1/status | stock1 | 400 | VALIDATION_ERROR | OK |
+| MS4 | GET | /api/v1/centers | stock1 | 200 | - | OK |
+| MS5 | POST | /api/v1/hospitals | admin1 | 400 | - | OK |
+| MS5 | GET | /api/v1/hospitals/1 | hospital1 | 200 | - | OK |
+| MS5 | POST | /api/v1/patients | hospital1 | 400 | - | OK |
+| MS5 | GET | /api/v1/patients/1/transfusions | hospital1 | 200 | - | OK |
+| MS5 | POST | /api/v1/transfusions | hospital1 | 400 | - | OK |
+| MS5 | POST | /api/v1/transfusions/999999/reactions | hospital1 | 400 | - | OK |
+| MS5 | GET | /api/v1/transfusions/units/DL-2026-900034/trace | admin1 | 200 | - | OK |
+| MS7 | GET | /api/v1/geo/alerts | stock1 | 200 | - | OK |
+| MS7 | GET | /api/v1/geo/alerts/me | donor1 | 200 | - | OK |
+| MS7 | GET | /api/v1/geo/alerts/999999 | stock1 | 404 | NOT_FOUND | OK |
+| MS7 | PATCH | /api/v1/geo/alerts/999999/status | stock1 | 400 | VALIDATION_ERROR | OK |
+| MS7 | GET | /api/v1/geo/donors/nearby?lat=36.8065&lon=10.1815&radiusKm=10&bloodGroup=O_NEG | stock1 | 200 | - | OK |
+
+RESULTAT GLOBAL : OK

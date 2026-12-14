@@ -57,7 +57,7 @@ Chaque membre doit pouvoir développer son microservice **seul**, en suivant ce 
 | # | Service | Responsable | Base | Port | Nom Eureka | Préfixes routés par la Gateway |
 |---|---|---|---|---|---|---|
 | MS1 | `donor-service` — Donneurs | à confirmer | H2 (fichier) | 8081 | DONOR-SERVICE | `/api/v1/donors/**` |
-| MS2 | `collection-service` — Collectes | _à attribuer_ | H2 (fichier) | 8082 | COLLECTION-SERVICE | `/api/v1/campaigns/**`, `/api/v1/sites/**`, `/api/v1/appointments/**`, `/api/v1/donations/**` |
+| MS2 | `collection-service` — Collectes | _à attribuer_ | H2 (fichier) | 8082 | COLLECTION-SERVICE | `/api/v1/campaigns/**`, `/api/v1/sites/**`, `/api/v1/slots/**`, `/api/v1/appointments/**`, `/api/v1/donations/**` |
 | MS3 | `lab-service` — Laboratoire | _à attribuer_ | H2 (fichier) | 8083 | LAB-SERVICE | `/api/v1/analyses/**` |
 | MS4 | `stock-service` — Stock | Amin (chef d'équipe) | MySQL `damlink_stock` | 8084 | STOCK-SERVICE | `/api/v1/units/**`, `/api/v1/orders/**`, `/api/v1/centers/**` |
 | MS5 | `transfusion-service` — Transfusion | _à attribuer_ | MySQL `damlink_transfusion` | 8085 | TRANSFUSION-SERVICE | `/api/v1/hospitals/**`, `/api/v1/patients/**`, `/api/v1/transfusions/**` |

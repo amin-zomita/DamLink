@@ -137,7 +137,7 @@ Toutes les routes passent par la Gateway sous `/api/v1`. Chaque service document
 | POST | `/transfusions` | HOSPITAL | 201, 409 |
 | GET | `/patients/{id}/transfusions` | HOSPITAL | 200, 403, 404 |
 | POST | `/transfusions/{id}/reactions` | HOSPITAL | 201, 404 |
-| GET | `/units/{code}/trace` | ADMIN, QUALITY_AGENT | 200, 404 |
+| GET | `/transfusions/units/{code}/trace` | ADMIN, QUALITY_AGENT | 200, 404 |
 
 ### MS6 · Réclamations & Feedback — `quality-service` (MongoDB, port 8086)
 
@@ -284,7 +284,7 @@ Ports : la Gateway passe de 8080 à 8090 et Keycloak de 8180 à 8089, comme dans
 | Microservice | Préfixes routés | Base | Justification de la base |
 |---|---|---|---|
 | MS1 Donneurs | /api/v1/donors/** | H2 | Imposée par la présentation du projet |
-| MS2 Collectes | /api/v1/campaigns/**, /sites/**, /appointments/**, /donations/** | H2 | Imposée |
+| MS2 Collectes | /api/v1/campaigns/**, /sites/**, /slots/**, /appointments/**, /donations/** | H2 | Imposée |
 | MS3 Laboratoire | /api/v1/analyses/** | H2 | Imposée |
 | MS4 Stock | /api/v1/units/**, /orders/**, /centers/** | MySQL | Réservations concurrentes : base transactionnelle et verrou optimiste |
 | MS5 Transfusion | /api/v1/hospitals/**, /patients/**, /transfusions/** | MySQL | Traçabilité à conserver durablement |

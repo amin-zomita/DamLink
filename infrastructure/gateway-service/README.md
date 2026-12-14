@@ -24,7 +24,7 @@ Contrôles : `/actuator/health`, `/actuator/gateway/routes` (8 routes). IntelliJ
 | Route | URI | Prédicat `Path` |
 |---|---|---|
 | donor-service | `lb://donor-service` | `/api/v1/donors/**` |
-| collection-service | `lb://collection-service` | `/api/v1/campaigns/**`, `/api/v1/sites/**`, `/api/v1/appointments/**`, `/api/v1/donations/**` |
+| collection-service | `lb://collection-service` | `/api/v1/campaigns/**`, `/api/v1/sites/**`, `/api/v1/slots/**`, `/api/v1/appointments/**`, `/api/v1/donations/**` |
 | lab-service | `lb://lab-service` | `/api/v1/analyses/**` |
 | stock-service | `lb://stock-service` | `/api/v1/units/**`, `/api/v1/orders/**`, `/api/v1/centers/**` |
 | transfusion-service | `lb://transfusion-service` | `/api/v1/hospitals/**`, `/api/v1/patients/**`, `/api/v1/transfusions/**` |

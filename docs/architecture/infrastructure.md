@@ -81,6 +81,21 @@ flowchart LR
 | MS7 `geo-service` | 8087 | GEO-SERVICE | PostgreSQL + PostGIS `damlink_geo` |
 | `template-service` | 8099 | TEMPLATE-SERVICE | modèle, lancé seulement pour les vérifications |
 
+## Routage de la Gateway
+
+| Route (service) | Cible | Préfixes |
+|---|---|---|
+| `donor-service` (MS1) | `lb://donor-service` | `/api/v1/donors/**` |
+| `collection-service` (MS2) | `lb://collection-service` | `/api/v1/campaigns/**`, `/api/v1/sites/**`, `/api/v1/slots/**`, `/api/v1/appointments/**`, `/api/v1/donations/**` |
+| `lab-service` (MS3) | `lb://lab-service` | `/api/v1/analyses/**` |
+| `stock-service` (MS4) | `lb://stock-service` | `/api/v1/units/**`, `/api/v1/orders/**`, `/api/v1/centers/**` |
+| `transfusion-service` (MS5) | `lb://transfusion-service` | `/api/v1/hospitals/**`, `/api/v1/patients/**`, `/api/v1/transfusions/**` (dont `/transfusions/units/{code}/trace`) |
+| `quality-service` (MS6, supprimé) | `lb://quality-service` | `/api/v1/complaints/**`, `/api/v1/feedbacks/**` (retrait à décider) |
+| `geo-service` (MS7) | `lb://geo-service` | `/api/v1/geo/**` |
+| `template-service` | `lb://template-service` | `/api/v1/template/**` (vérifications) |
+
+Un préfixe appartient à un seul service : un service n'expose aucun endpoint sous le préfixe d'un autre.
+
 ## Parcours d'une requête
 
 1. **Jeton.** Le front obtient un jeton auprès de Keycloak (client public `damlink-web`, Standard flow + PKCE) ; Postman utilise le password grant du client `damlink-postman`. Le jeton porte `sub`, `preferred_username`, les rôles de realm (`realm_access.roles`) et, pour les hôpitaux, `hospital_id`.

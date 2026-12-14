@@ -2,10 +2,10 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 13/12/2026, fin du lot B2
+- **Dernière mise à jour** : 14/12/2026, fin du lot B3
 - **Dossier de travail** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, dépôt git local (branche `develop`, sans remote)
 - **Référence** : `C:\Users\Amine\Desktop\DamLink`, lecture seule (dépôt GitHub `amin-zomita/DamLink`, `develop` à `ff674cb`)
-- **Dernier commit** : `fix(transfusion,stock): contrat MS5-MS4, relais du jeton et vérification des hôpitaux` (hash : `git log -1`) ; précédents `ad0e63f` (B1), `68a992c` (pilotage)
+- **Dernier commit** : `fix(gateway,transfusion): routage complet des endpoints` (hash : `git log -1`) ; précédents `e5c4180` (B2), `ad0e63f` (B1)
 
 ## Où on en est
 
@@ -14,8 +14,9 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | Indicateur | Valeur |
 |---|---|
 | Projets Maven | 10 (3 d'infrastructure, modèle, MS1, MS2, MS3, MS4, MS5, MS7) |
-| Tests | **421 verts**, 0 échec (MS1 42, MS2 16, MS4 188, MS5 31, MS7 77, autres inchangés) |
+| Tests | **446 verts**, 0 échec (Gateway 25, MS1 42, MS2 16, MS4 188, MS5 35, MS7 77, autres inchangés) |
 | Exécution réelle | **8 applications UP** dans Eureka, health 200, 401 sans jeton partout |
+| Routage Gateway | **46 endpoints sur 46** joignables via la Gateway (B3) |
 | RabbitMQ | 8 files sur 11 avec 1 consommateur (`donor-service.*` absentes) |
 | Scénario §19.3 | Étapes 1 (B1) et 5 (B2 : transfusion → `transfusion.recorded` → unité `TRANSFUSED`) **réparées** ; contrôle complet en B8 |
 | Régressions par rapport à la référence | Aucune. MS4 modifié dans le périmètre du lot B2 seulement (client `transfusion-service`, `HospitalVerifier`, tests) ; infrastructure, Keycloak, config-repo, MS7 et modèle identiques |
@@ -27,8 +28,8 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | A | Audit en lecture seule | **validé** | (inclus dans le commit B0) | `docs/verification/audit/AUDIT-PHASE-A.md` |
 | B0 | Mise en place du pilotage | **validé** | `bf39bee` | `CLAUDE.md`, `.claude/agents/`, `docs/pilotage/` |
 | B1 | Identité du donneur (B1, B2, B3) | **validé** | `68a992c`, `ad0e63f` | `docs/verification/integration/B1-*.txt` |
-| B2 | MS5 ↔ MS4 (B4, B5, M4) | **validé** | commit du lot B2 | `docs/verification/integration/B2-*.txt` |
-| B3 | Routage Gateway (M2, M3) | à faire | — | — |
+| B2 | MS5 ↔ MS4 (B4, B5, M4) | **validé** | `e5c4180` | `docs/verification/integration/B2-*.txt` |
+| B3 | Routage Gateway (M2, M3) | **validé** | commit du lot B3 | `docs/verification/integration/B3-*.txt` |
 | B4 | Événements MS1 (M1) | à faire | — | — |
 | B5 | `collectedAt` MS3, `bagCode` (M6, M8) | à faire | — | — |
 | B6 | Sécurité et tests (M5, M7) | à faire | — | — |
@@ -50,6 +51,9 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 13/12 | B1 : endpoint `GET /donors/me/eligibility` ; refus d'éligibilité = 409 `DONOR_NOT_ELIGIBLE` sans rendez-vous ; repli = `PENDING_VERIFICATION` avec `donorId` null, non confirmable (409 `DONOR_ID_UNRESOLVED`) ; propriété des rendez-vous par `sub` | supervisor (contrat) |
 | 13/12 | Décisions B1 validées : pas de statut `REFUSED` (409 `DONOR_NOT_ELIGIBLE`) ; limite v1 sans re-vérification de `PENDING_VERIFICATION` ; 409 `DONOR_IDENTITY_MISMATCH` conservé (réinitialiser la base de démo MS1 après recréation du realm) | Amin |
 | 13/12 | Ordre B1 → B8 → G1 → C → G2 ; publication via `integration/v1` depuis `origin/develop` ; hygiène Git (tag `archive/<branche>` avant toute suppression, jamais de `push --force`) | Amin |
+| 14/12 | Lot B2 validé (`e5c4180`). `ignore-exceptions` des 4xx Feign traité en B6 dans `config-repo/application.properties`, avec preuve que des refus n'ouvrent pas le circuit et qu'une vraie panne l'ouvre ; `timelimiter` de 4 s conservé | Amin |
+| 14/12 | Interrupteur `damlink.stock.hospital-verification.enabled` activé en B8 | Amin |
+| 14/12 | B3 : `/api/v1/slots/**` routé vers MS2 ; trace MS5 déplacée vers `/api/v1/transfusions/units/{code}/trace`. Un préfixe appartient à un seul service | Amin |
 
 ## Décisions ouvertes
 
@@ -59,17 +63,18 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 
 ## Problèmes ouverts
 
-Ceux de l'audit A sauf B1..B5 et M4 (corrigés) : M1..M3, M5..M9, m1..m12, c1..c4 (voir PLAN-ACTION pour leur lot). Constats du lot B1, non bloquants :
+Ceux de l'audit A sauf B1..B5 et M2..M4 (corrigés) : M1, M5..M9, m1..m12, c1..c4 (voir PLAN-ACTION pour leur lot). Constats du lot B1, non bloquants :
 - O1 : un 403 d'autorisation Spring (`@PreAuthorize`) a un corps vide dans MS1 (pas de Problem Details) → B7 (m4).
 - O3 : la réponse de `PATCH /appointments/{id}/status` (MS2) renvoie l'ancien `updatedAt` (valeur en base correcte) → B7.
 - O4 : MS1 arrêté → `POST /appointments` répond en ~4 s (TimeLimiter) ; circuit breaker OpenFeign nommé `DonorClient#checkMyEligibility()`, les propriétés locales `resilience4j...donorClient.*` ne s'appliquent pas et les 404/409 comptent comme échecs du circuit → B6/B7.
-- M2 confirmé : `POST /api/v1/slots` via la Gateway → 404 → B3.
-- B2 : les 404 et 401/403 des appelés comptent comme échecs dans les circuits OpenFeign (MS2, MS4, MS5) : une série de refus peut ouvrir le circuit (`ignore-exceptions` à décider, config-repo) → B6/B7.
+- B2 : les 404 et 401/403 des appelés comptent comme échecs dans les circuits OpenFeign (MS2, MS4, MS5) : une série de refus peut ouvrir le circuit → **B6** (`ignore-exceptions` dans `config-repo/application.properties`, décision du 14/12).
 - B2 : MS4/MS5 injoignable → repli après le TimeLimiter (4 s) et non immédiatement ; conforme (503) mais lent.
-- B2 : codes `HOSPITAL_NOT_FOUND` / `HOSPITAL_INACTIVE` déclarés dans `TransfusionClientFallbackFactory` / `HospitalVerifier` et non dans `ErrorCodes` de MS4 (hors périmètre du lot) → B7.
+- B2 : codes `HOSPITAL_NOT_FOUND` / `HOSPITAL_INACTIVE` déclarés dans `TransfusionClientFallbackFactory` / `HospitalVerifier` et non dans `ErrorCodes` de MS4 (hors périmètre du lot) → B6/B7.
 - B2 : interrupteur `damlink.stock.hospital-verification.enabled` testé à `true` puis remis à `false` (config-repo sans diff) ; activation décidée en B8.
-- B2 : un 403 `@PreAuthorize` de MS5 a le code `ACCESS_DENIED`, un 403 de propriété le code `FORBIDDEN` → harmonisation en B7 (m4).
+- B2 : un 403 `@PreAuthorize` de MS5 a le code `ACCESS_DENIED`, un 403 de propriété le code `FORBIDDEN` → un seul code par cas, aligné sur le guide §9, en B6/B7 (m4).
+- B3 : les 400 de validation de MS5 n'ont pas de champ `code` (`VALIDATION_ERROR` attendu, guide §9) → B7 (m4).
+- B3 : la route Gateway `quality-service` (MS6) n'a aucun endpoint derrière → m8, décision d'Amin.
 
 ## Prochaine étape
 
-**Lot B3 : routage Gateway** (M2 `/slots`, M3 trace MS5). Ordre global : B3 … B8 → G1 → C → G2.
+**Lot B5 : données métier de la chaîne de la poche** (M6, M8), puis B4. Ordre global : B5, B4, B6 … B8 → G1 → C → G2.

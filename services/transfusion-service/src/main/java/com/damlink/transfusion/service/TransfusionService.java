@@ -5,6 +5,7 @@ import com.damlink.transfusion.entity.AdverseReaction;
 import com.damlink.transfusion.entity.Patient;
 import com.damlink.transfusion.entity.Transfusion;
 import com.damlink.transfusion.exception.BusinessException;
+import com.damlink.transfusion.exception.ErrorCodes;
 import com.damlink.transfusion.feign.StockClient;
 import com.damlink.transfusion.feign.StockUnitResponse;
 import com.damlink.transfusion.messaging.TransfusionEventPublisher;
@@ -42,7 +43,7 @@ public class TransfusionService {
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "PATIENT_NOT_FOUND", "Patient introuvable : " + request.patientId()));
 
         if (!patient.getHospitalId().equals(hospitalId)) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "PATIENT_OTHER_HOSPITAL", "Ce patient n'appartient pas à votre établissement");
+            throw new BusinessException(HttpStatus.FORBIDDEN, ErrorCodes.FORBIDDEN, "Ce patient n'appartient pas à votre établissement");
         }
 
         if (transfusionRepository.existsByUnitCode(request.unitCode())) {
@@ -88,7 +89,7 @@ public class TransfusionService {
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "PATIENT_NOT_FOUND", "Patient introuvable : " + patientId));
 
         if (!patient.getHospitalId().equals(hospitalId)) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "PATIENT_OTHER_HOSPITAL", "Accès interdit au dossier d'un autre hôpital");
+            throw new BusinessException(HttpStatus.FORBIDDEN, ErrorCodes.FORBIDDEN, "Accès interdit au dossier d'un autre hôpital");
         }
 
         return transfusionRepository.findByPatientIdOrderByTransfusedAtDesc(patientId).stream()
@@ -103,7 +104,7 @@ public class TransfusionService {
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "TRANSFUSION_NOT_FOUND", "Transfusion introuvable : " + transfusionId));
 
         if (!transfusion.getHospitalId().equals(hospitalId)) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "TRANSFUSION_OTHER_HOSPITAL", "Cette transfusion appartient à un autre hôpital");
+            throw new BusinessException(HttpStatus.FORBIDDEN, ErrorCodes.FORBIDDEN, "Cette transfusion appartient à un autre hôpital");
         }
 
         AdverseReaction reaction = reactionRepository.save(AdverseReaction.builder()

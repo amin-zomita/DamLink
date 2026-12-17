@@ -6,16 +6,14 @@ import com.damlink.lab.messaging.event.DonationCollectedPayload;
 import com.damlink.lab.messaging.event.EventEnvelope;
 import com.damlink.lab.messaging.event.EventTypes;
 import com.damlink.lab.messaging.event.TransfusionReactionPayload;
+import com.damlink.lab.support.ServiceIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
@@ -28,14 +26,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /** Vérifie le JSON réellement échangé et la règle « publier seulement après commit ». */
-@SpringBootTest
+@ServiceIntegrationTest
 class EventMessagingTest {
 
     @Autowired Jackson2JsonMessageConverter converter;
     @Autowired EventPublisher publisher;
     @Autowired TransactionTemplate tx;
-    @MockitoBean RabbitTemplate rabbitTemplate;
-    @MockitoBean JwtDecoder jwtDecoder;
+    // Mock fourni par @ServiceIntegrationTest
+    @Autowired RabbitTemplate rabbitTemplate;
 
     private Message json(String body) {
         MessageProperties props = new MessageProperties();

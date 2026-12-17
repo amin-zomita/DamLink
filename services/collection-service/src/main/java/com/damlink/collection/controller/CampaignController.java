@@ -26,6 +26,8 @@ public class CampaignController {
     }
 
     @GetMapping
+    // Contrat : tout utilisateur authentifié, quel que soit son rôle
+    @PreAuthorize("isAuthenticated()")
     public List<CampaignResponse> getAllCampaigns() {
         return campaignService.getAllCampaigns();
     }

@@ -7,17 +7,14 @@ import com.damlink.transfusion.enums.BloodGroup;
 import com.damlink.transfusion.repository.HospitalRepository;
 import com.damlink.transfusion.repository.PatientRepository;
 import com.damlink.transfusion.repository.TransfusionRepository;
+import com.damlink.transfusion.support.ServiceIntegrationTest;
 import com.damlink.transfusion.support.TestJwts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
@@ -28,9 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** GET /api/v1/transfusions/units/{code}/trace : chemin routable par la Gateway (lot B3) et rôles. */
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:transfusion-trace-it;MODE=MySQL;DB_CLOSE_DELAY=-1")
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
+@ServiceIntegrationTest
+@TestPropertySource(properties = "spring.datasource.url=jdbc:h2:mem:transfusion-trace-it;MODE=MySQL;DB_CLOSE_DELAY=-1")
 class UnitTraceControllerTest {
 
     private static final String UNIT = "DL-2026-900003";
@@ -48,11 +44,8 @@ class UnitTraceControllerTest {
     @Autowired
     private TransfusionRepository transfusionRepository;
 
-    @MockitoBean
+    @Autowired
     private JwtDecoder jwtDecoder;
-
-    @MockitoBean
-    private RabbitTemplate rabbitTemplate;
 
     @BeforeEach
     void setUp() throws Exception {

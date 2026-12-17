@@ -1,0 +1,45 @@
+Lot B6 - resultats des tests (17/12/2026)
+Commande : ./mvnw.cmd -B clean test dans chaque projet, executes l'un apres l'autre, aucun autre composant demarre.
+Comptage : ligne de synthese Maven "Tests run" (inclut les classes @Nested).
+
+| Projet | Avant B6 | Apres B6 | Echecs / erreurs | Resultat |
+|---|---:|---:|---:|---|
+| eureka-server | 1 | 1 | 0 | BUILD SUCCESS |
+| config-server | 2 | 2 | 0 | BUILD SUCCESS |
+| gateway-service | 25 | 25 | 0 | BUILD SUCCESS |
+| _template-service | 14 | 14 | 0 | BUILD SUCCESS |
+| donor-service (MS1) | 92 | 127 | 0 | BUILD SUCCESS |
+| collection-service (MS2) | 22 | 113 | 0 | BUILD SUCCESS |
+| lab-service (MS3) | 53 | 72 | 0 | BUILD SUCCESS |
+| stock-service (MS4) | 188 | 188 | 0 | BUILD SUCCESS |
+| transfusion-service (MS5) | 35 | 64 | 0 | BUILD SUCCESS |
+| geo-service (MS7) | 77 | 77 | 0 | BUILD SUCCESS |
+| Total | 509 | 683 | 0 | |
+
+Non-regression : MS4 188 et MS7 77, inchanges et verts. MS4 n'a change que par le deplacement des codes
+HOSPITAL_NOT_FOUND / HOSPITAL_INACTIVE dans ErrorCodes (meme valeur, meme statut, tests existants inchanges).
+
+Profil de test (guide §13.2, M7)
+- src/test/resources/application.properties supprime dans MS2, MS3, MS5 ; application-test.properties + support/ServiceIntegrationTest
+  (copie du modele, spring.cloud.config.enabled=false et eureka.client.enabled=false dans l'annotation) dans MS2, MS3, MS5 ; deja present dans MS1.
+- Toutes les classes qui demarrent Spring utilisent @ServiceIntegrationTest (MS1, MS2, MS3, MS5). Exceptions documentees :
+  H2ConsoleSecurityTest (MS3) ajoute @ActiveProfiles({"dev","test"}) et une base memoire dediee ; classes MS5 avec datasource dediee
+  par @TestPropertySource.
+- Un test par service prouve que la configuration principale est chargee (MainConfigurationLoadedTest MS1, MS3, MS5 ;
+  CollectionServiceApplicationTests MS2) : valeurs de src/main lues dans l'Environment, profil test actif, H2 en memoire.
+- Recherche "8888|8761|5672|8089" dans la sortie complete des 10 executions : 0 ligne pour les 9 projets de service et Gateway ;
+  eureka-server : 2 lignes "Adding new peer nodes / Replica node URL http://localhost:8761/eureka/" (sa propre configuration de pair,
+  pas une tentative de connexion vers un composant externe). Aucun "Connection refused" hors exceptions fabriquees par les tests de repli.
+
+Tests de securite (une classe par controleur, jwt() avec roles et claims)
+| Service | Classes | Cas couverts par endpoint |
+|---|---|---|
+| MS1 | DonorControllerSecurityTest (50) | 401 sans jeton, 403 mauvais role, 403 DONOR_NOT_OWNED (GET /{id}/eligibility, PUT /{id}, DELETE /{id}), 2xx bon role ; vrai service et H2 |
+| MS2 | Appointment (34), Campaign (16), Site (16), Slot (16), Donation (8) ControllerSecurityTest | 401, 403 par mauvais role, 403 FORBIDDEN sur le rendez-vous d'un autre donneur (GET /{id}, PATCH /{id}/status), 2xx ; GET campaigns/sites/slots : 401 et 200 pour les 7 roles |
+| MS3 | AnalysisControllerSecurityTest (16) | 401, 403 mauvais role, 2xx (pas de controle de propriete dans MS3) |
+| MS5 | Hospital (7), Patient (7), Transfusion (11) ControllerSecurityTest | 401, 403 Spring Security (corps vide, pas 500), 403 FORBIDDEN sur la ressource d'un autre hopital, 2xx |
+
+Circuit (test MS5 StockClientIntegrationTest, faux MS4 HttpServer, ignore-exceptions identique au config-repo)
+- 20 reponses 404 de MS4 -> 20 x 404 UNIT_NOT_FOUND, circuit StockClientgetUnitByCodeString CLOSED, 0 appel refuse.
+- 20 reponses 403 de MS4 -> 20 x 403 REMOTE_ACCESS_DENIED, circuit CLOSED.
+- Contre-epreuve : ignore-exceptions neutralise -> les deux tests echouent (503 au lieu de 404/403). Fichier restaure a l'identique.

@@ -10,6 +10,7 @@ import com.damlink.lab.dto.DecisionRequest;
 import com.damlink.lab.dto.ResultsRequest;
 import com.damlink.lab.repository.AnalysisRepository;
 import com.damlink.lab.service.AnalysisService;
+import com.damlink.lab.support.ServiceIntegrationTest;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -22,9 +23,6 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -39,7 +37,7 @@ import static org.mockito.Mockito.verify;
  * Contrat producteur MS3 -> consommateur MS4 : le JSON réellement publié pour bag.qualified est relu
  * avec les records recopiés du contrat stock-service §7, sans tolérer de champ inconnu.
  */
-@SpringBootTest
+@ServiceIntegrationTest
 class BagQualifiedContractTest {
 
     // ---- Copie du contrat MS4 (stock-service, messaging/event) : ne pas remplacer par les classes de MS3 ----
@@ -61,8 +59,8 @@ class BagQualifiedContractTest {
     @Autowired AnalysisRepository repository;
     @Autowired Jackson2JsonMessageConverter converter;
     @Autowired ObjectMapper objectMapper;
-    @MockitoBean RabbitTemplate rabbitTemplate;
-    @MockitoBean JwtDecoder jwtDecoder;
+    // Mock fourni par @ServiceIntegrationTest
+    @Autowired RabbitTemplate rabbitTemplate;
 
     @BeforeEach
     void cleanDatabase() {

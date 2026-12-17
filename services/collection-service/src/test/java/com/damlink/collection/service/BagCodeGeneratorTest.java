@@ -5,19 +5,16 @@ import com.damlink.collection.exception.BusinessConflictException;
 import com.damlink.collection.messaging.DonationCollectedEvent;
 import com.damlink.collection.messaging.DonationCollectedPayload;
 import com.damlink.collection.enums.BloodGroup;
+import com.damlink.collection.support.ServiceIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.Column;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
@@ -37,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Code de poche DL-AAAA-NNNNNN : format, plage, unicité ; JSON réel de donation.collected. */
-@SpringBootTest
+@ServiceIntegrationTest
 class BagCodeGeneratorTest {
 
     private static final Instant COLLECTED_AT = Instant.parse("2026-12-08T09:10:00Z");
@@ -47,8 +44,6 @@ class BagCodeGeneratorTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MessageConverter converter;
     @Autowired ObjectMapper objectMapper;
-    @MockitoBean RabbitTemplate rabbitTemplate;
-    @MockitoBean JwtDecoder jwtDecoder;
 
     private String next() {
         return tx.execute(s -> generator.next(COLLECTED_AT));

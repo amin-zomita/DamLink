@@ -72,6 +72,7 @@ class TransfusionServiceTest {
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 transfusionService.recordTransfusion(new TransfusionRequest(10L, "UNIT-3", "Inf. Ali", null)));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        assertEquals("FORBIDDEN", ex.getCode());
     }
 
     @Test

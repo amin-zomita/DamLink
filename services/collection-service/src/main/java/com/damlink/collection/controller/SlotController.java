@@ -27,6 +27,8 @@ public class SlotController {
     }
 
     @GetMapping("/api/v1/sites/{id}/slots")
+    // Contrat : tout utilisateur authentifié, quel que soit son rôle
+    @PreAuthorize("isAuthenticated()")
     public List<SlotResponse> getSlotsBySiteAndDate(
             @PathVariable("id") Long siteId,
             @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date

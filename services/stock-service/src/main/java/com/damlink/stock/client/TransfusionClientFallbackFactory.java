@@ -1,6 +1,7 @@
 package com.damlink.stock.client;
 
 import com.damlink.stock.exception.BusinessRuleException;
+import com.damlink.stock.exception.ErrorCodes;
 import com.damlink.stock.exception.RemoteAccessDeniedException;
 import com.damlink.stock.exception.RemoteServiceUnavailableException;
 import feign.FeignException;
@@ -22,9 +23,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class TransfusionClientFallbackFactory implements FallbackFactory<TransfusionClient> {
 
-    /** Code du contrat §5 (409) : MS5 répond 404 pour l'hôpital du claim. */
-    public static final String HOSPITAL_NOT_FOUND = "HOSPITAL_NOT_FOUND";
-
     private static final Logger log = LoggerFactory.getLogger(TransfusionClientFallbackFactory.class);
 
     @Override
@@ -34,7 +32,7 @@ public class TransfusionClientFallbackFactory implements FallbackFactory<Transfu
             log.warn("Repli transfusion-service pour l'hopital {} : {} (statut HTTP {})",
                     id, cause.getClass().getSimpleName(), status);
             if (cause instanceof FeignException.NotFound) {
-                throw new BusinessRuleException(HOSPITAL_NOT_FOUND, "Hôpital " + id + " inconnu de transfusion-service");
+                throw new BusinessRuleException(ErrorCodes.HOSPITAL_NOT_FOUND, "Hôpital " + id + " inconnu de transfusion-service");
             }
             if (cause instanceof FeignException.Unauthorized || cause instanceof FeignException.Forbidden) {
                 throw new RemoteAccessDeniedException(status);

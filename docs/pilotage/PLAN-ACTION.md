@@ -16,9 +16,9 @@
 | B1 | Identité du donneur MS1 ↔ MS2 | B1, B2, B3 | — | validé |
 | B2 | MS5 ↔ MS4 (transfusion, hôpitaux) | B4, B5, M4 | — | validé |
 | B3 | Routage Gateway | M2, M3 (+ m8 route MS6 si décidé) | — | validé |
-| B4 | Événements MS1 | M1 | B1 | validé |
+| B4 | Événements MS1 | M1 | B1 | validé (`f2027e7`) |
 | B5 | Données d'analyse et codes de poche | M6, M8 | — | validé |
-| B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | à faire |
+| B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | en cours (une preuve réelle MS2 → MS1 manquante) |
 | B7 | Documentation, mineurs, cosmétiques | M9, m1..m12, c1..c4 | B1 à B6 | à faire |
 | B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | à faire |
 | G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | à faire |
@@ -142,6 +142,10 @@ Prérequis : B1 validé. Payloads de `events.md` §4.1, §4.2, §4.5 et §4.8 co
 
 ## B7 : Documentation, mineurs, cosmétiques (M9, m1..m12, c1..c4)
 
+**Décisions prises (17/12, Amin)** :
+- (a) `bag.rejected` reçoit un champ **additif** `reasonCategory` (`MEDICAL` | `TECHNICAL`), **version 1 conservée**. MS3 le renseigne ; MS1 : `MEDICAL` → ajournement de `damlink.donor.rejection-deferral-days` jours (180), `TECHNICAL` → aucun ajournement. **Aucun marqueur médical sur le bus.** Contrat (`events.md` §4.5, `donor-service.md` §4) mis à jour avant le code.
+- (b) `DELETE /donors/{id}` devient une **désactivation** : statut `INACTIVE`, historique conservé, publication de `donor.eligibility.changed` avec `eligible=false`. Contrat MS1 mis à jour avant le code.
+
 | Sous-tâche | Fichiers | Agent |
 |---|---|---|
 | Contrats : MS2 complet (modèle), MS1 et MS5 au format du modèle, `events.md` (statut global, historique), `demo-data.md` (MS1, MS5, MS7 alignés : coordonnées, e-mails, statut de donor2) | `docs/contracts/**` | docs-keeper |
@@ -168,6 +172,7 @@ Bases de démo **propres** : nouvelles bases H2 dans `services/<svc>/data/` et b
 | Activer `damlink.stock.hospital-verification.enabled=true` dans `config-repo/stock-service.properties` (décision du 14/12, **modification autorisée par ce lot**) | supervisor |
 | Scénario §19.3 étapes 1 à 7 via la Gateway, sans contournement, avec RabbitMQ et DLQ vides | integration-tester |
 | Réinitialiser ensemble les bases de MS2, MS3, MS4 et MS5 (numérotation des poches et transfusions cohérentes) | supervisor, après accord d'Amin |
+| Réinitialiser **ensemble** MS1 et `donor_locations` de MS7 (décision du 17/12) | supervisor, après accord d'Amin |
 | Mise à jour de README, PROJECT_STATUS et ETAT-PROJET | docs-keeper |
 
 **Validation fonctionnelle** :

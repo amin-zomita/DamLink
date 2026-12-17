@@ -2,10 +2,10 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 14/12/2026, fin du lot B4
+- **Dernière mise à jour** : 17/12/2026, fin de session du lot B6 (en cours)
 - **Dossier de travail** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, dépôt git local (branche `develop`, sans remote)
 - **Référence** : `C:\Users\Amine\Desktop\DamLink`, lecture seule (dépôt GitHub `amin-zomita/DamLink`, `develop` à `ff674cb`)
-- **Dernier commit** : `feat(donor): événements donneur produits et consommés` (B4, hash : `git log -1`) ; précédents `8869996` (B5), `07a8b96` (B3)
+- **Dernier commit** : `fix(security,tests): rôles sur tous les endpoints, profil de test commun et circuits Feign` (B6, hash : `git log -1`) ; précédents `f2027e7` (B4), `8869996` (B5)
 
 ## Où on en est
 
@@ -14,7 +14,7 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | Indicateur | Valeur |
 |---|---|
 | Projets Maven | 10 (3 d'infrastructure, modèle, MS1, MS2, MS3, MS4, MS5, MS7) |
-| Tests | **509 verts**, 0 échec (Gateway 25, MS1 92, MS2 22, MS3 53, MS4 188, MS5 35, MS7 77, autres inchangés) |
+| Tests | **683 verts**, 0 échec (Eureka 1, Config 2, Gateway 25, modèle 14, MS1 127, MS2 113, MS3 72, MS4 188, MS5 64, MS7 77) |
 | Exécution réelle | **8 applications UP** dans Eureka, health 200, 401 sans jeton partout |
 | Routage Gateway | **46 endpoints sur 46** joignables via la Gateway (B3) |
 | RabbitMQ | **10 files sur 10** avec leur consommateur : 8 à l'audit, plus les 2 de `donor-service` (B4) ; contrôle d'ensemble en B8 |
@@ -30,9 +30,9 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | B1 | Identité du donneur (B1, B2, B3) | **validé** | `68a992c`, `ad0e63f` | `docs/verification/integration/B1-*.txt` |
 | B2 | MS5 ↔ MS4 (B4, B5, M4) | **validé** | `e5c4180` | `docs/verification/integration/B2-*.txt` |
 | B3 | Routage Gateway (M2, M3) | **validé** | `07a8b96` | `docs/verification/integration/B3-*.txt` |
-| B4 | Événements MS1 (M1) | **validé** | commit du lot B4 | `docs/verification/integration/B4-*.txt` |
+| B4 | Événements MS1 (M1) | **validé** | `f2027e7` | `docs/verification/integration/B4-*.txt` |
 | B5 | `collectedAt` MS3, `bagCode` (M6, M8) | **validé** | `8869996` | `docs/verification/integration/B5-*.txt` |
-| B6 | Sécurité et tests (M5, M7) | à faire | — | — |
+| B6 | Sécurité et tests (M5, M7) | **en cours** : tests et matrice OK, circuit MS5 → MS4 prouvé ; reste la preuve réelle « 404/403 de MS1 relayés par MS2, circuit CLOSED » (aucun compte DONOR sans profil MS1) | commit du lot B6 | `docs/verification/integration/B6-*.txt` |
 | B7 | Documentation, mineurs, cosmétiques | à faire | — | — |
 | B8 | Scénario §19.3 complet et non-régression | à faire | — | — |
 | G1 | Analyse des branches Git (lecture seule) | à faire | — | — |
@@ -57,15 +57,29 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 14/12 | B5 : `bagCode` `DL-AAAA-NNNNNN` généré par MS2, `collectedAt` obligatoire dans MS3, payload `bag.qualified` exactement conforme au contrat MS4 | Amin |
 | 14/12 | B5 : plage MS2 `DL-AAAA-001000` à `DL-AAAA-899999` (`000001`-`000999` démo MS3 et exemples, `9000xx` démo MS4), sans remise à zéro annuelle ; `bag.qualified` sans `analysisId` ni `donorId`, sans changement de version car ces champs n'ont jamais été contractuels | supervisor, confirmée par Amin |
 | 14/12 | B4 : payloads `donor.*` de MS7 adoptés ; `bag.rejected` → ajournement de précaution de 180 jours pour tout rejet ; MS1 ne consomme pas `transfusion.reaction.reported` (10 files) ; détail dans `events.md` §4 et `donor-service.md` §4 | supervisor (contrat) |
+| 17/12 | Lot B4 validé (`f2027e7`) | Amin |
+| 17/12 | B7 : `bag.rejected` reçoit un champ additif `reasonCategory` (`MEDICAL` \| `TECHNICAL`), version 1 conservée ; MS1 : `MEDICAL` → ajournement `damlink.donor.rejection-deferral-days` (180), `TECHNICAL` → aucun ajournement ; aucun marqueur médical sur le bus (remplace les décisions ouvertes 3 et 4) | Amin |
+| 17/12 | B7 : la suppression d'un donneur devient une désactivation (statut `INACTIVE`, historique conservé) qui publie `donor.eligibility.changed` `eligible=false` | Amin |
+| 17/12 | B8 : réinitialiser ensemble MS1 et `donor_locations` de MS7 | Amin |
+| 17/12 | Services H2 (MS1, MS2, MS3) : exécution par `java -jar target\<service>.jar` et arrêt par Ctrl+C (jamais d'arrêt brutal) | Amin |
 
 ## Décisions ouvertes
 
 1. Retrait définitif des restes de MS6 (route Gateway, rôle `QUALITY_AGENT`, config-repo, schémas) : PROJECT_STATUS point 2.
 2. Responsables fonctionnels de MS1, MS2, MS3, MS5 (« à attribuer »).
-3. **Durée de 180 jours** de l'ajournement après rejet (`damlink.donor.rejected-bag-deferral-days`) : choix du supervisor, à confirmer.
-4. Champ facultatif `positiveMarkers` dans `bag.rejected`, émis par MS3, pour que MS1 adapte l'ajournement au motif (`events.md` §4.5).
 
 ## Problèmes ouverts
+
+Constats du lot B6 (17/12) :
+- **Preuve manquante pour valider B6** : 20 appels MS2 → MS1 avec un 404 (ou 409) relayé et circuit `DonorClientcheckMyEligibility` CLOSED. Seuls donor1 et donor2 ont le rôle DONOR, et tous deux ont un profil MS1 rattaché. Il faut un compte Keycloak DONOR temporaire sans profil (comme `donor-b4` en B4), sur accord d'Amin. Un 403 de MS1 via MS2 est inatteignable, car les deux endpoints exigent DONOR. Le reste du contrôle MS2 → MS1 est prouvé : 20 × 409 métier avec MS1 à 200 → CLOSED ; MS1 arrêté → OPEN et `PENDING_VERIFICATION` ; relance → HALF_OPEN puis CLOSED.
+- Le modèle `_template-service` a une Javadoc de `ServiceIntegrationTest` encodée deux fois en UTF-8 (copies MS2, MS3 et MS5 réparées) → B7.
+- MS2 : un refus de rôle `@PreAuthorize` renvoie 403 `FORBIDDEN`, comme un refus de propriété (handler `AccessDeniedException`) → B7 (m4, avec A5).
+- MS5 : `GlobalExceptionHandler` n'étend pas `ResponseEntityExceptionHandler` ; avec `problemdetails.enabled`, le 400 de validation sort probablement sans `code` → B7 (m4, déjà noté en B3).
+- MS5 : `MISSING_HOSPITAL_ID` / `INVALID_HOSPITAL_ID` absents du contrat, et nommés différemment de `HOSPITAL_CLAIM_MISSING` (MS4) → B7.
+- Replis : un 400 de MS1 devient `PENDING_VERIFICATION` dans MS2 ; un 400 ou un 409 de l'appelé devient 503 dans MS4 et MS5 (logique métier, hors B6). Le circuit ne compte plus ces cas comme pannes → B7.
+- MS2 : console H2 en `permitAll` dans tous les profils (m3) ; MS1, MS4 et MS7 : `/actuator/**` en `permitAll` (`metrics` lisible sans jeton) ; délais Feign 2 s + 3 s supérieurs au TimeLimiter de 4 s (sans effet sur le comportement, 503 cohérent) → B7.
+- Arrêt propre : les consoles lancées par l'outil héritent d'un Ctrl+C désactivé. Le testeur a réactivé Ctrl+C dans son lanceur ; plusieurs composants ont été arrêtés par `System.exit(0)`, qui passe par les mêmes crochets d'arrêt Spring. Journaux d'arrêt propre présents pour MS1 à MS7 → méthode à valider par Amin.
+- Données de démo modifiées en B6 : MS5 patient 3 `PAT-B6-H1-ONEG` et transfusion 3 ; MS4 commande 2 livrée, unité `DL-2026-900038` `TRANSFUSED` ; MS2 créneau 33, rendez-vous 33 à 39 annulés → réinitialisation en B8.
 
 Ceux de l'audit A sauf B1..B5, M2..M4, M6, M8 et M1 (corrigés) : M5, M7, M9, m1..m12, c1..c4 (voir PLAN-ACTION pour leur lot). Constats du lot B1, non bloquants :
 - O1 : un 403 d'autorisation Spring (`@PreAuthorize`) a un corps vide dans MS1 (pas de Problem Details) → B7 (m4).
@@ -92,4 +106,4 @@ Ceux de l'audit A sauf B1..B5, M2..M4, M6, M8 et M1 (corrigés) : M5, M7, M9, m1
 
 ## Prochaine étape
 
-**Lot B6 : sécurité et tests** (M5, M7 ; `ignore-exceptions` Feign). Ordre global : B6 … B8 → G1 → C → G2.
+**Lot B7** (décisions du 17/12 consignées dans PLAN-ACTION), après la preuve manquante de B6 (compte DONOR temporaire sans profil MS1, sur accord d'Amin), qui fera passer B6 à « validé ». Ordre global : B7 → B8 → G1 → C → G2.

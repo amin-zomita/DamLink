@@ -12,6 +12,7 @@ import com.damlink.collection.feign.DonorEligibilityResponse;
 import com.damlink.collection.messaging.DonationCollectedEvent;
 import com.damlink.collection.messaging.RabbitMQConfig;
 import com.damlink.collection.repository.*;
+import com.damlink.collection.support.ServiceIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,11 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -43,8 +41,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@ServiceIntegrationTest
 class CollectionServiceIntegrationTest {
 
     // sub Keycloak réalistes (UUID) ; aucun claim donorId fabriqué
@@ -75,11 +72,9 @@ class CollectionServiceIntegrationTest {
     @MockitoBean
     private DonorClient donorClient;
 
-    @MockitoBean
+    // Mock fourni par @ServiceIntegrationTest
+    @Autowired
     private RabbitTemplate rabbitTemplate;
-
-    @MockitoBean
-    private JwtDecoder jwtDecoder;
 
     @BeforeEach
     void cleanDatabase() {

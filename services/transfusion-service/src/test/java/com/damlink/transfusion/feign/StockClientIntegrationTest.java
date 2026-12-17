@@ -5,8 +5,11 @@ import com.damlink.transfusion.enums.BloodGroup;
 import com.damlink.transfusion.messaging.DamlinkEventEnvelope;
 import com.damlink.transfusion.messaging.TransfusionRecordedEvent;
 import com.damlink.transfusion.repository.PatientRepository;
+import com.damlink.transfusion.support.ServiceIntegrationTest;
 import com.damlink.transfusion.support.TestJwts;
 import com.sun.net.httpserver.HttpServer;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
@@ -19,15 +22,12 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -56,16 +56,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * l'appel Feign, circuit breaker OpenFeign activé. Vérifie le relais du jeton, la traduction des
  * erreurs distantes (404, 401/403, panne) et la publication de transfusion.recorded après commit.
  */
-@SpringBootTest(properties = {
+@ServiceIntegrationTest
+@TestPropertySource(properties = {
         "spring.cloud.openfeign.circuitbreaker.enabled=true",
-        "spring.datasource.url=jdbc:h2:mem:transfusion-feign-it;MODE=MySQL;DB_CLOSE_DELAY=-1"
+        "spring.datasource.url=jdbc:h2:mem:transfusion-feign-it;MODE=MySQL;DB_CLOSE_DELAY=-1",
+        // Mêmes réglages que config-repo/application.properties (non chargé en test) :
+        // 400/401/403/404/409 sont des réponses métier, elles ne comptent pas comme panne.
+        "resilience4j.circuitbreaker.configs.default.sliding-window-size=10",
+        "resilience4j.circuitbreaker.configs.default.failure-rate-threshold=50",
+        "resilience4j.circuitbreaker.configs.default.ignore-exceptions=feign.FeignException$BadRequest,"
+                + "feign.FeignException$Unauthorized,feign.FeignException$Forbidden,"
+                + "feign.FeignException$NotFound,feign.FeignException$Conflict"
 })
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class StockClientIntegrationTest {
 
     private static final String TOKEN = "test-token-hospital1";
+
+    /** Nom du circuit créé par OpenFeign pour StockClient#getUnitByCode(String). */
+    private static final String CIRCUIT = "StockClientgetUnitByCodeString";
 
     /** Réponse que renverra le faux MS4 : statut + corps JSON. */
     private static final AtomicReference<Integer> STUB_STATUS = new AtomicReference<>(200);
@@ -114,10 +123,13 @@ class StockClientIntegrationTest {
     @Autowired
     private MessageConverter messageConverter;
 
-    @MockitoBean
+    @Autowired
+    private CircuitBreakerRegistry circuitBreakerRegistry;
+
+    @Autowired
     private JwtDecoder jwtDecoder;
 
-    @MockitoBean
+    @Autowired
     private RabbitTemplate rabbitTemplate;
 
     private Long patientId;
@@ -259,6 +271,42 @@ class StockClientIntegrationTest {
                 .contains("\"occurredAt\":\"2026-12-13T10:00:00Z\"")
                 .contains("\"transfusedAt\":\"2026-12-13T10:00:00Z\"")
                 .contains("\"transfusionId\":10");
+    }
+
+    /** 20 réponses 404 de MS4 : 20 fois 404 UNIT_NOT_FOUND, jamais 503, circuit toujours fermé. */
+    @Test
+    @Order(9)
+    void repeated404DoNotOpenCircuit() throws Exception {
+        stub(404, "{\"code\":\"UNIT_NOT_FOUND\"}");
+        for (int i = 0; i < 20; i++) {
+            postTransfusion("DL-404-" + i)
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("UNIT_NOT_FOUND"));
+        }
+        CircuitBreaker circuit = existingCircuit();
+        assertThat(circuit.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+        assertThat(circuit.getMetrics().getNumberOfNotPermittedCalls()).isZero();
+    }
+
+    /** 20 réponses 403 de MS4 : 20 fois 403 REMOTE_ACCESS_DENIED, jamais 503, circuit toujours fermé. */
+    @Test
+    @Order(10)
+    void repeated403DoNotOpenCircuit() throws Exception {
+        stub(403, "{}");
+        for (int i = 0; i < 20; i++) {
+            postTransfusion("DL-403-" + i)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("REMOTE_ACCESS_DENIED"));
+        }
+        CircuitBreaker circuit = existingCircuit();
+        assertThat(circuit.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+        assertThat(circuit.getMetrics().getNumberOfNotPermittedCalls()).isZero();
+    }
+
+    /** Circuit réellement créé par OpenFeign (find ne le crée pas s'il est absent). */
+    private CircuitBreaker existingCircuit() {
+        return circuitBreakerRegistry.find(CIRCUIT)
+                .orElseThrow(() -> new AssertionError("Circuit " + CIRCUIT + " absent du CircuitBreakerRegistry"));
     }
 
     /** Dernier test : faux MS4 arrêté (connexion refusée) -> 503 ; le serveur est relancé sur le même port. */

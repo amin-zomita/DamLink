@@ -1,0 +1,268 @@
+Lot B6 - circuits Resilience4j en reel (17/12/2026, 22:14 - 22:23 heure locale, 21:14Z - 21:23Z)
+Agent : integration-tester. Aucun fichier de code ni de configuration modifie.
+
+Environnement
+- Deja en marche, non touches : Keycloak 8089, MySQL 3306, PostgreSQL 5432, RabbitMQ 5672/15672.
+- Lances pour la verification (journal target\run.log de chaque composant) :
+  eureka-server 8761 et config-server 8888 (.\mvnw.cmd spring-boot:run, config-server sans surcharge de profil : profil "native") ;
+  MS1 donor 8081, MS2 collection 8082, MS3 lab 8083, MS4 stock 8084 : .\mvnw.cmd -B -DskipTests package puis
+  java -jar target\<service>-1.0.0-SNAPSHOT.jar --spring.profiles.active=dev, chacun dans sa console ;
+  MS5 transfusion 8085 et MS7 geo 8087 : .\mvnw.cmd -B spring-boot:run -Dspring-boot.run.profiles=dev ; gateway 8090 : .\mvnw.cmd -B spring-boot:run.
+- Tous les services : profil "dev" actif, configuration lue au Config Server (name=<service>, profiles=[dev]), UP sur /actuator/health
+  et UP dans Eureka (8 applications : CONFIG-SERVER, GATEWAY-SERVICE, DONOR, COLLECTION, LAB, STOCK, TRANSFUSION, GEO).
+- Jetons : password grant, client damlink-postman, en memoire uniquement (secret lu dans C:\Users\Amine\Desktop\DamLink\keycloak\secrets.local.txt,
+  absent du depot de travail). Aucun jeton, en-tete Authorization, secret ni mot de passe dans ce fichier. Corps JSON envoyes en UTF-8.
+- Appels metier : Gateway http://localhost:8090/api/v1/... ; les appels marques DIAGNOSTIC vont directement sur le port d'un service (admin1).
+
+Configuration verifiee
+- GET http://localhost:8888/<service>/dev (stock, geo, transfusion, collection) contient :
+  resilience4j.circuitbreaker.configs.default.ignore-exceptions=feign.FeignException$BadRequest,feign.FeignException$Unauthorized,
+  feign.FeignException$Forbidden,feign.FeignException$NotFound,feign.FeignException$Conflict
+- MS4 et MS7 demarrent UP avec ce config-repo : "Started StockServiceApplication in 72.994 seconds", "Started GeoServiceApplication in 22.258 seconds",
+  /actuator/health UP, UP dans Eureka ; 0 ligne "Failed to bind" / "APPLICATION FAILED TO START" dans leurs journaux.
+- MS2 : plus aucune propriete resilience4j active dans src/main/resources/application.properties (les 3 lignes instances.donorClient retirees,
+  remplacees par un commentaire) ; le circuit reel s'appelle DonorClientcheckMyEligibility.
+- Etat du circuit : GET /actuator/metrics/resilience4j.circuitbreaker.state?tag=name:<circuit>&tag=state:closed|open|half_open (valeur 1 = etat courant),
+  appel DIAGNOSTIC direct (8085, 8082) avec admin1. Compteurs : resilience4j.circuitbreaker.calls (kind successful/failed/ignored) et
+  resilience4j.circuitbreaker.not.permitted.calls. La metrique existe des que le circuit est cree (au premier appel Feign ; avant : 404).
+
+=============== MS5 -> MS4 : circuit StockClientgetUnitByCodeString ===============
+Ecart a la consigne pour les sondes : aucune unite TRANSFUSED dans MS4 (bases MS4 reinitialisees depuis B2), et MS5 refuse en 409
+UNIT_ALREADY_TRANSFUSED AVANT l'appel a MS4 toute unite deja presente dans sa table transfusions (DL-2026-900003, DL-2026-900034).
+Les sondes utilisent donc une unite DELIVERED a hospital1 et un patient de hospital1 incompatible (O_NEG recoit seulement O_NEG) :
+MS4 repond 200, MS5 refuse en 409 INCOMPATIBLE_BLOOD_GROUP, rien n'est cree. L'etape 2 utilise la meme unite (DL-2026-900003 aurait
+donne 409 UNIT_ALREADY_TRANSFUSED sans appeler MS4).
+
+== Preparation MS5/MS4 (2026-12-17T21:14:07.816Z)
+POST /patients {PAT-B6-H1-ONEG, O_NEG, 1980} [hospital1] -> 201 {"id":3,"anonymousCode":"PAT-B6-H1-ONEG","bloodGroup":"O_NEG","birthYear":1980,"hospitalId":1,"createdAt":"2026-12-17T21:14:08.190527900Z"}
+POST /orders {O_POS, RED_CELLS, 1, NORMAL, centre 1} [hospital1] -> 201 id=2 status=PENDING
+PATCH /orders/2/status RESERVED [stock1] -> 200 status=RESERVED lines=[{"unitCode":"DL-2026-900038","expiryDate":"2027-01-05"}]
+PATCH /orders/2/status DELIVERED [stock1] -> 200 status=DELIVERED
+GET /units/DL-2026-900038 [hospital1] -> 200 {"id":38,"code":"DL-2026-900038","donationId":9038,"bloodGroup":"O_POS","productType":"RED_CELLS","collectedAt":"2026-11-24T07:30:00Z","qualifiedAt":"2026-11-25T08:30:00Z","expiryDate":"2027-01-05","expired":false,"status":"DELIVERED","centerId":1,"centerCode":"CNTS-TUNIS","deliveredToHospitalId":1,"updatedAt":"2026-12-17T21:14:08Z"}
+
+== Etape 1 : MS5 -> MS4, unite inconnue (404 de MS4)
+  [DIAGNOSTIC 8085, admin1] avant le premier appel : etat=INCONNU {"closed":"HTTP 404","open":"HTTP 404","half_open":"HTTP 404"} ; calls="HTTP 404 "
+-- etape 1 : debut 2026-12-17T21:14:17.307Z
+   fin 2026-12-17T21:14:18.673Z ; 20 x POST /transfusions [hospital1] {"patientId":1,"unitCode":"DL-2026-999999","nurseName":"Infirmiere B6","notes":"B6 etape 1"} -> {"404 UNIT_NOT_FOUND":20}
+   corps (dernier) : {"type":"about:blank","title":"Not Found","status":404,"detail":"Aucune unité sanguine trouvée avec le code : DL-2026-999999","instance":"/api/v1/transfusions","code":"UNIT_NOT_FOUND"}
+  [DIAGNOSTIC 8085, admin1] apres 20 appels : etat=CLOSED {"closed":1,"open":0,"half_open":0} ; calls={"successful":0,"failed":0,"ignored":20,"not_permitted":"(metrique interrogee sous un mauvais nom a cette etape ; 0 lu avant l'etape 3)"}
+
+== Etape 2 : MS5 -> MS4, unite DL-2026-900038 livree a hospital1, demandee par hospital2 (403 de MS4)
+-- etape 2 : debut 2026-12-17T21:14:18.805Z
+   fin 2026-12-17T21:14:19.894Z ; 20 x POST /transfusions [hospital2] {"patientId":2,"unitCode":"DL-2026-900038","nurseName":"Infirmiere B6","notes":"B6 etape 2"} -> {"403 REMOTE_ACCESS_DENIED":20}
+   corps (dernier) : {"type":"about:blank","title":"Forbidden","status":403,"detail":"Accès refusé par stock-service à l'unité DL-2026-900038","instance":"/api/v1/transfusions","code":"REMOTE_ACCESS_DENIED"}
+  [DIAGNOSTIC 8085, admin1] apres 20 appels : etat=CLOSED {"closed":1,"open":0,"half_open":0} ; calls={"successful":0,"failed":0,"ignored":40,"not_permitted":"(metrique interrogee sous un mauvais nom a cette etape ; 0 lu avant l'etape 3)"}
+
+== Etape 3 : MS4 arrete proprement (21:16:11Z, "Graceful shutdown complete", "HikariPool-1 - Shutdown completed", desinscription Eureka)
+  [DIAGNOSTIC 8085] avant : etat=CLOSED ; calls={"successful":0,"failed":0,"ignored":40,"not_permitted":0}
+  POST /transfusions [hospital1] {"patientId":3,"unitCode":"DL-2026-900038","nurseName":"Infirmiere B6","notes":"B6 etape 3"} (patient 3 O_NEG : si MS4 repondait, MS5 refuserait en 409, rien ne serait cree)
+  appel  1 2026-12-17T21:16:29.045Z -> 503 STOCK_SERVICE_UNAVAILABLE (4192 ms) ; circuit apres : CLOSED
+  appel  2 2026-12-17T21:16:33.130Z -> 503 STOCK_SERVICE_UNAVAILABLE (4038 ms) ; circuit apres : CLOSED
+  appel  3 2026-12-17T21:16:37.194Z -> 503 STOCK_SERVICE_UNAVAILABLE (4034 ms) ; circuit apres : CLOSED
+  appel  4 2026-12-17T21:16:41.260Z -> 503 STOCK_SERVICE_UNAVAILABLE (4039 ms) ; circuit apres : CLOSED
+  appel  5 2026-12-17T21:16:45.331Z -> 503 STOCK_SERVICE_UNAVAILABLE (4042 ms) ; circuit apres : CLOSED
+  appel  6 2026-12-17T21:16:49.388Z -> 503 STOCK_SERVICE_UNAVAILABLE (4030 ms) ; circuit apres : CLOSED
+  appel  7 2026-12-17T21:16:53.461Z -> 503 STOCK_SERVICE_UNAVAILABLE (4037 ms) ; circuit apres : CLOSED
+  appel  8 2026-12-17T21:16:57.529Z -> 503 STOCK_SERVICE_UNAVAILABLE (4042 ms) ; circuit apres : CLOSED
+  appel  9 2026-12-17T21:17:01.591Z -> 503 STOCK_SERVICE_UNAVAILABLE (4033 ms) ; circuit apres : CLOSED
+  appel 10 2026-12-17T21:17:05.662Z -> 503 STOCK_SERVICE_UNAVAILABLE (4043 ms) ; circuit apres : OPEN
+  appel 11 2026-12-17T21:17:05.716Z -> 503 STOCK_SERVICE_UNAVAILABLE (27 ms) ; circuit apres : OPEN
+  appel 12 2026-12-17T21:17:05.769Z -> 503 STOCK_SERVICE_UNAVAILABLE (26 ms) ; circuit apres : OPEN
+  appel 13 2026-12-17T21:17:05.819Z -> 503 STOCK_SERVICE_UNAVAILABLE (26 ms) ; circuit apres : OPEN
+  bilan : {"503 STOCK_SERVICE_UNAVAILABLE":13} ; circuit OPEN apres l'appel 10
+  [DIAGNOSTIC 8085] calls={"successful":0,"failed":10,"ignored":40,"not_permitted":3}
+  corps (circuit ouvert) : {"type":"about:blank","title":"Service Unavailable","status":503,"detail":"Le service de stock est actuellement indisponible. Impossible de valider la transfusion.","instance":"/api/v1/transfusions","code":"STOCK_SERVICE_UNAVAILABLE"}
+
+== Etape 4 : MS4 relance (java -jar, Started 21:17:52Z, UP dans Eureka 21:17:53Z) ; circuit OPEN depuis 21:17:05Z (> 10 s)
+  [DIAGNOSTIC 8085] avant la sonde : etat=OPEN {"closed":0,"open":1,"half_open":0} (pas de transition automatique OPEN -> HALF_OPEN : elle a lieu au premier appel)
+  sondes : POST /transfusions [hospital1] {"patientId":3,"unitCode":"DL-2026-900038","nurseName":"Infirmiere B6","notes":"B6 etape 4 sonde"} -> MS4 repond 200 (unite livree a hospital1), MS5 refuse ensuite en 409 INCOMPATIBLE_BLOOD_GROUP (patient O_NEG, unite O_POS) sans rien creer
+  sonde  1 2026-12-17T21:18:15.293Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : HALF_OPEN
+  sonde  2 2026-12-17T21:18:15.377Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : HALF_OPEN
+  sonde  3 2026-12-17T21:18:15.444Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : HALF_OPEN
+  sonde  4 2026-12-17T21:18:15.509Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : HALF_OPEN
+  sonde  5 2026-12-17T21:18:15.582Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : HALF_OPEN
+  sonde  6 2026-12-17T21:18:15.650Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : HALF_OPEN
+  sonde  7 2026-12-17T21:18:15.718Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : HALF_OPEN
+  sonde  8 2026-12-17T21:18:15.786Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : HALF_OPEN
+  sonde  9 2026-12-17T21:18:15.852Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : HALF_OPEN
+  sonde 10 2026-12-17T21:18:15.919Z -> 409 INCOMPATIBLE_BLOOD_GROUP ; circuit apres : CLOSED
+  bilan sondes : {"409 INCOMPATIBLE_BLOOD_GROUP":10}
+  [DIAGNOSTIC 8085] calls={"successful":10,"failed":10,"ignored":40,"not_permitted":4}
+  2026-12-17T21:18:16.050Z POST /transfusions [hospital1] {"patientId":1,"unitCode":"DL-2026-900038","nurseName":"Infirmiere B6","notes":"B6 etape 4 transfusion finale"} -> 201 
+  corps : {"id":3,"patientId":1,"patientAnonymousCode":"PAT-B2-H1-140729","patientBloodGroup":"A_POS","unitCode":"DL-2026-900038","hospitalId":1,"nurseName":"Infirmiere B6","notes":"B6 etape 4 transfusion finale","transfusedAt":"2026-12-17T21:18:15.998590300Z","reactions":[]}
+  [DIAGNOSTIC 8085] apres : etat=CLOSED ; calls={"successful":11,"failed":10,"ignored":40,"not_permitted":4}
+  GET /units/DL-2026-900038 [stock1] -> 200 status=TRANSFUSED deliveredToHospitalId=1
+
+Extrait du journal MS5 (target\run.log) pendant l'etape 3 :
+2026-12-17T22:16:27.013+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:16:29.011+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-9] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:16:31.075+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:16:33.077+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-4] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:16:35.159+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:16:37.161+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-8] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:16:39.226+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:16:41.229+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-2] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:16:43.296+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:16:45.296+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-7] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:16:47.371+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:16:49.356+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-9] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:16:51.419+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:16:53.419+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-4] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:16:55.494+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:16:57.498+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-8] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:16:59.561+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:17:01.556+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-2] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:17:03.619+01:00  WARN 7960 --- [transfusion-service] [pool-2-thread-2] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInst
+2026-12-17T22:17:05.629+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-7] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : TimeoutException (HTTP -1)
+2026-12-17T22:17:05.683+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-9] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : CallNotPermittedException (HTTP -1)
+2026-12-17T22:17:05.737+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-4] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : CallNotPermittedException (HTTP -1)
+2026-12-17T22:17:05.790+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-8] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : CallNotPermittedException (HTTP -1)
+2026-12-17T22:17:05.885+01:00  WARN 7960 --- [transfusion-service] [nio-8085-exec-6] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900038 : CallNotPermittedException (HTTP -1)
+
+Lecture : MS4 desinscrit, le cache du load balancer garde l'ancienne instance quelques secondes ; chaque appel se termine par le
+TimeLimiter (4 s) -> TimeoutException -> repli 503 ; au 10e echec enregistre (fenetre vide au depart : 10 echecs sur 10), le circuit
+passe OPEN ; ensuite CallNotPermittedException, reponse immediate (26-27 ms) 503 STOCK_SERVICE_UNAVAILABLE. Pendant l'etape 4 : aucune ligne
+StockClientFallbackFactory ; publication "transfusion.recorded" (id=52997918-...) pour la transfusion 3.
+
+DIAGNOSTIC http.server.requests (fin de test) :
+MS5 8085 POST /api/v1/transfusions : tags [{"tag":"method","values":["POST"]},{"tag":"status","values":["503","404","201","409","403"]}] ; 404 = 20 ; 403 = 20 ; 503 = 14 ; 409 = 10 ; 201 = 1
+MS4 8084 /api/v1/units/{code} (instance relancee 21:17:52Z) : tags [{"tag":"method","values":["GET"]},{"tag":"status","values":["200"]}] ; 200 COUNT = 12
+(MS4 relance a 21:17:52Z : 12 x 200 = 10 sondes + transfusion finale + GET stock1 ; MS5 503 = 13 appels + 1 relecture du corps.)
+
+=============== MS2 -> MS1 : circuit DonorClientcheckMyEligibility ===============
+== Preparation MS2 (2026-12-17T21:20:06.635Z)
+Comptes Keycloak portant le role DONOR (API d'administration, lecture seule) : donor1, donor2 ; tous deux ont un profil dans MS1 (GET /donors [admin1] : donneurs 1 et 2).
+POST /slots {site 1, 2026-12-21 08:00-12:00, capacite 50} [agent1] -> 201 {"id":33,"siteId":1,"siteName":"Site B4 Tunis","campaignId":null,"slotDate":"2026-12-21","startTime":"08:00:00","endTime":"12:00:00","capacity":50,"bookedCount":0,"remainingCapacity":50}
+GET /appointments/me [donor1] -> 200 statuts=["1:COMPLETED"]
+GET /appointments/me [donor2] -> 200 statuts=[]
+
+== Etape 5a : MS2 -> MS1, reponses 4xx de MS1
+  404 DONOR_NOT_FOUND / 409 DONOR_IDENTITY_MISMATCH relayes : NON REALISABLE en reel sans creer de compte (aucun compte DONOR sans profil, sub de donor1/donor2 deja rattaches).
+  403 de MS1 via MS2 : NON ATTEIGNABLE (POST /appointments exige DONOR et GET /donors/me/eligibility exige DONOR ; le jeton relaye porte toujours DONOR).
+  [DIAGNOSTIC 8082, admin1] avant : etat=INCONNU {"closed":"HTTP 404","open":"HTTP 404","half_open":"HTTP 404"} ; calls="HTTP 404 "
+  Complement : 20 x POST /appointments [donor2] {slotId 33} : MS1 repond 200 eligible=false (ajournement actif), MS2 refuse en 409 DONOR_NOT_ELIGIBLE
+  debut 2026-12-17T21:20:07.592Z
+  fin 2026-12-17T21:20:09.678Z -> {"409 DONOR_NOT_ELIGIBLE":20}
+  corps (dernier) : {"type":"about:blank","title":"Conflit métier","status":409,"detail":"ACTIVE_DEFERRAL","instance":"/api/v1/appointments","code":"DONOR_NOT_ELIGIBLE"}
+  [DIAGNOSTIC 8082] apres : etat=CLOSED {"closed":1,"open":0,"half_open":0} ; calls={"successful":20,"failed":0,"ignored":0,"not_permitted":0}
+
+== Etape 5b : MS1 arrete par Ctrl+C (evenement CTRL_C, 21:20:15Z) : "Graceful shutdown complete", "HikariPool-1 - Shutdown completed", desinscription Eureka 21:20:20Z
+  [DIAGNOSTIC 8082] avant : etat=CLOSED ; calls={"successful":20,"failed":0,"ignored":0,"not_permitted":0}
+  Cycle : POST /appointments [donor1] {slotId 33} puis PATCH /appointments/{id}/status CANCELLED [donor1] (sans annulation, le 2e POST serait refuse en 409 ACTIVE_APPOINTMENT_EXISTS avant l'appel a MS1)
+  appel  1 2026-12-17T21:20:40.294Z -> 201 PENDING_VERIFICATION (4188 ms) ; circuit apres : CLOSED ; rdv 33 donorId=null raison="Service donneurs injoignable : éligibilité à vérifier à l'accueil" -> annulation 200 CANCELLED
+  appel  2 2026-12-17T21:20:44.410Z -> 201 PENDING_VERIFICATION (4042 ms) ; circuit apres : CLOSED ; rdv 34 donorId=null raison="Service donneurs injoignable : éligibilité à vérifier à l'accueil" -> annulation 200 CANCELLED
+  appel  3 2026-12-17T21:20:48.512Z -> 201 PENDING_VERIFICATION (4046 ms) ; circuit apres : CLOSED ; rdv 35 donorId=null raison="Service donneurs injoignable : éligibilité à vérifier à l'accueil" -> annulation 200 CANCELLED
+  appel  4 2026-12-17T21:20:51.772Z -> 201 PENDING_VERIFICATION (3196 ms) ; circuit apres : CLOSED ; rdv 36 donorId=null raison="Service donneurs injoignable : éligibilité à vérifier à l'accueil" -> annulation 200 CANCELLED
+  appel  5 2026-12-17T21:20:51.874Z -> 201 PENDING_VERIFICATION (44 ms) ; circuit apres : OPEN ; rdv 37 donorId=null raison="Service donneurs injoignable : éligibilité à vérifier à l'accueil" -> annulation 200 CANCELLED
+  appel  6 2026-12-17T21:20:51.976Z -> 201 PENDING_VERIFICATION (33 ms) ; circuit apres : OPEN ; rdv 38 donorId=null raison="Service donneurs injoignable : éligibilité à vérifier à l'accueil" -> annulation 200 CANCELLED
+  appel  7 2026-12-17T21:20:52.074Z -> 201 PENDING_VERIFICATION (35 ms) ; circuit apres : OPEN ; rdv 39 donorId=null raison="Service donneurs injoignable : éligibilité à vérifier à l'accueil" -> annulation 200 CANCELLED
+  bilan : {"201 PENDING_VERIFICATION":7} ; circuit OPEN apres l'appel 5 ; rendez-vous crees puis annules : 33, 34, 35, 36, 37, 38, 39
+  [DIAGNOSTIC 8082] calls={"successful":20,"failed":5,"ignored":0,"not_permitted":2}
+
+== Etape 5c : MS1 relance (java -jar, Started 21:21:28Z, UP dans Eureka 21:21:30Z) ; circuit OPEN depuis 21:20:51Z (> 10 s)
+  [DIAGNOSTIC 8082] avant la sonde : etat=OPEN {"closed":0,"open":1,"half_open":0}
+  sondes : POST /appointments [donor1] {slotId 33} -> MS1 repond 200 eligible=false (donor1 ajourne jusqu'au 2027-06-12), MS2 refuse en 409 DONOR_NOT_ELIGIBLE sans rien creer
+  sonde  1 2026-12-17T21:21:51.501Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : HALF_OPEN
+  sonde  2 2026-12-17T21:21:51.590Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : HALF_OPEN
+  sonde  3 2026-12-17T21:21:51.671Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : HALF_OPEN
+  sonde  4 2026-12-17T21:21:51.751Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : HALF_OPEN
+  sonde  5 2026-12-17T21:21:51.831Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : HALF_OPEN
+  sonde  6 2026-12-17T21:21:51.911Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : HALF_OPEN
+  sonde  7 2026-12-17T21:21:52.009Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : HALF_OPEN
+  sonde  8 2026-12-17T21:21:52.093Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : HALF_OPEN
+  sonde  9 2026-12-17T21:21:52.167Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : HALF_OPEN
+  sonde 10 2026-12-17T21:21:52.242Z -> 409 (code non lu par le script, voir corps et metriques ci-dessous) ; circuit apres : CLOSED
+  bilan sondes : {"409":10}
+  corps (derniere sonde) : {"type":"about:blank","title":"Conflit métier","status":409,"detail":"ACTIVE_DEFERRAL","instance":"/api/v1/appointments","code":"DONOR_NOT_ELIGIBLE"}
+  [DIAGNOSTIC 8082] calls={"successful":30,"failed":5,"ignored":0,"not_permitted":2}
+  GET /appointments/me [donor1] -> 200 ["39:CANCELLED","38:CANCELLED","37:CANCELLED","36:CANCELLED","35:CANCELLED","34:CANCELLED","33:CANCELLED","1:COMPLETED"]
+  GET /sites/1/slots?date=2026-12-21 [agent1] -> 200 [{"id":33,"bookedCount":0,"remainingCapacity":50}]
+
+Extrait du journal MS2 (target\run.log) pendant l'etape 5b :
+2026-12-17T22:20:38.180+01:00  WARN 15588 --- [collection-service] [pool-2-thread-1] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInstance@1b4a4f79 instance = Insta
+2026-12-17T22:20:40.173+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-8] c.d.c.feign.DonorClientFallbackFactory   : donor-service injoignable (TimeoutException) : TimeLimiter 'DonorClientcheckMyEligibility' recorded a timeout exception.
+2026-12-17T22:20:40.174+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-8] c.d.c.service.AppointmentService         : Éligibilité non vérifiée, rendez-vous créé en PENDING_VERIFICATION : donor-service injoignable
+2026-12-17T22:20:42.328+01:00  WARN 15588 --- [collection-service] [pool-2-thread-1] .c.RetryAwareServiceInstanceListSupplier : No instances found after removing previously used service instance from the search ([EurekaServiceInstance@1b4a4f79 instance = Insta
+2026-12-17T22:20:44.327+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-6] c.d.c.feign.DonorClientFallbackFactory   : donor-service injoignable (TimeoutException) : TimeLimiter 'DonorClientcheckMyEligibility' recorded a timeout exception.
+2026-12-17T22:20:44.328+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-6] c.d.c.service.AppointmentService         : Éligibilité non vérifiée, rendez-vous créé en PENDING_VERIFICATION : donor-service injoignable
+2026-12-17T22:20:44.431+01:00  WARN 15588 --- [collection-service] [pool-2-thread-1] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: donor-service
+2026-12-17T22:20:44.433+01:00  WARN 15588 --- [collection-service] [pool-2-thread-1] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-17T22:20:48.444+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-8] c.d.c.feign.DonorClientFallbackFactory   : donor-service injoignable (TimeoutException) : TimeLimiter 'DonorClientcheckMyEligibility' recorded a timeout exception.
+2026-12-17T22:20:48.445+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-8] c.d.c.service.AppointmentService         : Éligibilité non vérifiée, rendez-vous créé en PENDING_VERIFICATION : donor-service injoignable
+2026-12-17T22:20:48.534+01:00  WARN 15588 --- [collection-service] [pool-2-thread-2] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: donor-service
+2026-12-17T22:20:48.534+01:00  WARN 15588 --- [collection-service] [pool-2-thread-2] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-17T22:20:51.692+01:00  WARN 15588 --- [collection-service] [pool-2-thread-1] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: donor-service
+2026-12-17T22:20:51.693+01:00  WARN 15588 --- [collection-service] [pool-2-thread-1] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-17T22:20:51.693+01:00  WARN 15588 --- [collection-service] [pool-2-thread-2] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: donor-service
+2026-12-17T22:20:51.694+01:00  WARN 15588 --- [collection-service] [pool-2-thread-2] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-17T22:20:51.695+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-6] c.d.c.feign.DonorClientFallbackFactory   : donor-service injoignable (RetryableException) : donor-service executing GET http://donor-service/api/v1/donors/me/eligibility
+2026-12-17T22:20:51.696+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-6] c.d.c.service.AppointmentService         : Éligibilité non vérifiée, rendez-vous créé en PENDING_VERIFICATION : donor-service injoignable
+2026-12-17T22:20:51.792+01:00  WARN 15588 --- [collection-service] [pool-2-thread-2] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: donor-service
+2026-12-17T22:20:51.792+01:00  WARN 15588 --- [collection-service] [pool-2-thread-2] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-17T22:20:51.793+01:00  WARN 15588 --- [collection-service] [pool-2-thread-2] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: donor-service
+2026-12-17T22:20:51.794+01:00  WARN 15588 --- [collection-service] [pool-2-thread-2] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-17T22:20:51.804+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-8] c.d.c.feign.DonorClientFallbackFactory   : donor-service injoignable (RetryableException) : donor-service executing GET http://donor-service/api/v1/donors/me/eligibility
+2026-12-17T22:20:51.805+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-8] c.d.c.service.AppointmentService         : Éligibilité non vérifiée, rendez-vous créé en PENDING_VERIFICATION : donor-service injoignable
+2026-12-17T22:20:51.894+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-6] c.d.c.feign.DonorClientFallbackFactory   : donor-service injoignable (CallNotPermittedException) : CircuitBreaker 'DonorClientcheckMyEligibility' is OPEN and does not permit f
+2026-12-17T22:20:51.895+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-6] c.d.c.service.AppointmentService         : Éligibilité non vérifiée, rendez-vous créé en PENDING_VERIFICATION : donor-service injoignable
+2026-12-17T22:20:51.997+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-8] c.d.c.feign.DonorClientFallbackFactory   : donor-service injoignable (CallNotPermittedException) : CircuitBreaker 'DonorClientcheckMyEligibility' is OPEN and does not permit f
+2026-12-17T22:20:51.998+01:00  WARN 15588 --- [collection-service] [nio-8082-exec-8] c.d.c.service.AppointmentService         : Éligibilité non vérifiée, rendez-vous créé en PENDING_VERIFICATION : donor-service injoignable
+
+Lecture : fenetre contenant deja 20 succes (complement 5a) -> les 10 derniers appels enregistres = 5 succes + 5 echecs = 50 % au 5e echec :
+OPEN apres l'appel 5. Les 2 appels suivants sont refuses par le circuit (CallNotPermittedException, 33-35 ms) et le repli cree quand meme
+le rendez-vous en PENDING_VERIFICATION (donorId null).
+
+DIAGNOSTIC http.server.requests (fin de test) :
+MS1 8081 /api/v1/donors/me/eligibility (instance relancee 21:21:28Z) : tags [{"tag":"method","values":["GET"]},{"tag":"status","values":["200"]}] ; status 200 COUNT = 10
+MS2 8082 POST /api/v1/appointments : tags [{"tag":"method","values":["POST"]},{"tag":"status","values":["409","201"]}] ; 201 = 7 ; 409 = 30
+(MS1 relance a 21:21:28Z : 10 x 200 = les 10 sondes ; MS2 POST /appointments : 201 x 7 (repli), 409 x 30 = 20 complement 5a + 10 sondes.)
+
+=============== RabbitMQ (API de management, 21:22:16Z) ===============
+donor-service.bag.rejected messages=0 consumers=1
+donor-service.bag.rejected.dlq messages=0 consumers=0
+donor-service.donation.collected messages=0 consumers=1
+donor-service.donation.collected.dlq messages=0 consumers=0
+geo-service.donor.eligibility.changed messages=0 consumers=1
+geo-service.donor.eligibility.changed.dlq messages=0 consumers=0
+geo-service.donor.registered messages=0 consumers=1
+geo-service.donor.registered.dlq messages=0 consumers=0
+geo-service.donor.updated messages=0 consumers=1
+geo-service.donor.updated.dlq messages=0 consumers=0
+geo-service.stock.level.critical messages=0 consumers=1
+geo-service.stock.level.critical.dlq messages=0 consumers=0
+jobQueue messages=0 consumers=0
+lab-service.donation.collected messages=0 consumers=1
+lab-service.donation.collected.dlq messages=0 consumers=0
+lab-service.transfusion.reaction.reported messages=0 consumers=1
+lab-service.transfusion.reaction.reported.dlq messages=0 consumers=0
+stock-service.bag.qualified messages=0 consumers=1
+stock-service.bag.qualified.dlq messages=0 consumers=0
+stock-service.transfusion.recorded messages=0 consumers=1
+stock-service.transfusion.recorded.dlq messages=0 consumers=0
+template-service.template.pinged messages=0 consumers=0
+template-service.template.pinged.dlq messages=0 consumers=0
+
+Toutes les DLQ a 0 message ; stock-service.transfusion.recorded : 1 consommateur, 0 message (evenement de la transfusion 3 consomme par MS4 :
+DL-2026-900038 TRANSFUSED). Aucune nouvelle alerte MS7 (O_POS deja sous le seuil avant la reservation ; dernieres alertes 17 et 16, CLOSED).
+
+=============== Arret des composants ===============
+- Constat : les composants lances au debut de la session (via Start-Process depuis l'outil Bash) avaient Ctrl+C desactive par heritage
+  (le processus parent ignore CTRL_C) : le 1er Ctrl+C envoye a MS4 (21:14:28Z) a ete ignore, MS4 ne s'est pas arrete.
+  Lanceur corrige (SetConsoleCtrlHandler(NULL, FALSE) avant Start-Process) pour toutes les relances suivantes.
+- Arret par System.exit(0) dans la JVM (agent Java charge par l'API Attach) : memes crochets d'arret que Ctrl+C (arret Spring, graceful shutdown) :
+  MS4 premiere instance (etape 3, 21:16:07Z), MS1 premiere instance (21:18:49Z, avant l'etape 5), puis en fin de session gateway, MS7, MS5,
+  MS3, MS2, config-server, eureka.
+- Arret par Ctrl+C (evenement CTRL_C, console dediee) : MS1 a l'etape 5b (21:20:15Z), MS4 seconde instance (21:23:18Z), MS1 troisieme instance (21:23:32Z).
+- Journaux : "Graceful shutdown complete" et "HikariPool-1 - Shutdown completed." pour MS1 (3 arrets), MS2, MS3, MS4 (2 arrets), MS5, MS7 ;
+  gateway "Graceful shutdown complete" ; MS5, MS7, gateway, config-server, eureka : "BUILD SUCCESS" (spring-boot:run termine normalement).
+- Ports 8761 8888 8081 8082 8083 8084 8085 8087 8090 liberes ; Keycloak 8089, MySQL 3306, PostgreSQL 5432, RabbitMQ 5672/15672 toujours en marche.
+
+=============== Donnees de demo modifiees ===============
+- MS5 (damlink_transfusion) : patient 3 "PAT-B6-H1-ONEG" (O_NEG, 1980, hopital 1) cree ; transfusion 3 (patient 1, DL-2026-900038, hopital 1) creee.
+  Aucune autre transfusion creee (404/403/503/409 uniquement).
+- MS4 (damlink_stock) : commande 2 (hopital 1, 1 x O_POS RED_CELLS, NORMAL) PENDING -> RESERVED -> DELIVERED ; unite DL-2026-900038
+  AVAILABLE -> RESERVED -> DELIVERED (hopital 1) -> TRANSFUSED (consommee, evenement transfusion.recorded).
+- MS2 (H2) : creneau 33 (site 1, 2026-12-21 08:00-12:00, capacite 50, bookedCount 0 a la fin) ; rendez-vous 33 a 39 de donor1 crees en
+  PENDING_VERIFICATION (repli) puis CANCELLED par donor1.
+- MS3 : analyse 2, resultats rejoues a l'identique (voir B6-securite.txt).
+- MS1, MS7, Keycloak : aucune modification (lecture seule de la liste des utilisateurs DONOR via l'API d'administration Keycloak).

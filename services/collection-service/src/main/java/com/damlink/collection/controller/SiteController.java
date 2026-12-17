@@ -26,6 +26,8 @@ public class SiteController {
     }
 
     @GetMapping
+    // Contrat : tout utilisateur authentifié, quel que soit son rôle
+    @PreAuthorize("isAuthenticated()")
     public List<SiteResponse> getAllSites() {
         return siteService.getAllSites();
     }

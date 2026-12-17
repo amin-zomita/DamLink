@@ -4,15 +4,11 @@ import java.time.Instant;
 import com.damlink.lab.domain.Analysis;
 import com.damlink.lab.domain.BloodGroup;
 import com.damlink.lab.repository.AnalysisRepository;
+import com.damlink.lab.support.ServiceIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -26,8 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+@ServiceIntegrationTest
 class AnalysisControllerTest {
 
     private static final String RESULTS_OK = """
@@ -35,8 +30,6 @@ class AnalysisControllerTest {
 
     @Autowired MockMvc mvc;
     @Autowired AnalysisRepository repository;
-    @MockitoBean JwtDecoder jwtDecoder;
-    @MockitoBean RabbitTemplate rabbitTemplate;
 
     Long analysisId;
 

@@ -2,13 +2,18 @@ package com.damlink.transfusion.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.stream.Collectors;
 
+/**
+ * Erreurs au format Problem Details avec un code stable (guide §9).
+ * AccessDeniedException (refus de rôle levé par @PreAuthorize) n'est volontairement pas attrapée ici :
+ * Spring Security la transforme en 403. Aucun gestionnaire générique (Exception, RuntimeException)
+ * ne doit être ajouté sans relancer AccessDeniedException, sinon le refus deviendrait 500.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -28,14 +33,6 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, details);
         problem.setTitle("Validation Error");
         problem.setProperty("code", "VALIDATION_ERROR");
-        return problem;
-    }
-
-    @ExceptionHandler(AccessDeniedException.class)
-    public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Accès refusé pour ce rôle");
-        problem.setTitle("Forbidden");
-        problem.setProperty("code", "ACCESS_DENIED");
         return problem;
     }
 }

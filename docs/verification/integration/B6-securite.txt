@@ -1,0 +1,148 @@
+Lot B6 - matrice de securite en reel via la Gateway (17/12/2026, 22:13 heure locale, 21:13Z)
+Agent : integration-tester. Aucun fichier de code ni de configuration modifie.
+
+Environnement
+- Deja en marche, non touches : Keycloak 8089, MySQL 3306, PostgreSQL 5432, RabbitMQ 5672/15672.
+- Lances pour la verification (journal target\run.log de chaque composant) :
+  eureka-server 8761 et config-server 8888 (.\mvnw.cmd spring-boot:run, config-server sans surcharge de profil : profil "native") ;
+  MS1 donor 8081, MS2 collection 8082, MS3 lab 8083, MS4 stock 8084 : .\mvnw.cmd -B -DskipTests package puis
+  java -jar target\<service>-1.0.0-SNAPSHOT.jar --spring.profiles.active=dev, chacun dans sa console ;
+  MS5 transfusion 8085 et MS7 geo 8087 : .\mvnw.cmd -B spring-boot:run -Dspring-boot.run.profiles=dev ; gateway 8090 : .\mvnw.cmd -B spring-boot:run.
+- Tous les services : profil "dev" actif, configuration lue au Config Server (name=<service>, profiles=[dev]), UP sur /actuator/health
+  et UP dans Eureka (8 applications : CONFIG-SERVER, GATEWAY-SERVICE, DONOR, COLLECTION, LAB, STOCK, TRANSFUSION, GEO).
+- Jetons : password grant, client damlink-postman, en memoire uniquement (secret lu dans C:\Users\Amine\Desktop\DamLink\keycloak\secrets.local.txt,
+  absent du depot de travail). Aucun jeton, en-tete Authorization, secret ni mot de passe dans ce fichier. Corps JSON envoyes en UTF-8.
+- Appels metier : Gateway http://localhost:8090/api/v1/... ; les appels marques DIAGNOSTIC vont directement sur le port d'un service (admin1).
+
+Cas : sans jeton -> 401 ; mauvais role -> 403 (refus de @PreAuthorize) ; autre proprietaire -> 403 avec code metier ; bon role -> 2xx.
+"Obtenu" donne le code HTTP et, pour une erreur, le champ "code" du Problem Details s'il existe. "corps vide" = 0 octet recu via la Gateway.
+MS2 : GET /campaigns, /sites, /sites/{id}/slots sont en isAuthenticated() (B6) : pas de "mauvais role" possible, 200 verifie pour les 7 roles.
+
+Debut matrice : 2026-12-17T21:13:50.321Z
+| # | Service | Requete | Cas | Utilisateur | Attendu | Obtenu | Statut |
+|---|---|---|---|---|---|---|---|
+| 1 | MS1 | GET /donors/me | sans jeton | aucun | 401 | 401 | OK |
+| 2 | MS1 | GET /donors/me | mauvais role | hospital1 | 403 | 403 | OK |
+| 3 | MS1 | GET /donors/me | autre proprietaire | - | - | non applicable : /donors/me resolu par l identite du jeton | N/A |
+| 4 | MS1 | GET /donors/me | bon role | donor1 | 200 | 200 | OK |
+| 5 | MS1 | GET /donors/1/eligibility | sans jeton | aucun | 401 | 401 | OK |
+| 6 | MS1 | GET /donors/1/eligibility | mauvais role | hospital1 | 403 | 403 | OK |
+| 7 | MS1 | GET /donors/1/eligibility | autre proprietaire | donor2 | 403 DONOR_NOT_OWNED | 403 code=DONOR_NOT_OWNED | OK |
+| 8 | MS1 | GET /donors/1/eligibility | bon role | donor1 | 200 | 200 | OK |
+| 9 | MS1 | GET /donors?size=5 | sans jeton | aucun | 401 | 401 | OK |
+| 10 | MS1 | GET /donors?size=5 | mauvais role | donor1 | 403 | 403 | OK |
+| 11 | MS1 | GET /donors?size=5 | autre proprietaire | - | - | non applicable : liste reservee au personnel (COLLECTION_AGENT, ADMIN) | N/A |
+| 12 | MS1 | GET /donors?size=5 | bon role | agent1 | 200 | 200 | OK |
+| 13 | MS2 | GET /campaigns | sans jeton | aucun | 401 | 401 | OK |
+| 14 | MS2 | GET /campaigns | mauvais role | - | - | non applicable (mauvais role) : isAuthenticated(), tout role accepte | N/A |
+| 15 | MS2 | GET /campaigns | autre proprietaire | - | - | non applicable (propriete) : donnees publiques | N/A |
+| 16 | MS2 | GET /campaigns | bon role | donor1 | 200 | 200 | OK |
+| 17 | MS2 | GET /campaigns | bon role | agent1 | 200 | 200 | OK |
+| 18 | MS2 | GET /campaigns | bon role | lab1 | 200 | 200 | OK |
+| 19 | MS2 | GET /campaigns | bon role | stock1 | 200 | 200 | OK |
+| 20 | MS2 | GET /campaigns | bon role | hospital1 | 200 | 200 | OK |
+| 21 | MS2 | GET /campaigns | bon role | quality1 | 200 | 200 | OK |
+| 22 | MS2 | GET /campaigns | bon role | admin1 | 200 | 200 | OK |
+| 23 | MS2 | GET /sites | sans jeton | aucun | 401 | 401 | OK |
+| 24 | MS2 | GET /sites | mauvais role | - | - | non applicable (mauvais role) : isAuthenticated(), tout role accepte | N/A |
+| 25 | MS2 | GET /sites | autre proprietaire | - | - | non applicable (propriete) : donnees publiques | N/A |
+| 26 | MS2 | GET /sites | bon role | donor1 | 200 | 200 | OK |
+| 27 | MS2 | GET /sites | bon role | agent1 | 200 | 200 | OK |
+| 28 | MS2 | GET /sites | bon role | lab1 | 200 | 200 | OK |
+| 29 | MS2 | GET /sites | bon role | stock1 | 200 | 200 | OK |
+| 30 | MS2 | GET /sites | bon role | hospital1 | 200 | 200 | OK |
+| 31 | MS2 | GET /sites | bon role | quality1 | 200 | 200 | OK |
+| 32 | MS2 | GET /sites | bon role | admin1 | 200 | 200 | OK |
+| 33 | MS2 | GET /sites/1/slots?date=2026-12-18 | sans jeton | aucun | 401 | 401 | OK |
+| 34 | MS2 | GET /sites/1/slots?date=2026-12-18 | mauvais role | - | - | non applicable (mauvais role) : isAuthenticated(), tout role accepte | N/A |
+| 35 | MS2 | GET /sites/1/slots?date=2026-12-18 | autre proprietaire | - | - | non applicable (propriete) : donnees publiques | N/A |
+| 36 | MS2 | GET /sites/1/slots?date=2026-12-18 | bon role | donor1 | 200 | 200 | OK |
+| 37 | MS2 | GET /sites/1/slots?date=2026-12-18 | bon role | agent1 | 200 | 200 | OK |
+| 38 | MS2 | GET /sites/1/slots?date=2026-12-18 | bon role | lab1 | 200 | 200 | OK |
+| 39 | MS2 | GET /sites/1/slots?date=2026-12-18 | bon role | stock1 | 200 | 200 | OK |
+| 40 | MS2 | GET /sites/1/slots?date=2026-12-18 | bon role | hospital1 | 200 | 200 | OK |
+| 41 | MS2 | GET /sites/1/slots?date=2026-12-18 | bon role | quality1 | 200 | 200 | OK |
+| 42 | MS2 | GET /sites/1/slots?date=2026-12-18 | bon role | admin1 | 200 | 200 | OK |
+| 43 | MS2 | GET /appointments/1 | sans jeton | aucun | 401 | 401 | OK |
+| 44 | MS2 | GET /appointments/1 | mauvais role | hospital1 | 403 | 403 code=FORBIDDEN | OK |
+| 45 | MS2 | GET /appointments/1 | autre proprietaire | donor2 | 403 FORBIDDEN | 403 code=FORBIDDEN | OK |
+| 46 | MS2 | GET /appointments/1 | bon role | donor1 | 200 | 200 | OK |
+| 47 | MS3 | GET /analyses?size=5 | sans jeton | aucun | 401 | 401 | OK |
+| 48 | MS3 | GET /analyses?size=5 | mauvais role | donor1 | 403 | 403 | OK |
+| 49 | MS3 | GET /analyses?size=5 | autre proprietaire | - | - | non applicable : pas de controle de propriete dans MS3 | N/A |
+| 50 | MS3 | GET /analyses?size=5 | bon role | lab1 | 200 | 200 | OK |
+| 51 | MS3 | GET /analyses/2 | sans jeton | aucun | 401 | 401 | OK |
+| 52 | MS3 | GET /analyses/2 | mauvais role | hospital1 | 403 | 403 | OK |
+| 53 | MS3 | GET /analyses/2 | autre proprietaire | - | - | non applicable : pas de controle de propriete dans MS3 | N/A |
+| 54 | MS3 | GET /analyses/2 | bon role | lab1 | 200 | 200 | OK |
+| 55 | MS3 | PUT /analyses/2/results | sans jeton | aucun | 401 | 401 | OK |
+| 56 | MS3 | PUT /analyses/2/results | mauvais role | agent1 | 403 | 403 | OK |
+| 57 | MS3 | PUT /analyses/2/results | autre proprietaire | - | - | non applicable : pas de controle de propriete dans MS3 | N/A |
+| 58 | MS3 | PUT /analyses/2/results | bon role | lab1 | 200 | 200 (resultats identiques a ceux deja saisis (rejeu)) | OK |
+| 59 | MS4 | GET /units?size=1 | sans jeton | aucun | 401 | 401 | OK |
+| 60 | MS4 | GET /units?size=1 | mauvais role | hospital1 | 403 | 403 | OK |
+| 61 | MS4 | GET /units?size=1 | autre proprietaire | - | - | non applicable : liste reservee a STOCK_MANAGER | N/A |
+| 62 | MS4 | GET /units?size=1 | bon role | stock1 | 200 | 200 | OK |
+| 63 | MS4 | GET /orders/1 | sans jeton | aucun | 401 | 401 | OK |
+| 64 | MS4 | GET /orders/1 | mauvais role | donor1 | 403 | 403 | OK |
+| 65 | MS4 | GET /orders/1 | autre proprietaire | hospital2 | 403 FORBIDDEN | 403 code=FORBIDDEN | OK |
+| 66 | MS4 | GET /orders/1 | bon role | hospital1 | 200 | 200 | OK |
+| 67 | MS4 | GET /units/DL-2026-900003 | sans jeton | aucun | 401 | 401 | OK |
+| 68 | MS4 | GET /units/DL-2026-900003 | mauvais role | donor1 | 403 | 403 | OK |
+| 69 | MS4 | GET /units/DL-2026-900003 | autre proprietaire | hospital2 | 403 FORBIDDEN | 403 code=FORBIDDEN | OK |
+| 70 | MS4 | GET /units/DL-2026-900003 | bon role | hospital1 | 200 | 200 | OK |
+| 71 | MS5 | GET /hospitals/1 | sans jeton | aucun | 401 | 401 | OK |
+| 72 | MS5 | GET /hospitals/1 | mauvais role | donor1 | 403 corps vide | 403 corps vide | OK |
+| 73 | MS5 | GET /hospitals/2 | autre proprietaire | hospital1 | 403 FORBIDDEN | 403 code=FORBIDDEN | OK |
+| 74 | MS5 | GET /hospitals/1 | bon role | hospital1 | 200 | 200 | OK |
+| 75 | MS5 | GET /patients/1/transfusions | sans jeton | aucun | 401 | 401 | OK |
+| 76 | MS5 | GET /patients/1/transfusions | mauvais role | stock1 | 403 corps vide | 403 corps vide | OK |
+| 77 | MS5 | GET /patients/2/transfusions | autre proprietaire | hospital1 | 403 FORBIDDEN | 403 code=FORBIDDEN | OK |
+| 78 | MS5 | GET /patients/1/transfusions | bon role | hospital1 | 200 | 200 | OK |
+| 79 | MS5 | GET /transfusions/units/DL-2026-900003/trace | sans jeton | aucun | 401 | 401 | OK |
+| 80 | MS5 | GET /transfusions/units/DL-2026-900003/trace | mauvais role | hospital1 | 403 corps vide | 403 corps vide | OK |
+| 81 | MS5 | GET /transfusions/units/DL-2026-900003/trace | autre proprietaire | - | - | non applicable : tracabilite reservee a ADMIN, QUALITY_AGENT | N/A |
+| 82 | MS5 | GET /transfusions/units/DL-2026-900003/trace | bon role | quality1 | 200 | 200 | OK |
+| 83 | MS7 | GET /geo/alerts?size=1 | sans jeton | aucun | 401 | 401 | OK |
+| 84 | MS7 | GET /geo/alerts?size=1 | mauvais role | donor1 | 403 | 403 | OK |
+| 85 | MS7 | GET /geo/alerts?size=1 | autre proprietaire | - | - | non applicable : liste reservee au personnel | N/A |
+| 86 | MS7 | GET /geo/alerts?size=1 | bon role | stock1 | 200 | 200 | OK |
+| 87 | MS7 | GET /geo/alerts/me | sans jeton | aucun | 401 | 401 | OK |
+| 88 | MS7 | GET /geo/alerts/me | mauvais role | stock1 | 403 | 403 | OK |
+| 89 | MS7 | GET /geo/alerts/me | autre proprietaire | - | - | non applicable : /alerts/me filtre par l identite | N/A |
+| 90 | MS7 | GET /geo/alerts/me | bon role | donor1 | 200 | 200 | OK |
+| 91 | MS7 | GET /geo/donors/nearby?lat=36.8065&lon=10.1815&bloodGroup=O_NEG | sans jeton | aucun | 401 | 401 | OK |
+| 92 | MS7 | GET /geo/donors/nearby?lat=36.8065&lon=10.1815&bloodGroup=O_NEG | mauvais role | donor1 | 403 | 403 | OK |
+| 93 | MS7 | GET /geo/donors/nearby?lat=36.8065&lon=10.1815&bloodGroup=O_NEG | autre proprietaire | - | - | non applicable : recherche reservee au personnel | N/A |
+| 94 | MS7 | GET /geo/donors/nearby?lat=36.8065&lon=10.1815&bloodGroup=O_NEG | bon role | agent1 | 200 | 200 | OK |
+Fin matrice : 2026-12-17T21:13:53.197Z ; 78 OK, 0 KO
+
+Synthese : 78 lignes executees, 78 OK, 0 KO ; 16 lignes "non applicable" justifiees.
+Points demandes explicitement :
+- MS2 GET /campaigns, /sites, /sites/1/slots?date=... : 401 sans jeton (lignes 13, 23, 33) et 200 pour donor1, agent1, lab1, stock1, hospital1, quality1, admin1.
+- MS5 GET /hospitals/1 [donor1] : 403, corps vide (ligne 72) ; refus de role MS5 = 403 Spring Security, corps vide, plus de code ACCESS_DENIED
+  (lignes 72, 76, 80) ; refus de propriete MS5 = 403 code FORBIDDEN (lignes 73, 77).
+- MS1 DONOR_NOT_OWNED : GET /donors/1/eligibility [donor2] (ligne 7). GET /donors/{id} n'existe pas dans MS1 ; l'eligibilite par id
+  applique le meme controle de propriete (checkOwnership) sans rien modifier.
+- MS2 rendez-vous d'un autre donneur : GET /appointments/1 (rendez-vous de donor1) [donor2] -> 403 FORBIDDEN (ligne 45).
+  Remarque : le refus de role MS2 (ligne 44, hospital1) renvoie aussi un corps avec code FORBIDDEN (gestionnaire d'erreurs de MS2).
+- MS4 commande d'un autre hopital : GET /orders/1 (hopital 1) [hospital2] -> 403 FORBIDDEN (ligne 65) ; unite non livree : ligne 69.
+- MS5 GET /hospitals/2 [hospital1] -> 403 FORBIDDEN ; GET /patients/2/transfusions (patient de l'hopital 2) [hospital1] -> 403 FORBIDDEN.
+- MS7 : non applicable, /geo/alerts/me filtre par l'identite. MS3 : non applicable, pas de controle de propriete.
+
+Extraits JSON (relus apres la matrice)
+[GET /hospitals/1 | donor1] HTTP 403 corps(0 o) : 
+[GET /hospitals/2 | hospital1] HTTP 403 corps(154 o) : {"type":"about:blank","title":"Forbidden","status":403,"detail":"Accès limité à votre propre hôpital","instance":"/api/v1/hospitals/2","code":"FORBIDDEN"}
+[GET /patients/2/transfusions | hospital1] HTTP 403 corps(175 o) : {"type":"about:blank","title":"Forbidden","status":403,"detail":"Accès interdit au dossier d'un autre hôpital","instance":"/api/v1/patients/2/transfusions","code":"FORBIDDEN"}
+[GET /donors/1/eligibility | donor2] HTTP 403 corps(166 o) : {"type":"about:blank","title":"Accès refusé","status":403,"detail":"Ce donneur n'est pas le vôtre","instance":"/api/v1/donors/1/eligibility","code":"DONOR_NOT_OWNED"}
+[GET /appointments/1 | donor2] HTTP 403 corps(176 o) : {"type":"about:blank","title":"Accès refusé","status":403,"detail":"Vous n'êtes pas autorisé à consulter ce rendez-vous","instance":"/api/v1/appointments/1","code":"FORBIDDEN"}
+[GET /orders/1 | hospital2] HTTP 403 corps(162 o) : {"type":"about:blank","title":"Accès refusé","status":403,"detail":"La commande 1 appartient à un autre hôpital","instance":"/api/v1/orders/1","code":"FORBIDDEN"}
+[GET /campaigns | sans jeton] HTTP 401 corps(0 o) : 
+[GET /sites | hospital1] HTTP 200 corps(146 o) : [{"id":1,"name":"Site B4 Tunis","address":"Avenue de test","city":"Tunis","latitude":36.8065,"longitude":10.1815,"campaignId":null,"active":true}]
+[GET /sites/1/slots?date=2026-12-21 | lab1] HTTP 200 corps(188 o) : [{"id":33,"siteId":1,"siteName":"Site B4 Tunis","campaignId":null,"slotDate":"2026-12-21","startTime":"08:00:00","endTime":"12:00:00","capacity":50,"bookedCount":0,"remainingCapacity":50}]
+[GET /donors/me | hospital1] HTTP 403 corps(0 o) : 
+[GET /analyses/2 | hospital1] HTTP 403 corps(0 o) : 
+
+Donnees de demo modifiees par ce fichier
+- MS3 : PUT /analyses/2/results [lab1] rejoue 2 fois avec les resultats deja saisis (negatifs, hemoglobine 14.2, A_POS) : analyse 2 toujours PENDING,
+  date de saisie des resultats mise a jour. Aucune autre ecriture (tous les autres appels sont des GET).

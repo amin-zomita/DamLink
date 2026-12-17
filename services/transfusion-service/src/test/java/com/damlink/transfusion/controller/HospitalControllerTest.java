@@ -3,17 +3,14 @@ package com.damlink.transfusion.controller;
 import com.damlink.transfusion.config.DataInitializer;
 import com.damlink.transfusion.entity.Hospital;
 import com.damlink.transfusion.repository.HospitalRepository;
+import com.damlink.transfusion.support.ServiceIntegrationTest;
 import com.damlink.transfusion.support.TestJwts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -25,9 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** GET /api/v1/hospitals/{id} : rôles, contrôle de propriété HOSPITAL et données de démo 1 / 2. */
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:transfusion-hospital-it;MODE=MySQL;DB_CLOSE_DELAY=-1")
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
+@ServiceIntegrationTest
+@TestPropertySource(properties = "spring.datasource.url=jdbc:h2:mem:transfusion-hospital-it;MODE=MySQL;DB_CLOSE_DELAY=-1")
 class HospitalControllerTest {
 
     @Autowired
@@ -36,11 +32,8 @@ class HospitalControllerTest {
     @Autowired
     private HospitalRepository hospitalRepository;
 
-    @MockitoBean
+    @Autowired
     private JwtDecoder jwtDecoder;
-
-    @MockitoBean
-    private RabbitTemplate rabbitTemplate;
 
     @BeforeEach
     void setUp() throws Exception {

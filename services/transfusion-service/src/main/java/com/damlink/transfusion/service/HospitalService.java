@@ -4,6 +4,7 @@ import com.damlink.transfusion.dto.HospitalRequest;
 import com.damlink.transfusion.dto.HospitalResponse;
 import com.damlink.transfusion.entity.Hospital;
 import com.damlink.transfusion.exception.BusinessException;
+import com.damlink.transfusion.exception.ErrorCodes;
 import com.damlink.transfusion.repository.HospitalRepository;
 import com.damlink.transfusion.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +39,7 @@ public class HospitalService {
         // pour ne pas révéler l'existence d'un autre hôpital.
         if (securityUtils.hasRole("HOSPITAL") && !securityUtils.hasRole("STOCK_MANAGER") && !securityUtils.hasRole("ADMIN")
                 && !securityUtils.getCurrentHospitalId().equals(id)) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Accès limité à votre propre hôpital");
+            throw new BusinessException(HttpStatus.FORBIDDEN, ErrorCodes.FORBIDDEN, "Accès limité à votre propre hôpital");
         }
         Hospital hospital = hospitalRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "HOSPITAL_NOT_FOUND", "Hôpital introuvable : " + id));

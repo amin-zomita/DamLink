@@ -4,6 +4,7 @@ import com.damlink.stock.client.TransfusionClient;
 import com.damlink.stock.client.dto.HospitalDto;
 import com.damlink.stock.config.StockProperties;
 import com.damlink.stock.exception.BusinessRuleException;
+import com.damlink.stock.exception.ErrorCodes;
 import com.damlink.stock.exception.RemoteServiceUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,9 +24,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class HospitalVerifier {
-
-    /** Code du contrat §5 (409) : MS5 répond active=false. */
-    public static final String HOSPITAL_INACTIVE = "HOSPITAL_INACTIVE";
 
     private static final Logger log = LoggerFactory.getLogger(HospitalVerifier.class);
 
@@ -50,7 +48,7 @@ public class HospitalVerifier {
                     "Réponse vide de transfusion-service : vérification de l'hôpital impossible, commande refusée");
         }
         if (!hospital.active()) {
-            throw new BusinessRuleException(HOSPITAL_INACTIVE, "L'hôpital " + hospitalId + " est inactif");
+            throw new BusinessRuleException(ErrorCodes.HOSPITAL_INACTIVE, "L'hôpital " + hospitalId + " est inactif");
         }
         log.debug("Hopital {} verifie aupres de transfusion-service", hospitalId);
     }

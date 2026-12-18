@@ -2,6 +2,7 @@ package com.damlink.collection.feign;
 
 import com.damlink.collection.exception.BusinessConflictException;
 import com.damlink.collection.exception.DonorServiceUnavailableException;
+import com.damlink.collection.exception.RemoteRequestRejectedException;
 import com.damlink.collection.exception.ResourceNotFoundException;
 import com.damlink.collection.exception.UpstreamAuthException;
 import feign.FeignException;
@@ -56,6 +57,38 @@ class DonorClientFallbackFactoryTest {
         BusinessConflictException ex = assertThrows(BusinessConflictException.class,
                 () -> factory.create(feignStatus(409)).checkMyEligibility());
         assertEquals("DONOR_IDENTITY_MISMATCH", ex.getCode());
+    }
+
+    private static FeignException feignProblem(int status, String body) {
+        return FeignException.errorStatus("DonorClient#checkMyEligibility()",
+                feign.Response.builder().status(status).reason("x").request(REQUEST).headers(Map.of())
+                        .body(body, StandardCharsets.UTF_8).build());
+    }
+
+    // 400 de MS1 : relayé avec son code, jamais PENDING_VERIFICATION
+    @Test
+    void status400_shouldRelayStatusAndCode() {
+        RemoteRequestRejectedException ex = assertThrows(RemoteRequestRejectedException.class,
+                () -> factory.create(feignProblem(400, "{\"code\":\"VALIDATION_ERROR\",\"detail\":\"Champ invalide\"}"))
+                        .checkMyEligibility());
+        assertEquals(400, ex.getStatus());
+        assertEquals("VALIDATION_ERROR", ex.getCode());
+        assertEquals("Champ invalide", ex.getMessage());
+    }
+
+    @Test
+    void status409_withCode_shouldRelayCodeOfDonorService() {
+        BusinessConflictException ex = assertThrows(BusinessConflictException.class,
+                () -> factory.create(feignProblem(409, "{\"code\":\"DONOR_NOT_ELIGIBLE\"}")).checkMyEligibility());
+        assertEquals("DONOR_NOT_ELIGIBLE", ex.getCode());
+    }
+
+    @Test
+    void other4xx_withoutJsonBody_shouldUseDefaultCode() {
+        RemoteRequestRejectedException ex = assertThrows(RemoteRequestRejectedException.class,
+                () -> factory.create(feignProblem(422, "<html>")).checkMyEligibility());
+        assertEquals(422, ex.getStatus());
+        assertEquals("REMOTE_REQUEST_REJECTED", ex.getCode());
     }
 
     @Test

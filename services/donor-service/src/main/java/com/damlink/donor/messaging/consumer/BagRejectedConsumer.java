@@ -19,8 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Consommateur de bag.rejected (contrat §4.2) : ajournement de précaution du donneur, pour tout
- * rejet. Idempotent par eventId (processed_events, même transaction). Aucun appel à un autre
+ * Consommateur de bag.rejected (contrat §4.2) : ajournement de précaution du donneur si le
+ * motif est MEDICAL, aucun s'il est TECHNICAL. Catégorie absente ou inconnue : MEDICAL, par prudence. Idempotent par eventId (processed_events, même transaction). Aucun appel à un autre
  * service (règle d'or 5). Champ exigé absent ou 3 échecs : DLQ.
  */
 @Component
@@ -48,11 +48,28 @@ public class BagRejectedConsumer {
         }
         BagRejectedPayload payload = event.payload();
         validate(event, payload);
-        donorService.deferAfterRejectedBag(payload.donorId(), payload.bagCode(), payload.reason(),
-                payload.rejectedAt());
+        if (isTechnical(event, payload)) {
+            log.info("Poche {} rejetee pour motif technique : donneur {} non ajourne", payload.bagCode(),
+                    payload.donorId());
+        } else {
+            donorService.deferAfterRejectedBag(payload.donorId(), payload.bagCode(), payload.reason(),
+                    payload.rejectedAt());
+        }
         processedEvents.save(new ProcessedEvent(event.eventId(), EventTypes.BAG_REJECTED, Instant.now()));
         log.info("Evenement {} {} traite (donneur {}, poche {})", EventTypes.BAG_REJECTED, event.eventId(),
                 payload.donorId(), payload.bagCode());
+    }
+
+    private static boolean isTechnical(EventEnvelope<?> event, BagRejectedPayload payload) {
+        String category = payload.reasonCategory();
+        if (BagRejectedPayload.TECHNICAL.equals(category)) {
+            return true;
+        }
+        if (!BagRejectedPayload.MEDICAL.equals(category)) {
+            log.warn("bag.rejected {} : reasonCategory absente ou inconnue ({}), traitee comme MEDICAL",
+                    event.eventId(), category);
+        }
+        return false;
     }
 
     private static void validate(EventEnvelope<?> event, BagRejectedPayload payload) {

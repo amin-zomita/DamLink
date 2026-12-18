@@ -1,5 +1,6 @@
 package com.damlink.lab.config;
 
+import com.damlink.lab.domain.RejectionCategory;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import com.damlink.lab.domain.Analysis;
@@ -56,7 +57,7 @@ public class DataInitializer implements CommandLineRunner {
         Analysis rejected = new Analysis("DL-2026-000004", 4L, 4L, BloodGroup.AB_NEG, collectedAt);
         rejected.recordResults(new TestResult(TestOutcome.NEGATIVE, TestOutcome.POSITIVE, TestOutcome.NEGATIVE,
                 TestOutcome.NEGATIVE, new BigDecimal("12.8")), BloodGroup.AB_NEG);
-        rejected.reject("Test VHB positif");
+        rejected.reject("Test VHB positif", RejectionCategory.MEDICAL);
         repository.save(rejected);
 
         log.info("Données de démonstration insérées : 4 analyses");

@@ -14,13 +14,17 @@ import com.damlink.donor.messaging.event.EventEnvelope;
 import com.damlink.donor.support.DonorTestSupport;
 import com.damlink.donor.support.ServiceIntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -32,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Événements consommés (contrat §4.2), consommateurs appelés directement (guide §13.1). */
 @ServiceIntegrationTest
+@ExtendWith(OutputCaptureExtension.class)
 class DonorConsumersTest extends DonorTestSupport {
 
     private static final String BAG = "DL-2026-001000";
@@ -53,7 +58,7 @@ class DonorConsumersTest extends DonorTestSupport {
     }
 
     private static EventEnvelope<BagRejectedPayload> rejection(Long donorId, String reason, Instant at) {
-        return rejectionEnvelope(new BagRejectedPayload(12L, BAG, 5L, donorId, reason, at));
+        return rejectionEnvelope(new BagRejectedPayload(12L, BAG, 5L, donorId, reason, "MEDICAL", at));
     }
 
     private static EventEnvelope<BagRejectedPayload> rejectionEnvelope(BagRejectedPayload payload) {
@@ -183,6 +188,52 @@ class DonorConsumersTest extends DonorTestSupport {
         assertThat(processedEventRepository.count()).isEqualTo(1);
     }
 
+    // Motif technique : événement traité, donneur inchangé, rien de publié
+    @Test
+    void rejection_technical_doesNotDeferDonor() {
+        Donor donor = savedDonor();
+        var event = rejectionEnvelope(new BagRejectedPayload(12L, BAG, 5L, donor.getId(), "Poche percée",
+                "TECHNICAL", noon(BusinessDates.today())));
+
+        rejectionConsumer.onBagRejected(event);
+
+        assertThat(deferralRepository.count()).isZero();
+        assertThat(reload(donor).getStatus()).isEqualTo(DonorStatus.ELIGIBLE);
+        assertThat(processedEventRepository.existsById(event.eventId())).isTrue();
+        nothingPublished();
+    }
+
+    // Ancien producteur ou valeur inconnue : ajournement par prudence, avec un WARN
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"AUTRE"})
+    void rejection_withoutKnownCategory_isTreatedAsMedical(String category, CapturedOutput output) {
+        Donor donor = savedDonor();
+        LocalDate today = BusinessDates.today();
+
+        rejectionConsumer.onBagRejected(rejectionEnvelope(new BagRejectedPayload(12L, BAG, 5L, donor.getId(),
+                "Test VHB positif", category, noon(today))));
+
+        assertThat(deferralRepository.findByDonorId(donor.getId())).singleElement()
+                .satisfies(d -> assertThat(d.getEndDate()).isEqualTo(today.plusDays(179)));
+        assertThat(onlySnapshot("donor.eligibility.changed").eligible()).isFalse();
+        assertThat(output.getOut()).contains("WARN").contains("reasonCategory absente ou inconnue");
+    }
+
+    @Test
+    void rejection_ofInactiveDonor_keepsInactiveStatus() {
+        Donor donor = newDonor("donor1");
+        donor.setStatus(DonorStatus.INACTIVE);
+        donor.setPublishedEligible(false);
+        donorRepository.save(donor);
+
+        rejectionConsumer.onBagRejected(rejection(donor.getId(), "Test VHB positif", noon(BusinessDates.today())));
+
+        assertThat(deferralRepository.findByDonorId(donor.getId())).hasSize(1);
+        assertThat(reload(donor).getStatus()).isEqualTo(DonorStatus.INACTIVE);
+        nothingPublished();
+    }
+
     @Test
     void rejection_withLongReason_isTruncated() {
         Donor donor = savedDonor();
@@ -211,7 +262,7 @@ class DonorConsumersTest extends DonorTestSupport {
         var event = rejectionEnvelope("payload".equals(missing) ? null : new BagRejectedPayload(12L,
                 "bagCode".equals(missing) ? null : BAG, 5L,
                 "donorId".equals(missing) ? null : donor.getId(),
-                "reason".equals(missing) ? null : "Test VHB positif",
+                "reason".equals(missing) ? null : "Test VHB positif", "MEDICAL",
                 "rejectedAt".equals(missing) ? null : AT));
 
         assertThatThrownBy(() -> rejectionConsumer.onBagRejected(event))
@@ -228,7 +279,7 @@ class DonorConsumersTest extends DonorTestSupport {
         var donation = new EventEnvelope<>(null, "donation.collected", 1, AT, "collection-service",
                 new DonationCollectedPayload(42L, BAG, donor.getId(), BloodGroup.O_NEG, AT));
         var rejection = new EventEnvelope<>(null, "bag.rejected", 1, AT, "lab-service",
-                new BagRejectedPayload(12L, BAG, 5L, donor.getId(), "motif", AT));
+                new BagRejectedPayload(12L, BAG, 5L, donor.getId(), "motif", "MEDICAL", AT));
 
         assertThatThrownBy(() -> donationConsumer.onDonationCollected(donation))
                 .isInstanceOf(AmqpRejectAndDontRequeueException.class).hasMessageContaining("eventId");
@@ -270,10 +321,10 @@ class DonorConsumersTest extends DonorTestSupport {
                 {"eventId":"3d6f1c52-7b8e-4f0a-a2c4-91e5d7b0c3aa","type":"bag.rejected","version":1,
                  "occurredAt":"2026-12-14T11:00:00Z","source":"lab-service",
                  "payload":{"analysisId":12,"bagCode":"DL-2026-001000","donationId":5,"donorId":1,
-                            "reason":"Test VHB positif","rejectedAt":"2026-12-14T11:00:00Z"}}
+                            "reason":"Test VHB positif","reasonCategory":"MEDICAL","rejectedAt":"2026-12-14T11:00:00Z"}}
                 """);
 
         assertThat(event.payload()).isEqualTo(new BagRejectedPayload(12L, "DL-2026-001000", 5L, 1L,
-                "Test VHB positif", Instant.parse("2026-12-14T11:00:00Z")));
+                "Test VHB positif", "MEDICAL", Instant.parse("2026-12-14T11:00:00Z")));
     }
 }

@@ -51,7 +51,7 @@ public class DonorService {
     private final DeferralRepository deferralRepository;
     private final CurrentUser currentUser;
     private final int minDaysBetweenDonations;
-    private final int rejectedBagDeferralDays;
+    private final int rejectionDeferralDays;
     private final EventPublisher eventPublisher;
     private final EntityManager entityManager;
 
@@ -65,7 +65,7 @@ public class DonorService {
         this.deferralRepository = deferralRepository;
         this.currentUser = currentUser;
         this.minDaysBetweenDonations = properties.minDaysBetweenDonations();
-        this.rejectedBagDeferralDays = properties.rejectedBagDeferralDays();
+        this.rejectionDeferralDays = properties.rejectionDeferralDays();
         this.eventPublisher = eventPublisher;
         this.entityManager = entityManager;
     }
@@ -169,8 +169,8 @@ public class DonorService {
     }
 
     /**
-     * Poche rejetée par MS3 (bag.rejected, contrat §4.2) : ajournement de précaution non permanent.
-     * La date de fin est incluse : le donneur redevient éligible à début + rejectedBagDeferralDays.
+     * Poche rejetée par MS3 pour motif médical (bag.rejected, contrat §4.2) : ajournement de précaution non permanent.
+     * La date de fin est incluse : le donneur redevient éligible à début + rejectionDeferralDays.
      * Donneur inconnu : WARN, sans erreur.
      */
     @Transactional
@@ -184,7 +184,7 @@ public class DonorService {
         LocalDate start = BusinessDates.dateOf(rejectedAt);
         String text = "Poche " + bagCode + " rejetée : " + reason;
         saveDeferral(donor, text.length() > REASON_MAX_LENGTH ? text.substring(0, REASON_MAX_LENGTH) : text,
-                start, start.plusDays(rejectedBagDeferralDays - 1L), false);
+                start, start.plusDays(rejectionDeferralDays - 1L), false);
         syncEligibility(donor);
     }
 
@@ -244,11 +244,22 @@ public class DonorService {
         return DonorMapper.toResponse(saved);
     }
 
+    /**
+     * Désactivation (contrat §2.3) : rien n'est supprimé, le donneur passe à INACTIVE et l'événement est
+     * toujours publié, même s'il était déjà non éligible. Sans effet sur un donneur déjà désactivé.
+     */
     @Transactional
-    public void delete(Long id) {
-        Donor donor = findDonor(id);
+    public void deactivate(Long id) {
+        Donor donor = findDonorForUpdate(id);
         checkOwnership(donor);
-        donorRepository.delete(donor);
+        if (donor.getStatus() == DonorStatus.INACTIVE) {
+            return;
+        }
+        donor.setStatus(DonorStatus.INACTIVE);
+        EligibilityResponse eligibility = evaluate(donor);
+        rememberPublished(donor, eligibility);
+        publish(EventTypes.DONOR_ELIGIBILITY_CHANGED, donor, eligibility);
+        log.info("Donneur {} desactive", id);
     }
 
     /**
@@ -360,8 +371,10 @@ public class DonorService {
      * redonner : le plus tardif entre la fin du délai entre dons et la fin de l'ajournement en cours + 1 jour.
      */
     private EligibilityResponse evaluate(Donor donor) {
+        if (donor.getStatus() == DonorStatus.INACTIVE) {
+            return new EligibilityResponse(donor.getId(), false, "INACTIVE", null);
+        }
         LocalDate today = BusinessDates.today();
-
         if (deferralRepository.existsByDonorIdAndPermanentTrue(donor.getId())) {
             return new EligibilityResponse(donor.getId(), false, "PERMANENT_DEFERRAL", null);
         }
@@ -394,6 +407,9 @@ public class DonorService {
     }
 
     private static void refreshStatus(Donor donor, EligibilityResponse result) {
+        if (donor.getStatus() == DonorStatus.INACTIVE) {
+            return; // une désactivation n'est jamais annulée par un don ou un ajournement
+        }
         if (result.eligible()) {
             donor.setStatus(DonorStatus.ELIGIBLE);
         } else if (result.reason().contains("DEFERRAL")) {

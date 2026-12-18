@@ -2,6 +2,7 @@ package com.damlink.donor.messaging;
 
 import com.damlink.donor.config.BusinessDates;
 import com.damlink.donor.domain.BloodGroup;
+import com.damlink.donor.domain.Deferral;
 import com.damlink.donor.domain.Donor;
 import com.damlink.donor.domain.DonorStatus;
 import com.damlink.donor.dto.CreateDeferralRequest;
@@ -227,6 +228,36 @@ class DonorEventPublicationTest extends DonorTestSupport {
         DonorSnapshotPayload payload = onlySnapshot("donor.eligibility.changed");
         assertThat(payload.eligible()).isFalse();
         assertThat(payload.nextEligibleDate()).isNull();
+    }
+
+    /** Désactivation (contrat §2.3) : historique conservé, événement publié même si le donneur était déjà ajourné. */
+    @Test
+    void deactivate_ofDeferredDonor_keepsHistoryAndPublishesOnce() {
+        Donor donor = newDonor("donor1");
+        donor.setStatus(DonorStatus.DEFERRED);
+        donor.setPublishedEligible(false);
+        donorRepository.save(donor);
+        Deferral deferral = new Deferral();
+        deferral.setDonor(donor);
+        deferral.setReason("Définitif");
+        deferral.setStartDate(BusinessDates.today());
+        deferral.setPermanent(true);
+        deferralRepository.save(deferral);
+        loginAs("ADMIN", "admin1");
+
+        donorService.deactivate(donor.getId());
+        donorService.deactivate(donor.getId());
+
+        DonorSnapshotPayload payload = onlySnapshot("donor.eligibility.changed");
+        assertThat(payload.donorId()).isEqualTo(donor.getId());
+        assertThat(payload.eligible()).isFalse();
+        assertThat(payload.nextEligibleDate()).isNull();
+        assertThat(reload(donor).getStatus()).isEqualTo(DonorStatus.INACTIVE);
+        assertThat(deferralRepository.findByDonorId(donor.getId())).hasSize(1);
+        // Le contrôle périodique ne réactive pas le donneur et ne publie rien de plus
+        donorService.refreshEligibility(donor.getId());
+        assertThat(reload(donor).getStatus()).isEqualTo(DonorStatus.INACTIVE);
+        onlySnapshot("donor.eligibility.changed");
     }
 
     @Test

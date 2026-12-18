@@ -50,7 +50,7 @@ public class AppointmentService {
             throw new BusinessConflictException("ACTIVE_APPOINTMENT_EXISTS", "Vous avez déjà un rendez-vous actif");
         }
 
-        // Le donorId vient toujours de MS1 (contrat §2.1) ; 401/403, 404 et 409 remontent tels quels
+        // Le donorId vient toujours de MS1 (contrat §2.1) ; toute réponse 4xx remonte telle quelle
         Long donorId;
         AppointmentStatus initialStatus;
         String statusReason = null;
@@ -160,7 +160,8 @@ public class AppointmentService {
             appointment.setStatusReason(request.statusReason());
         }
 
-        return toResponse(appointmentRepository.save(appointment));
+        // saveAndFlush : @PreUpdate est appliqué avant la réponse, qui contient l'updatedAt à jour
+        return toResponse(appointmentRepository.saveAndFlush(appointment));
     }
 
     private boolean isOwner(Appointment appointment, String donorSubject) {

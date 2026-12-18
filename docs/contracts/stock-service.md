@@ -309,6 +309,7 @@ Choix :
 | `FORBIDDEN` | 403 | Ressource d'un autre hôpital ; HOSPITAL qui demande une autre cible que `CANCELLED`. |
 | `REMOTE_ACCESS_DENIED` | 401 / 403 | MS5 refuse le jeton relayé : statut relayé tel quel (guide A5, jamais 503). |
 | `NOT_FOUND` | 404 | Unité, commande ou centre (`/units/summary?centerId=`) inexistant. |
+| `REMOTE_REQUEST_REJECTED` | statut de MS5 | MS5 répond 400, 409 ou un autre 4xx sans `code` ; si un `code` est présent, il est relayé avec le même statut (lot B7a). |
 | `REMOTE_UNAVAILABLE` | 503 | MS5 en panne, timeout ou circuit ouvert : commande refusée. |
 | `VALIDATION_ERROR` | 400 | Bean Validation, motif obligatoire absent (§1.3, §3), `centerId` inconnu ou inactif. |
 | `MALFORMED_JSON` | 400 | Corps absent ou JSON illisible (guide §9). |
@@ -397,7 +398,7 @@ Payload proposé de `transfusion.recorded` :
 
 - Appel fait **avant** toute transaction (on ne garde pas une connexion MySQL ouverte pendant un appel réseau).
 - DTO local `client/dto/HospitalDto(Long id, String name, boolean active)`.
-- 404 → 409 `HOSPITAL_NOT_FOUND` ; `active=false` → 409 `HOSPITAL_INACTIVE` ; 401/403 → relayés (`REMOTE_ACCESS_DENIED`) ; 5xx, timeout (2 s / 3 s), circuit ouvert → 503 `REMOTE_UNAVAILABLE`.
+- 404 → 409 `HOSPITAL_NOT_FOUND` ; `active=false` → 409 `HOSPITAL_INACTIVE` ; 401/403 → relayés (`REMOTE_ACCESS_DENIED`) ; 400, 409 et autres 4xx → statut et `code` de MS5 relayés (`REMOTE_REQUEST_REJECTED` sans `code`), jamais 503 ; 5xx, timeout (2 s / 3 s), circuit ouvert → 503 `REMOTE_UNAVAILABLE`.
 - **Interrupteur** `damlink.stock.hospital-verification.enabled` = `false` par défaut tant que MS5 n'existe pas : la commande est acceptée sans vérification et un WARN est journalisé. À repasser à `true` à l'intégration avec MS5.
 
 ## 9. Paramètres Config Server

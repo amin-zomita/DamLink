@@ -2,6 +2,7 @@ package com.damlink.lab.service;
 
 import com.damlink.lab.config.LabProperties;
 import com.damlink.lab.domain.ProductType;
+import com.damlink.lab.domain.RejectionCategory;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -130,12 +131,24 @@ public class AnalysisService {
             }
             analysis.qualify();
         } else {
-            analysis.reject(request.reason().trim());
+            analysis.reject(request.reason().trim(), rejectionCategory(analysis, request));
         }
         Analysis saved = repository.save(analysis);
         publishDecision(saved);
         log.info("Poche {} : décision {}", saved.getBagCode(), saved.getStatus());
         return AnalysisMapper.toResponse(saved);
+    }
+
+    /** Catégorie absente : MEDICAL, par prudence. Un test positif ne peut pas être classé TECHNICAL. */
+    private static RejectionCategory rejectionCategory(Analysis analysis, DecisionRequest request) {
+        if (request.reasonCategory() != RejectionCategory.TECHNICAL) {
+            return RejectionCategory.MEDICAL;
+        }
+        if (analysis.getTestResult().hasPositiveTest()) {
+            throw new BusinessRuleException("MEDICAL_REASON_REQUIRED",
+                    "Un test est positif : le rejet doit avoir la catégorie MEDICAL");
+        }
+        return RejectionCategory.TECHNICAL;
     }
 
     /** Publié dans la transaction, envoyé à RabbitMQ seulement après le commit. */
@@ -148,7 +161,7 @@ public class AnalysisService {
         } else {
             events.publish(EventEnvelope.of(EventTypes.BAG_REJECTED,
                     new BagRejectedPayload(a.getId(), a.getBagCode(), a.getDonationId(), a.getDonorId(),
-                            a.getRejectionReason(), a.getDecidedAt())));
+                            a.getRejectionReason(), a.getRejectionCategory(), a.getDecidedAt())));
         }
     }
 

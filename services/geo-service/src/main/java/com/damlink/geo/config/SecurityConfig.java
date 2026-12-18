@@ -10,8 +10,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Resource server Keycloak (guide §10.2, annexe A3) : jeton obligatoire sauf Actuator et
- * Swagger ; rôles de realm lus par {@link KeycloakRealmRoleConverter} ; autorisation fine
+ * Resource server Keycloak (guide §10.2, annexe A3) : jeton obligatoire sauf
+ * /actuator/health, /actuator/info et Swagger, rôle ADMIN pour le reste d'Actuator ; rôles de realm lus par {@link KeycloakRealmRoleConverter} ; autorisation fine
  * par @PreAuthorize sur chaque méthode de contrôleur (rôles du contrat §4). Pas de console H2 :
  * base PostgreSQL.
  */
@@ -25,7 +25,9 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // Tout autre endpoint Actuator exposé (metrics) : rôle ADMIN
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
         return http.build();

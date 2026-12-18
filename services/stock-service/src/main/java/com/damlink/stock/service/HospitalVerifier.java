@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  *   <li>false : commande acceptée sans appel distant, WARN journalisé ;</li>
  *   <li>true : appel TransfusionClient.getHospital(hospitalId) avec le jeton relayé ;
  *       active=false donne 409 HOSPITAL_INACTIVE. Les erreurs du repli sont propagées telles
- *       quelles : 409 HOSPITAL_NOT_FOUND (404 de MS5), 401/403 REMOTE_ACCESS_DENIED,
+ *       quelles : 409 HOSPITAL_NOT_FOUND (404 de MS5), 401/403 REMOTE_ACCESS_DENIED, 400/409 de MS5 relayés,
  *       503 REMOTE_UNAVAILABLE (panne, timeout, circuit ouvert).</li>
  * </ul>
  */

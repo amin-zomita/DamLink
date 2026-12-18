@@ -9,6 +9,9 @@ public final class ErrorCodes {
     /** Refus de propriété : ressource d'un autre hôpital (403). Le refus de rôle est géré par Spring Security. */
     public static final String FORBIDDEN = "FORBIDDEN";
 
+    /** Jeton HOSPITAL sans claim hospital_id exploitable (403), même code que stock-service. */
+    public static final String HOSPITAL_CLAIM_MISSING = "HOSPITAL_CLAIM_MISSING";
+
     private ErrorCodes() {
     }
 }

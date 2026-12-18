@@ -1,5 +1,7 @@
 package com.damlink.collection;
 
+import com.damlink.collection.exception.RemoteRequestRejectedException;
+import java.time.Instant;
 import java.time.Year;
 import com.damlink.collection.dto.*;
 import com.damlink.collection.enums.AppointmentStatus;
@@ -32,6 +34,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.eq;
@@ -293,6 +296,67 @@ class CollectionServiceIntegrationTest {
                 .andExpect(jsonPath("$.code").value("DONOR_NOT_FOUND"));
 
         assertEquals(0, appointmentRepository.count());
+    }
+
+    @Test
+    void booking_whenDonorServiceRejectsRequest_shouldRelay400AndCreateNothing() throws Exception {
+        Long slotId = createSingleSlot(3);
+        when(donorClient.checkMyEligibility())
+                .thenThrow(new RemoteRequestRejectedException(400, "VALIDATION_ERROR", "Champ invalide"));
+
+        bookAs(DONOR_SUB, slotId)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        assertEquals(0, appointmentRepository.count());
+    }
+
+    @Test
+    void booking_whenDonorInactive_shouldReturn409() throws Exception {
+        Long slotId = createSingleSlot(3);
+        when(donorClient.checkMyEligibility())
+                .thenReturn(new DonorEligibilityResponse(1L, false, "INACTIVE", null));
+
+        bookAs(DONOR_SUB, slotId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DONOR_NOT_ELIGIBLE"))
+                .andExpect(jsonPath("$.detail").value("INACTIVE"));
+    }
+
+    // O3 : la réponse du PATCH contient l'updatedAt enregistré, pas l'ancien
+    @Test
+    void updateStatus_shouldReturnFreshUpdatedAt() throws Exception {
+        Long slotId = createSingleSlot(3);
+        when(donorClient.checkMyEligibility()).thenReturn(new DonorEligibilityResponse(1L, true, "OK", null));
+        Long id = readId(bookAs(DONOR_SUB, slotId).andExpect(status().isCreated()).andReturn());
+        Instant before = Instant.now();
+
+        MvcResult result = mockMvc.perform(patch("/api/v1/appointments/{id}/status", id)
+                        .with(donor(DONOR_SUB))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CANCELLED\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Instant updatedAt = Instant.parse(
+                objectMapper.readTree(result.getResponse().getContentAsString()).get("updatedAt").asText());
+        assertFalse(updatedAt.isBefore(before));
+    }
+
+    @Test
+    void malformedJsonAndInvalidParameter_shouldReturn400WithStableCodes() throws Exception {
+        mockMvc.perform(post("/api/v1/appointments").with(donor(DONOR_SUB))
+                        .contentType(MediaType.APPLICATION_JSON).content("{ invalide"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+        mockMvc.perform(post("/api/v1/appointments").with(donor(DONOR_SUB))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("slotId"));
+        mockMvc.perform(get("/api/v1/appointments/abc").with(donor(DONOR_SUB)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 
     @Test

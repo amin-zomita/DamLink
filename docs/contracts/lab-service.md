@@ -28,6 +28,25 @@ Tous les champs sont obligatoires. `bagCode` suit le format `DL-AAAA-NNNNNN` et 
 { "bagCode": "DL-2026-000042", "donationId": 42, "donorId": 7, "bloodGroup": "O_NEG", "collectedAt": "2026-12-08T09:10:00Z" }
 ```
 
+### Décision (`PATCH /analyses/{id}/decision`)
+
+```json
+{ "decision": "REJECTED", "reason": "Poche percée à la réception", "reasonCategory": "TECHNICAL" }
+```
+
+`reason` est obligatoire pour un rejet (500 caractères au plus). `reasonCategory` (lot B7a) classe le motif d'un rejet ; elle est conservée avec l'analyse (`rejectionCategory` dans la réponse) et transmise dans `bag.rejected` :
+
+| Valeur | Motifs | Effet dans MS1 |
+|---|---|---|
+| `MEDICAL` | motif lié au donneur : test positif, hémoglobine insuffisante… | ajournement de précaution |
+| `TECHNICAL` | poche abîmée, volume ou étiquetage non conforme, problème technique | aucun |
+
+- Absente : `MEDICAL` (prudence).
+- `TECHNICAL` alors qu'un test est positif : **409** `MEDICAL_REASON_REQUIRED`.
+- Ignorée pour une décision `QUALIFIED`.
+
+Erreurs de requête : **400** `VALIDATION_ERROR` avec `errors` = liste `{field, message}` ; **400** `MALFORMED_JSON` (dont une valeur d'énumération inconnue).
+
 ### Date de prélèvement et qualification
 
 `collectedAt` vient de `donation.collected` ou de la création manuelle. Une analyse antérieure au lot B5 restée sans `collectedAt` ne peut pas être qualifiée (**409** `COLLECTED_AT_MISSING`) ; son rejet reste possible.
@@ -41,7 +60,7 @@ Tous les champs sont obligatoires. `bagCode` suit le format `DL-AAAA-NNNNNN` et 
 | Consomme | `donation.collected` | `lab-service.donation.collected` | Crée une analyse `PENDING` à partir de `donationId`, `bagCode`, `donorId`, `bloodGroup`, `collectedAt`, tous obligatoires ; champ ou `eventId` absent → DLQ ; `bagCode` déjà connu → ignoré (WARN) |
 | Consomme | `transfusion.reaction.reported` | `lab-service.transfusion.reaction.reported` | Marque l’analyse de la poche pour réexamen |
 | Produit | `bag.qualified` | consommé par `stock-service.bag.qualified` | Émet `bagCode`, `donationId`, `bloodGroup` (groupe confirmé), `productType` (toujours `RED_CELLS` en v1), `collectedAt`, `qualifiedAt`, `expiryDate` ; `storageCenterId` n'est pas émis (MS4 applique son centre par défaut). Détail : [events.md](events.md) §4.4 |
-| Produit | `bag.rejected` | prévu pour MS1 | Motif de rejet et identifiants de traçabilité |
+| Produit | `bag.rejected` | consommé par `donor-service.bag.rejected` (MS1) | Motif de rejet, `reasonCategory` et identifiants de traçabilité ; aucun résultat de test. Détail : [events.md](events.md) §4.5 |
 
 La configuration commune prévoit trois tentatives puis une dead-letter queue (DLQ). Il n’y a pas d’Outbox : un arrêt RabbitMQ après commit peut faire perdre une publication ; cette limite demeure à traiter pour une garantie de livraison durable.
 
@@ -59,4 +78,5 @@ Depuis `services/lab-service`, Java 17+ : `./mvnw test` (Windows : `mvnw.cmd tes
 
 | Date | Changement |
 |---|---|
+| 18/12/2026 | Lot B7a : `reasonCategory` (`MEDICAL`, `TECHNICAL`) à la décision et dans `bag.rejected`, 409 `MEDICAL_REASON_REQUIRED`, `errors` en liste `{field, message}` |
 | 14/12/2026 | Lot B5 : `collectedAt` obligatoire et format de `bagCode` contrôlé à la création, `COLLECTED_AT_MISSING`, payload de `bag.qualified` aligné sur MS4 (`productType` et `expiryDate` ajoutés, `analysisId` et `donorId` retirés), paramètre `damlink.lab.red-cells-shelf-life-days` |

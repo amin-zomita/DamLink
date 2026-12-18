@@ -32,7 +32,7 @@ public class DataInitializer {
             // Rattachement par login Keycloak ; le "sub" sera enregistré au premier appel
             d1.setKeycloakUsername("donor1");
             d1.setFullName("Youssef Ben Ali");
-            d1.setEmail("donor1@damlink.test");
+            d1.setEmail("donor1@damlink.local");
             d1.setCin("87654321");
             d1.setBloodGroup(BloodGroup.O_NEG);
             d1.setCity("Tunis");
@@ -48,7 +48,7 @@ public class DataInitializer {
             Donor d2 = new Donor();
             d2.setKeycloakUsername("donor2");
             d2.setFullName("Salma Trabelsi");
-            d2.setEmail("donor2@damlink.test");
+            d2.setEmail("donor2@damlink.local");
             d2.setCin("11223344");
             d2.setBloodGroup(BloodGroup.A_POS);
             d2.setCity("Tunis");

@@ -5,6 +5,7 @@ import com.damlink.transfusion.entity.AdverseReaction;
 import com.damlink.transfusion.entity.Transfusion;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -44,9 +45,14 @@ public class TransfusionEventPublisher {
         );
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    /** Après commit. RabbitMQ arrêté : échec journalisé, la donnée reste enregistrée (pas d'Outbox, guide §12.4). */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onDamlinkEvent(DamlinkEventEnvelope<?> envelope) {
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, envelope.type(), envelope);
-        log.info("Événement RabbitMQ publié [{}] (id={})", envelope.type(), envelope.eventId());
+        try {
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, envelope.type(), envelope);
+            log.info("Événement RabbitMQ publié [{}] (id={})", envelope.type(), envelope.eventId());
+        } catch (AmqpException ex) {
+            log.error("Échec de publication [{}] (id={}) : {}", envelope.type(), envelope.eventId(), ex.getMessage());
+        }
     }
 }

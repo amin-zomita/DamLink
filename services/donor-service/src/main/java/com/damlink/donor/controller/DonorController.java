@@ -91,10 +91,11 @@ public class DonorController {
         return donorService.update(id, request);
     }
 
+    // Désactivation : le profil et l'historique sont conservés (contrat §2.3)
     @PreAuthorize("hasAnyRole('DONOR','COLLECTION_AGENT','ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        donorService.delete(id);
+        donorService.deactivate(id);
         return ResponseEntity.noContent().build();
     }
 }

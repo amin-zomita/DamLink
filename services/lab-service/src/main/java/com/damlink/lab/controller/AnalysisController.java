@@ -81,7 +81,7 @@ public class AnalysisController {
     @ApiResponse(responseCode = "200", description = "Décision enregistrée")
     @ApiResponse(responseCode = "400", description = "Entrée invalide (motif manquant pour un rejet)")
     @ApiResponse(responseCode = "404", description = "Analyse inexistante")
-    @ApiResponse(responseCode = "409", description = "Résultats manquants, test positif ou analyse déjà décidée")
+    @ApiResponse(responseCode = "409", description = "Résultats manquants, test positif, catégorie de rejet incohérente ou analyse déjà décidée")
     @PreAuthorize("hasRole('LAB_TECHNICIAN')")
     @PatchMapping("/{id}/decision")
     public AnalysisResponse decide(@PathVariable Long id, @Valid @RequestBody DecisionRequest request) {

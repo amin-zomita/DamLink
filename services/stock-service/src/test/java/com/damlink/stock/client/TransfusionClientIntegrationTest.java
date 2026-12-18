@@ -206,6 +206,20 @@ class TransfusionClientIntegrationTest {
 
     @Test
     @Order(6)
+    void ms5BadRequestOrConflict_isRelayedWithItsCode_neverAs503() throws Exception {
+        for (int status : new int[] {400, 409}) {
+            ms5Responds(status, "{\"code\":\"REMOTE_CODE_" + status + "\",\"detail\":\"refus\"}");
+
+            mvc.perform(post(ORDERS).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+                            .contentType(APPLICATION_JSON).content(order()))
+                    .andExpect(status().is(status))
+                    .andExpect(jsonPath("$.code").value("REMOTE_CODE_" + status));
+        }
+        assertThat(orderRepository.count()).isZero();
+    }
+
+    @Test
+    @Order(7)
     void ms5ServerError_returns503RemoteUnavailable() throws Exception {
         ms5Responds(500, "");
 
@@ -218,7 +232,7 @@ class TransfusionClientIntegrationTest {
 
     /** Dernier test : le faux MS5 est arrêté (connexion refusée). */
     @Test
-    @Order(7)
+    @Order(8)
     void ms5Stopped_returns503RemoteUnavailable() throws Exception {
         server.stop(0);
 

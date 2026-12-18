@@ -73,7 +73,7 @@ class BagQualifiedContractTest {
                 com.damlink.lab.domain.BloodGroup.O_NEG, COLLECTED_AT)).id();
         service.recordResults(id, new ResultsRequest(TestOutcome.NEGATIVE, TestOutcome.NEGATIVE, TestOutcome.NEGATIVE,
                 TestOutcome.NEGATIVE, new BigDecimal("14.0"), com.damlink.lab.domain.BloodGroup.O_NEG));
-        service.decide(id, new DecisionRequest(Decision.QUALIFIED, null));
+        service.decide(id, new DecisionRequest(Decision.QUALIFIED, null, null));
 
         ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
         verify(rabbitTemplate).convertAndSend(eq(RabbitMQConfig.EXCHANGE), eq("bag.qualified"), sent.capture());

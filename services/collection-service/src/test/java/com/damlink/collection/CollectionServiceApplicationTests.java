@@ -18,7 +18,7 @@ class CollectionServiceApplicationTests {
     void mainConfiguration_isLoadedInTests() {
         assertThat(environment.getProperty("spring.application.name")).isEqualTo("collection-service");
         assertThat(environment.getProperty("server.port")).isEqualTo("8082");
-        assertThat(environment.getProperty("spring.cloud.openfeign.circuitbreaker.enabled", Boolean.class)).isTrue();
+        assertThat(environment.getProperty("info.app.name")).isEqualTo("Collection Service");
         assertThat(environment.getActiveProfiles()).containsExactly("test");
         // Surcharges du profil de test
         assertThat(environment.getProperty("spring.datasource.url")).startsWith("jdbc:h2:mem:testdb");

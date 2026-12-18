@@ -49,6 +49,11 @@ public class Analysis {
     @Column(length = 500)
     private String rejectionReason;
 
+    /** Catégorie du motif de rejet ; null si l'analyse n'est pas rejetée ou l'a été avant le lot B7a. */
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(20)")
+    private RejectionCategory rejectionCategory;
+
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "test_result_id")
     private TestResult testResult;
@@ -106,9 +111,10 @@ public class Analysis {
         this.decidedAt = Instant.now();
     }
 
-    public void reject(String reason) {
+    public void reject(String reason, RejectionCategory category) {
         this.status = AnalysisStatus.REJECTED;
         this.rejectionReason = reason;
+        this.rejectionCategory = category;
         this.decidedAt = Instant.now();
     }
 
@@ -130,6 +136,7 @@ public class Analysis {
     public BloodGroup getConfirmedBloodGroup() { return confirmedBloodGroup; }
     public AnalysisStatus getStatus() { return status; }
     public String getRejectionReason() { return rejectionReason; }
+    public RejectionCategory getRejectionCategory() { return rejectionCategory; }
     public TestResult getTestResult() { return testResult; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getDecidedAt() { return decidedAt; }

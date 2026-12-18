@@ -1,6 +1,7 @@
 package com.damlink.donor.controller;
 
 import com.damlink.donor.domain.Donor;
+import com.damlink.donor.domain.DonorStatus;
 import com.damlink.donor.support.DonorTestSupport;
 import com.damlink.donor.support.ServiceIntegrationTest;
 import org.junit.jupiter.api.Test;
@@ -253,7 +254,7 @@ class DonorControllerSecurityTest extends DonorTestSupport {
                         .contentType(MediaType.APPLICATION_JSON).content(donorAt(latitude, longitude)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.errors." + field).exists());
+                .andExpect(jsonPath("$.errors[0].field").value(field));
         assertThat(reload(own).getCin()).isEqualTo("CIN-donor1");
         nothingPublished();
     }
@@ -455,12 +456,41 @@ class DonorControllerSecurityTest extends DonorTestSupport {
     }
 
     @Test
+    void create_withMalformedJson_returns400MalformedJson() throws Exception {
+        mockMvc.perform(post("/api/v1/donors").with(donorToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{ invalide"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_JSON"));
+    }
+
+    @Test
+    void eligibility_withNonNumericId_returns400WithField() throws Exception {
+        mockMvc.perform(get("/api/v1/donors/abc/eligibility").with(as("ADMIN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("id"));
+    }
+
+    // Désactivation (contrat §2.3) : ce que MS2 lit ensuite avec le jeton du donneur
+    @Test
+    void myEligibility_afterDeactivation_isInactive() throws Exception {
+        Donor own = saveOwnDonor();
+        mockMvc.perform(delete("/api/v1/donors/{id}", own.getId()).with(donorToken()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/donors/me/eligibility").with(donorToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eligible").value(false))
+                .andExpect(jsonPath("$.reason").value("INACTIVE"));
+    }
+
+    @Test
     void delete_ofOwnProfile_asDonor_returns204() throws Exception {
         Donor own = saveOwnDonor();
 
         mockMvc.perform(delete("/api/v1/donors/{id}", own.getId()).with(donorToken()))
                 .andExpect(status().isNoContent());
-        assertThat(donorRepository.existsById(own.getId())).isFalse();
+        assertThat(donorRepository.findById(own.getId()).orElseThrow().getStatus()).isEqualTo(DonorStatus.INACTIVE);
     }
 
     @ParameterizedTest
@@ -470,6 +500,6 @@ class DonorControllerSecurityTest extends DonorTestSupport {
 
         mockMvc.perform(delete("/api/v1/donors/{id}", other.getId()).with(as(role)))
                 .andExpect(status().isNoContent());
-        assertThat(donorRepository.existsById(other.getId())).isFalse();
+        assertThat(donorRepository.findById(other.getId()).orElseThrow().getStatus()).isEqualTo(DonorStatus.INACTIVE);
     }
 }

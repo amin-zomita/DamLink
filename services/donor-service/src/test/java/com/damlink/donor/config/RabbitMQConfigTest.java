@@ -5,7 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.Queue;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.support.PropertiesLoaderUtils;
 
 import java.util.List;
 
@@ -19,12 +20,6 @@ class RabbitMQConfigTest {
     private List<Queue> queues;
     @Autowired
     private List<Binding> bindings;
-    @Value("${spring.rabbitmq.listener.simple.retry.enabled}")
-    private boolean retryEnabled;
-    @Value("${spring.rabbitmq.listener.simple.retry.max-attempts}")
-    private int maxAttempts;
-    @Value("${spring.rabbitmq.listener.simple.default-requeue-rejected}")
-    private boolean requeueRejected;
 
     @Test
     void declaresExactlyTwoQueuesWithTheirDlq() {
@@ -45,10 +40,15 @@ class RabbitMQConfigTest {
                         "damlink.events.dlx donor-service.bag.rejected.dlq donor-service.bag.rejected.dlq");
     }
 
+    /** Réglages communs servis par le Config Server (absents de la configuration locale, guide §7.3). */
     @Test
-    void threeAttemptsThenDlq() {
-        assertThat(retryEnabled).isTrue();
-        assertThat(maxAttempts).isEqualTo(3);
-        assertThat(requeueRejected).isFalse();
+    void threeAttemptsThenDlq() throws Exception {
+        var common = PropertiesLoaderUtils.loadProperties(
+                new FileSystemResource("../../config-repo/application.properties"));
+
+        assertThat(common)
+                .containsEntry("spring.rabbitmq.listener.simple.retry.enabled", "true")
+                .containsEntry("spring.rabbitmq.listener.simple.retry.max-attempts", "3")
+                .containsEntry("spring.rabbitmq.listener.simple.default-requeue-rejected", "false");
     }
 }

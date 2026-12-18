@@ -12,7 +12,7 @@ Service responsable des profils de donneurs, de leur éligibilité et des ajourn
 - RabbitMQ : `localhost:5672`, exchange `damlink.events`
 - Paramètres centralisés (`config-repo/donor-service.properties`) :
   - `damlink.donor.min-days-between-donations=56` : délai minimal entre deux dons, en jours ;
-  - `damlink.donor.rejected-bag-deferral-days=180` : ajournement de précaution après le rejet d'une poche, en jours
+  - `damlink.donor.rejection-deferral-days=180` : ajournement de précaution après le rejet d'une poche pour motif médical, en jours
 - Paramètres locaux (`application.properties`) : `damlink.donor.eligibility-refresh.initial-delay=PT1M` et
   `damlink.donor.eligibility-refresh.fixed-delay=PT1H`, rythme du contrôle périodique de l'éligibilité
 

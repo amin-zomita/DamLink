@@ -1,0 +1,43 @@
+Lot B7a - resultats des tests (18/12/2026)
+Commande : ./mvnw -B clean test dans chaque projet, 3 a 4 projets a la fois, aucun composant DamLink demarre.
+
+| Projet | Avant B7a | Apres B7a | Echecs / erreurs |
+|---|---:|---:|---:|
+| eureka-server | 1 | 1 | 0 |
+| config-server | 2 | 2 | 0 |
+| gateway-service | 25 | 25 | 0 |
+| _template-service | 14 | 14 | 0 |
+| donor-service (MS1) | 127 | 150 | 0 |
+| collection-service (MS2) | 113 | 135 | 0 |
+| lab-service (MS3) | 72 | 86 | 0 |
+| stock-service (MS4) | 188 | 202 | 0 |
+| transfusion-service (MS5) | 64 | 80 | 0 |
+| geo-service (MS7) | 77 | 87 | 0 |
+| Total | 683 | 782 | 0 |
+
+Premiere execution : 4 echecs, corriges puis suite complete relancee dans les projets concernes.
+- MS1 RabbitMQConfigTest (2) et MS2 CollectionServiceApplicationTests (1) : ils lisaient des reglages communs, desormais servis par le
+  Config Server seul (m2). MS1 verifie maintenant ces valeurs dans config-repo/application.properties ; MS2 verifie info.app.name.
+- MS4 TransfusionClientIntegrationTest (1) : ordre d'un nouveau test (il passait apres l'arret du faux MS5). Ordre corrige.
+
+Nouveaux tests
+| Sujet | Classes |
+|---|---|
+| Relais des 400/409 (et autres 4xx) | MS2 DonorClientFallbackFactoryTest, CollectionServiceIntegrationTest ; MS4 TransfusionClientFallbackFactoryTest, TransfusionClientIntegrationTest ; MS5 StockClientIntegrationTest (20 x 409 puis 20 x 400, circuit ferme) |
+| reasonCategory MEDICAL, TECHNICAL, absente ou inconnue (WARN) | MS1 DonorConsumersTest ; MS3 AnalysisServiceTest (dont 409 MEDICAL_REASON_REQUIRED) |
+| Desactivation | MS1 DonorServiceTest, DonorControllerSecurityTest, DonorEventPublicationTest ; MS2 reservation refusee (INACTIVE) |
+| Actuator : metrics 401 / 403 (6 roles) / 200 ADMIN, health et info publics | ActuatorSecurityTest dans les 6 services |
+| Console H2 absente hors dev, chaine dediee en dev | H2ConsoleDisabledTest et H2ConsoleSecurityTest dans MS1, MS2, MS3 |
+| Codes d'erreur VALIDATION_ERROR, MALFORMED_JSON, HOSPITAL_CLAIM_MISSING | MS5 ErrorFormatTest ; MS1 et MS2 (VALIDATION_ERROR, MALFORMED_JSON) |
+| WARN sur un bagCode deja connu ; updatedAt a jour apres le PATCH | MS3 AnalysisServiceTest ; MS2 CollectionServiceIntegrationTest |
+
+Problemes MINEUR de l'audit touchant le code
+| Id | Traitement |
+|---|---|
+| m1 | corrige : aucun caractere non ASCII dans les .properties suivis par git |
+| m2, m3, m4 | corriges : configuration locale reduite, URL H2 et console en dev, Problem Details |
+| m6, m7 (partie code) | corriges : publication apres commit, donor2 aligne entre MS1 et MS7 |
+| m11, m12 | corriges : pom MS5, wrapper MS3, .gitattributes, constante orpheline MS2 |
+| m5 | non corrige : deplacement de packages et Lombok, facultatif, sans effet fonctionnel, risque de regression |
+| m8 | non corrige : restes de MS6, decision ouverte d'Amin, infrastructure hors perimetre |
+| m9, m10 | hors code : configuration IntelliJ et fichier local Keycloak |

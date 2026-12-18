@@ -13,6 +13,7 @@ public final class AnalysisMapper {
     public static AnalysisResponse toResponse(Analysis a) {
         return new AnalysisResponse(a.getId(), a.getBagCode(), a.getDonationId(), a.getDonorId(),
                 a.getDeclaredBloodGroup(), a.getConfirmedBloodGroup(), a.getStatus(), a.getRejectionReason(),
+                a.getRejectionCategory(),
                 toResponse(a.getTestResult()), a.getCollectedAt(), a.isReviewRequested(), a.getReviewReason(),
                 a.getCreatedAt(), a.getDecidedAt());
     }

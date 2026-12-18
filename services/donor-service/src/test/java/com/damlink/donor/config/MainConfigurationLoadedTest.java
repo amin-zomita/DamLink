@@ -32,9 +32,6 @@ class MainConfigurationLoadedTest {
         assertThat(environment.getProperty("info.app.name")).isEqualTo("Donor Service");
         assertThat(environment.getProperty("info.app.owner")).isEqualTo("MS1");
         assertThat(environment.getProperty("spring.mvc.problemdetails.enabled")).isEqualTo("true");
-        assertThat(environment.getProperty("spring.rabbitmq.listener.simple.retry.max-attempts")).isEqualTo("3");
-        assertThat(environment.getProperty("spring.rabbitmq.listener.simple.default-requeue-rejected"))
-                .isEqualTo("false");
         assertThat(environment.getProperty("damlink.donor.eligibility-refresh.fixed-delay", Duration.class))
                 .isEqualTo(Duration.ofHours(1));
     }

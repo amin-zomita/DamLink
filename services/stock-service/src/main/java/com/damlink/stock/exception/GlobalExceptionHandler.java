@@ -102,6 +102,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(status, "Accès refusé par le service appelé", ex.getMessage(), "REMOTE_ACCESS_DENIED");
     }
 
+    /** 4xx de transfusion-service : statut et code relayés, jamais 503 (contrat §8). */
+    @ExceptionHandler(RemoteRequestRejectedException.class)
+    ProblemDetail remoteRejected(RemoteRequestRejectedException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(ex.getStatus()), ex.getMessage());
+        pd.setTitle("Requête refusée par le service appelé");
+        pd.setProperty("code", ex.getCode());
+        return pd;
+    }
+
     /** Bean Validation sur un @Valid @RequestBody : 400 avec la liste des champs invalides. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex, HttpHeaders headers,

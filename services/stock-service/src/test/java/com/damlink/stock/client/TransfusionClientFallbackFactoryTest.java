@@ -2,6 +2,7 @@ package com.damlink.stock.client;
 
 import com.damlink.stock.exception.BusinessRuleException;
 import com.damlink.stock.exception.RemoteAccessDeniedException;
+import com.damlink.stock.exception.RemoteRequestRejectedException;
 import com.damlink.stock.exception.RemoteServiceUnavailableException;
 import feign.FeignException;
 import feign.Request;
@@ -55,6 +56,25 @@ class TransfusionClientFallbackFactoryTest {
         assertThatThrownBy(() -> factory.create(httpError(status)).getHospital(1L))
                 .isInstanceOfSatisfying(RemoteAccessDeniedException.class,
                         ex -> assertThat(ex.getStatus()).isEqualTo(status));
+    }
+
+    /** Autres 4xx : statut et code de MS5 relayés, jamais 503 ; corps vide, code par défaut. */
+    @ParameterizedTest
+    @ValueSource(ints = {400, 409, 422})
+    void otherClientErrors_areRelayedWithStatusAndCode(int status) {
+        FeignException withCode = FeignException.errorStatus("TransfusionClient#getHospital(Long)", Response.builder()
+                .status(status).reason("erreur").request(request()).headers(Map.of())
+                .body("{\"code\":\"SOME_CODE\",\"detail\":\"refus\"}", StandardCharsets.UTF_8).build());
+        assertThatThrownBy(() -> factory.create(withCode).getHospital(1L))
+                .isInstanceOfSatisfying(RemoteRequestRejectedException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(status);
+                    assertThat(ex.getCode()).isEqualTo("SOME_CODE");
+                });
+        assertThatThrownBy(() -> factory.create(httpError(status)).getHospital(1L))
+                .isInstanceOfSatisfying(RemoteRequestRejectedException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(status);
+                    assertThat(ex.getCode()).isEqualTo("REMOTE_REQUEST_REJECTED");
+                });
     }
 
     @ParameterizedTest

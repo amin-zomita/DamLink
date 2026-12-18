@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ServiceIntegrationTest
 @TestPropertySource(properties = {
         "damlink.donor.min-days-between-donations=90",
-        "damlink.donor.rejected-bag-deferral-days=30",
+        "damlink.donor.rejection-deferral-days=30",
         "spring.datasource.url=jdbc:h2:mem:donor-test-properties;MODE=MySQL;DB_CLOSE_DELAY=-1"
 })
 class DonorPropertiesTest extends DonorTestSupport {
@@ -58,7 +58,7 @@ class DonorPropertiesTest extends DonorTestSupport {
                 new FileSystemResource("../../config-repo/donor-service.properties"));
 
         assertThat(properties).containsKeys("damlink.donor.min-days-between-donations",
-                "damlink.donor.rejected-bag-deferral-days");
+                "damlink.donor.rejection-deferral-days");
         DonorProperties bound = new Binder(new MapConfigurationPropertySource(properties))
                 .bind("damlink.donor", DonorProperties.class).get();
         assertThat(bound).isEqualTo(new DonorProperties(56, 180));

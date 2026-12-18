@@ -33,7 +33,7 @@ Créés par `keycloak/setup-realm.cmd` (e-mail `<utilisateur>@damlink.local`). L
 
 Les positions des donneurs sont identiques dans MS1 et MS7 ([geo-service.md](geo-service.md) §10) ; `DataInitializer` de MS1 aligné au lot B4.
 
-**Écart connu, laissé au lot B7** : `donor2` est ajourné dans MS1 (fin 14 jours après le premier démarrage) mais éligible dans MS7, tant qu'aucun événement n'est publié pour lui. Les données de démonstration ne publient rien.
+`donor2` est ajourné dans MS1 (fin 14 jours après le premier démarrage) et non éligible dans MS7 (`nextEligibleDate` = premier démarrage + 15 jours), aligné au lot B7a. Les données de démonstration ne publient rien. E-mails de MS1 : `<utilisateur>@damlink.local`, comme dans Keycloak.
 
 Réinitialiser la base de MS1 et la table `donor_locations` de MS7 **ensemble** : sinon MS1 réattribue des identifiants que MS7 associe encore aux anciens donneurs.
 

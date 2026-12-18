@@ -43,7 +43,8 @@ public class DataInitializer implements CommandLineRunner {
         LocalDate today = LocalDate.now(clock);
         donorLocations.saveAll(List.of(
                 donor(1L, "donor1", BloodGroup.O_NEG, true, null, 36.8335, 10.1815, now),
-                donor(2L, "donor2", BloodGroup.A_POS, true, null, 36.8065, 10.2488, now),
+                // donor2 est ajourné dans MS1 (fin à 14 jours) : même état ici (demo-data.md §2)
+                donor(2L, "donor2", BloodGroup.A_POS, false, today.plusDays(15), 36.8065, 10.2488, now),
                 donor(9001L, null, BloodGroup.O_NEG, true, null, 34.7406, 10.7603, now),
                 donor(9002L, null, BloodGroup.O_NEG, false, today.plusDays(30), 36.8200, 10.1700, now)));
         log.info("4 donneurs de demonstration inseres (1 donor1, 2 donor2, 9001 Sfax, 9002 non eligible)");

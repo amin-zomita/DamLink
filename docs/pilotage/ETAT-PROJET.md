@@ -2,10 +2,10 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 18/12/2026, lot B6 validé
+- **Dernière mise à jour** : 18/12/2026, lot B7a validé
 - **Dossier de travail** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, dépôt git local (branche `develop`, sans remote)
 - **Référence** : `C:\Users\Amine\Desktop\DamLink`, lecture seule (dépôt GitHub `amin-zomita/DamLink`, `develop` à `ff674cb`)
-- **Dernier commit** : `fix(security,tests): rôles sur tous les endpoints, profil de test commun et circuits Feign` (B6, hash : `git log -1`) ; précédents `f2027e7` (B4), `8869996` (B5)
+- **Dernier commit** : `fix: replis 4xx, codes d'erreur, actuator, reasonCategory et désactivation du donneur` (B7a, hash : `git log -1`) ; précédents `d70b5b9` et `f2e97ee` (B6), `f2027e7` (B4)
 
 ## Où on en est
 
@@ -14,12 +14,12 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | Indicateur | Valeur |
 |---|---|
 | Projets Maven | 10 (3 d'infrastructure, modèle, MS1, MS2, MS3, MS4, MS5, MS7) |
-| Tests | **683 verts**, 0 échec (Eureka 1, Config 2, Gateway 25, modèle 14, MS1 127, MS2 113, MS3 72, MS4 188, MS5 64, MS7 77) |
+| Tests | **782 verts**, 0 échec (Eureka 1, Config 2, Gateway 25, modèle 14, MS1 150, MS2 135, MS3 86, MS4 202, MS5 80, MS7 87) |
 | Exécution réelle | **8 applications UP** dans Eureka, health 200, 401 sans jeton partout |
 | Routage Gateway | **46 endpoints sur 46** joignables via la Gateway (B3) |
 | RabbitMQ | **10 files sur 10** avec leur consommateur : 8 à l'audit, plus les 2 de `donor-service` (B4) ; contrôle d'ensemble en B8 |
 | Scénario §19.3 | Étapes 1 (B1), 2 à 3 jusqu'à l'entrée en stock (B5 : prélèvement → analyse → qualification → unité `AVAILABLE`) et 5 (B2 : transfusion → `transfusion.recorded` → unité `TRANSFUSED`) **réparées** ; contrôle complet en B8 |
-| Régressions par rapport à la référence | Aucune. MS4 modifié dans le périmètre du lot B2 seulement (client `transfusion-service`, `HospitalVerifier`, tests) ; infrastructure, Keycloak, config-repo, MS7 et modèle identiques |
+| Écarts avec la référence | MS4 modifié en B2, B6 et B7a, MS7 en B7a (actuator, `donor2`), dans le périmètre des lots ; Keycloak et modèle identiques ; aucune régression de test |
 
 ## État des lots
 
@@ -32,8 +32,9 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | B3 | Routage Gateway (M2, M3) | **validé** | `07a8b96` | `docs/verification/integration/B3-*.txt` |
 | B4 | Événements MS1 (M1) | **validé** | `f2027e7` | `docs/verification/integration/B4-*.txt` |
 | B5 | `collectedAt` MS3, `bagCode` (M6, M8) | **validé** | `8869996` | `docs/verification/integration/B5-*.txt` |
-| B6 | Sécurité et tests (M5, M7) | **validé** | `f2e97ee` + commit « preuve du circuit MS2-MS1 sur un 404 relayé » | `docs/verification/integration/B6-*.txt` |
-| B7 | Documentation, mineurs, cosmétiques | à faire | — | — |
+| B6 | Sécurité et tests (M5, M7) | **validé** | `f2e97ee`, `d70b5b9` | `docs/verification/integration/B6-*.txt` |
+| B7a | Replis 4xx, codes d'erreur, actuator, `reasonCategory`, désactivation | **validé** | commit « fix: replis 4xx, codes d'erreur, actuator… » | `docs/verification/integration/B7a-*.txt` |
+| B7b | Documentation, cosmétiques | à faire | — | — |
 | B8 | Scénario §19.3 complet et non-régression | à faire | — | — |
 | G1 | Analyse des branches Git (lecture seule) | à faire | — | — |
 | C | Déplacement vers `Desktop\DamLink-Platform` et publication `integration/v1` | à faire | — | — |
@@ -62,46 +63,38 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 17/12 | B7 : la suppression d'un donneur devient une désactivation (statut `INACTIVE`, historique conservé) qui publie `donor.eligibility.changed` `eligible=false` | Amin |
 | 17/12 | B8 : réinitialiser ensemble MS1 et `donor_locations` de MS7 | Amin |
 | 17/12 | Services H2 (MS1, MS2, MS3) : exécution par `java -jar target\<service>.jar` et arrêt par Ctrl+C (jamais d'arrêt brutal) | Amin |
+| 18/12 | B7a : tout 4xx d'un appelé est relayé (statut et code), seuls panne, timeout et circuit ouvert donnent 503 ou `PENDING_VERIFICATION` ; `HOSPITAL_CLAIM_MISSING` commun à MS4 et MS5 ; 403 de rôle sans corps = norme commune ; `metrics` réservé à ADMIN ; console H2 en dev seulement | Amin |
+| 18/12 | B7a : catégorie absente → `MEDICAL` (MS3 par défaut, MS1 avec WARN) ; `TECHNICAL` refusé si un test est positif (409 `MEDICAL_REASON_REQUIRED`) ; code par défaut `REMOTE_REQUEST_REJECTED` quand l'appelé n'en donne pas | supervisor (contrat), à confirmer |
 
 ## Décisions ouvertes
 
 1. Retrait définitif des restes de MS6 (route Gateway, rôle `QUALITY_AGENT`, config-repo, schémas) : PROJECT_STATUS point 2.
 2. Responsables fonctionnels de MS1, MS2, MS3, MS5 (« à attribuer »).
+3. Confirmer la règle 409 `MEDICAL_REASON_REQUIRED` (rejet `TECHNICAL` interdit si un test est positif), ajoutée en B7a par prudence.
+4. Actuator de la Gateway et du modèle encore public (`metrics`) : l'aligner ou non sur les 6 services (infrastructure, hors périmètre de B7a).
 
 ## Problèmes ouverts
 
-Constats du lot B6 (17/12) :
-- Le modèle `_template-service` a une Javadoc de `ServiceIntegrationTest` encodée deux fois en UTF-8 (copies MS2, MS3 et MS5 réparées) → B7.
-- MS2 : un refus de rôle `@PreAuthorize` renvoie 403 `FORBIDDEN`, comme un refus de propriété (handler `AccessDeniedException`) → B7 (m4, avec A5).
-- MS5 : `GlobalExceptionHandler` n'étend pas `ResponseEntityExceptionHandler` ; avec `problemdetails.enabled`, le 400 de validation sort probablement sans `code` → B7 (m4, déjà noté en B3).
-- MS5 : `MISSING_HOSPITAL_ID` / `INVALID_HOSPITAL_ID` absents du contrat, et nommés différemment de `HOSPITAL_CLAIM_MISSING` (MS4) → B7.
-- Replis : un 400 de MS1 devient `PENDING_VERIFICATION` dans MS2 ; un 400 ou un 409 de l'appelé devient 503 dans MS4 et MS5 (logique métier, hors B6). Le circuit ne compte plus ces cas comme pannes → B7.
-- MS2 : console H2 en `permitAll` dans tous les profils (m3) ; MS1, MS4 et MS7 : `/actuator/**` en `permitAll` (`metrics` lisible sans jeton) ; délais Feign 2 s + 3 s supérieurs au TimeLimiter de 4 s (sans effet sur le comportement, 503 cohérent) → B7.
-- Données de démo modifiées en B6 : MS5 patient 3 `PAT-B6-H1-ONEG` et transfusion 3 ; MS4 commande 2 livrée, unité `DL-2026-900038` `TRANSFUSED` ; MS2 créneau 33, rendez-vous 33 à 39 annulés → réinitialisation en B8.
+À traiter en B7b (documentation) :
+- M9 et cosmétiques c1..c4 ; documenter dans le guide le 403 sans corps d'un refus de rôle.
+- Guide A3 et §10.2, modèle `_template-service` : encore `/actuator/**` en `permitAll`. Javadoc de `ServiceIntegrationTest` du modèle encodée deux fois en UTF-8.
+- Guide (§12, MS1 encore consommateur de la réaction), `geo-service.md` §7.2 et §11.1 (« à confirmer par MS1 »), `lab-service.md` (« prévu pour MS1 ») à relire.
+- B5 : les analyses de démo MS3 portent les `donationId` 1 à 4, comme les premiers dons réels de MS2 (traçabilité ambiguë en démo).
+- B4 : `nextEligibleDate` de `GET /donors/me` (délai entre dons seul) diffère de `/me/eligibility` (ajournements compris).
 
-Ceux de l'audit A sauf B1..B5, M2..M4, M6, M8 et M1 (corrigés) : M5, M7, M9, m1..m12, c1..c4 (voir PLAN-ACTION pour leur lot). Constats du lot B1, non bloquants :
-- O1 : un 403 d'autorisation Spring (`@PreAuthorize`) a un corps vide dans MS1 (pas de Problem Details) → B7 (m4).
-- O3 : la réponse de `PATCH /appointments/{id}/status` (MS2) renvoie l'ancien `updatedAt` (valeur en base correcte) → B7.
-- O4 : MS1 arrêté → `POST /appointments` répond en ~4 s (TimeLimiter) ; circuit breaker OpenFeign nommé `DonorClient#checkMyEligibility()`, les propriétés locales `resilience4j...donorClient.*` ne s'appliquent pas et les 404/409 comptent comme échecs du circuit → B6/B7.
-- B2 : les 404 et 401/403 des appelés comptent comme échecs dans les circuits OpenFeign (MS2, MS4, MS5) : une série de refus peut ouvrir le circuit → **B6** (`ignore-exceptions` dans `config-repo/application.properties`, décision du 14/12).
-- B2 : MS4/MS5 injoignable → repli après le TimeLimiter (4 s) et non immédiatement ; conforme (503) mais lent.
-- B2 : codes `HOSPITAL_NOT_FOUND` / `HOSPITAL_INACTIVE` déclarés dans `TransfusionClientFallbackFactory` / `HospitalVerifier` et non dans `ErrorCodes` de MS4 (hors périmètre du lot) → B6/B7.
-- B2 : interrupteur `damlink.stock.hospital-verification.enabled` testé à `true` puis remis à `false` (config-repo sans diff) ; activation décidée en B8.
-- B2 : un 403 `@PreAuthorize` de MS5 a le code `ACCESS_DENIED`, un 403 de propriété le code `FORBIDDEN` → un seul code par cas, aligné sur le guide §9, en B6/B7 (m4).
-- B3 : les 400 de validation de MS5 n'ont pas de champ `code` (`VALIDATION_ERROR` attendu, guide §9) → B7 (m4).
-- B5 : réinitialiser **ensemble** les bases H2 de MS2 et MS3 et `damlink_stock` : sinon la numérotation repart à 001000 et MS3 ignore (WARN) les codes déjà connus.
-- B5 : `damlink_transfusion` n'a pas été réinitialisée avec `damlink_stock` : MS5 garde les transfusions de DL-2026-900034 et 900003 du lot B2, alors que MS4 les a remises à l'état de démo → réinitialiser aussi MS5 en B8.
-- B5 : les analyses de démo MS3 portent les `donationId` 1 à 4, comme les premiers dons réels de MS2 : traçabilité ambiguë en démo, aucune contrainte violée → B7.
-- B5 : durée de conservation des globules rouges (42 j) définie dans MS3 et dans MS4 ; `damlink.lab.red-cells-shelf-life-days` à ajouter au config-repo → B7. Contrat `stock-service.md` §7 : `bag.qualified` encore noté « proposition » → B7.
-- B3 : la route Gateway `quality-service` (MS6) n'a aucun endpoint derrière → m8, décision d'Amin.
+À traiter en B8 (bases de démo, après accord d'Amin) :
+- Réinitialiser ensemble MS2, MS3, MS4 et MS5 ; ensemble MS1 et `donor_locations` de MS7.
+- Données modifiées pendant les lots : MS5 patient 3 et transfusion 3 ; MS4 commande 2 et unité `DL-2026-900038` ; MS2 créneau 33 et rendez-vous 33 à 39 ; MS3 analyses 5, 33 et 34 ; MS1 donor1 et donneur 3 ajournés ; MS7 donneurs 2 et 3 non éligibles.
+- Activer `damlink.stock.hospital-verification.enabled`.
 
-- B4 : réinitialiser **ensemble** MS1 et `donor_locations` de MS7 : donor1 y est non éligible jusqu'au 12/06/2027 (rejet du test) et les données de démo ne publient rien → obligatoire avant B8.
-- B4 : `DELETE /donors/{id}` ne publie rien (MS7 garde sa copie ; une réinscription avec le même login finirait probablement en DLQ) et échoue en 409 `UNIQUE_CONSTRAINT_VIOLATION` si le donneur a un ajournement (lecture du code, non testé) → décision d'Amin, B7.
-- B4 : `nextEligibleDate` de `GET /donors/me` (délai entre dons seul) diffère de `/me/eligibility` (ajournements compris) → B7.
-- B4 : donor2 est ajourné dans MS1 et éligible dans MS7 tant qu'aucun événement n'est publié → B7.
-- B4 : guide (§12, MS1 encore consommateur de la réaction), `geo-service.md` §7.2 et §11.1 (« à confirmer par MS1 »), `lab-service.md` (« prévu pour MS1 ») à mettre à jour → B7.
-- B4 : `spring-boot:run` + Ctrl+C arrête brutalement la JVM ; pour les services H2, lancer `java -jar target\<service>.jar` puis Ctrl+C (arrêt propre vérifié sur MS1, MS2 et MS3).
+Limites connues :
+- Désactivation : pas de réactivation en v1, rendez-vous existants non annulés, pas de réinscription avec le même compte.
+- `ignore-exceptions` ne couvre que 400, 401, 403, 404 et 409 : un autre 4xx est relayé, mais compte comme un échec du circuit.
+- Sans Config Server, les réglages RabbitMQ de nouvelle tentative et de DLQ sont absents (comme dans le modèle, MS4 et MS7) : toujours le démarrer.
+- Service appelé injoignable : réponse après le TimeLimiter de 4 s.
+- `spring-boot:run` + Ctrl+C arrête brutalement la JVM : pour les services H2, `java -jar target\<service>.jar`.
+- Mineurs non corrigés : m5 (facultatif, risque de régression), m8 (décision 1), m9 et m10 (hors code). Route Gateway `quality-service` sans endpoint derrière (m8).
 
 ## Prochaine étape
 
-**Lot B7a** (corrections de code), puis B7b (documentation). Ordre global : B7a → B7b → B8 → G1 → C → G2.
+**Lot B7b** (documentation). Ordre global : B7b → B8 → G1 → C → G2.

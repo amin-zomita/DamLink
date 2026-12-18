@@ -303,6 +303,27 @@ class StockClientIntegrationTest {
         assertThat(circuit.getMetrics().getNumberOfNotPermittedCalls()).isZero();
     }
 
+    /** 20 réponses 409 puis 20 réponses 400 de MS4 : statut et code relayés, jamais 503, circuit toujours fermé. */
+    @Test
+    @Order(11)
+    void repeated409And400AreRelayedAndDoNotOpenCircuit() throws Exception {
+        for (int status : new int[] {409, 400}) {
+            stub(status, "{\"code\":\"REMOTE_CODE_" + status + "\",\"detail\":\"refus\"}");
+            for (int i = 0; i < 20; i++) {
+                postTransfusion("DL-" + status + "-" + i)
+                        .andExpect(status().is(status))
+                        .andExpect(jsonPath("$.code").value("REMOTE_CODE_" + status));
+            }
+        }
+        stub(409, "{}");
+        postTransfusion("DL-409-VIDE")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REMOTE_REQUEST_REJECTED"));
+        CircuitBreaker circuit = existingCircuit();
+        assertThat(circuit.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+        assertThat(circuit.getMetrics().getNumberOfNotPermittedCalls()).isZero();
+    }
+
     /** Circuit réellement créé par OpenFeign (find ne le crée pas s'il est absent). */
     private CircuitBreaker existingCircuit() {
         return circuitBreakerRegistry.find(CIRCUIT)

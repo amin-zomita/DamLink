@@ -134,7 +134,7 @@ class AnalysisControllerTest {
                 .content("{\"bagCode\":\"DL-2026-000053\",\"donationId\":2,\"donorId\":2,\"bloodGroup\":\"A_POS\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.errors[0]").value(org.hamcrest.Matchers.startsWith("collectedAt")));
+                .andExpect(jsonPath("$.errors[0].field").value("collectedAt"));
     }
 
     @Test

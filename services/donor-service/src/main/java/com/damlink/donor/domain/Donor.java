@@ -53,7 +53,8 @@ public class Donor {
     private LocalDate nextEligibleDate;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    // varchar et non l'enum natif de H2, qui refuserait une nouvelle valeur (voir db/donor-schema-updates.sql)
+    @Column(nullable = false, columnDefinition = "varchar(20)")
     private DonorStatus status = DonorStatus.ELIGIBLE;
 
     // Dernier état d'éligibilité communiqué par événement (vide = jamais communiqué) ; non exposé par l'API

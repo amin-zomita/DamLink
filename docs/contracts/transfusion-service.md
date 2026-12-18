@@ -28,6 +28,7 @@
         1. Appel synchrone `GET /api/v1/units/{code}` vers `stock-service` (Feign, jeton HOSPITAL relayé, **un seul** circuit breaker : celui d'OpenFeign). Réponse lue avec les noms du contrat stock-service §3 (`UnitResponse` : `code`, `bloodGroup`, `productType`, `status`, `expiryDate`, `expired`, `deliveredToHospitalId`).
             * MS4 répond 404 → `404 Not Found` (`UNIT_NOT_FOUND`) ;
             * MS4 répond 401 / 403 → statut **relayé tel quel** (`REMOTE_ACCESS_DENIED`), jamais 503. Cas typique : un hôpital demande une unité délivrée à un autre hôpital (MS4 refuse en 403) ;
+            * MS4 répond 400, 409 ou un autre 4xx → même statut, `code` de MS4 relayé (`REMOTE_REQUEST_REJECTED` s'il est absent), jamais 503 ;
             * panne, délai dépassé, 5xx, circuit ouvert → `503 Service Unavailable` (`STOCK_SERVICE_UNAVAILABLE`).
         2. Vérification que l'unité est livrée (`status = DELIVERED`) et que `deliveredToHospitalId` = `hospital_id` du JWT → sinon `409 Conflict` (`UNIT_NOT_AVAILABLE_FOR_HOSPITAL`) ; unité périmée (`expired = true` ou `expiryDate` passée) → `409 Conflict` (`UNIT_EXPIRED`).
         3. Vérification compatibilité ABO/Rhésus entre l'unité et le patient → sinon `409 Conflict` (`INCOMPATIBLE_BLOOD_GROUP`).
@@ -45,6 +46,10 @@
     * Sous `/transfusions/**` car le préfixe `/api/v1/units/**` appartient à MS4 dans la Gateway (ancien chemin `/api/v1/units/{code}/trace` supprimé).
     * **Réponses :** `200 OK` | `401` | `403` | `404 Not Found` (`UNIT_TRACE_NOT_FOUND` : aucune transfusion pour cette unité)
 
+### 1.5 Erreurs communes
+* `400` `VALIDATION_ERROR` avec `errors` = liste `{field, message}` (champ ou paramètre invalide) ; `400` `MALFORMED_JSON` (corps absent ou illisible).
+* `403` `HOSPITAL_CLAIM_MISSING` : jeton `HOSPITAL` sans claim `hospital_id` exploitable (même code que MS4). `403` `FORBIDDEN` : ressource d'un autre hôpital. Un refus de rôle donne un `403` sans corps.
+
 ## 2. Événements RabbitMQ (Exchange : `damlink.events`)
 
 * **Publié :** `transfusion.recorded` (Routing key : `transfusion.recorded`)
@@ -59,5 +64,6 @@
 
 | Date | Changement |
 |---|---|
+| 18/12/2026 | Lot B7a : 4xx de MS4 relayés (jamais 503), `HOSPITAL_CLAIM_MISSING` (remplace `MISSING_HOSPITAL_ID` et `INVALID_HOSPITAL_ID`), erreurs 400 (§1.5) |
 | 14/12/2026 | Lot B3 : traçabilité déplacée de `/api/v1/units/{code}/trace` vers `/api/v1/transfusions/units/{code}/trace` (routage Gateway) |
 | 13/12/2026 | Lot B2 : rôles de `GET /hospitals/{id}` (HOSPITAL propriétaire, STOCK_MANAGER, ADMIN), champ `active`, hôpitaux de démo 1 et 2 ; règles de `POST /transfusions` alignées sur `UnitResponse` de MS4, 404 `UNIT_NOT_FOUND`, 401/403 relayés, 503 seulement en cas de panne ; dates ISO dans les événements |

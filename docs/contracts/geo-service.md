@@ -370,7 +370,7 @@ Fichier `config-repo/geo-service.properties`, lu avec `@ConfigurationProperties(
 | `donorId` | `keycloakUsername` | Groupe | Éligible | `nextEligibleDate` | Position | Distance au centre 1 |
 |---|---|---|---|---|---|---|
 | 1 | `donor1` | `O_NEG` | oui | null | (36.8335, 10.1815) | ≈ 3,0 km |
-| 2 | `donor2` | `A_POS` | oui | null | (36.8065, 10.2488) | ≈ 6,0 km |
+| 2 | `donor2` | `A_POS` | **non** (ajourné dans MS1) | aujourd'hui + 15 j | (36.8065, 10.2488) | ≈ 6,0 km |
 | 9001 | null (sans compte Keycloak) | `O_NEG` | oui | null | Sfax (34.7406, 10.7603) | ≈ 230 km, hors rayon |
 | 9002 | null | `O_NEG` | **non** | aujourd'hui + 30 j | (36.8200, 10.1700) | ≈ 1,8 km |
 
@@ -381,7 +381,7 @@ Résultats attendus pour un `stock.level.critical` du centre 1 :
 | Groupe recherché | Destinataires | Raison des exclusions |
 |---|---|---|
 | `O_NEG` | `donor1` seul | donor2 incompatible (A_POS), 9001 hors rayon, 9002 non éligible |
-| `A_POS` | `donor1` (3,0 km), puis `donor2` (6,0 km) | 9001 hors rayon, 9002 non éligible |
+| `A_POS` | `donor1` (3,0 km) | donor2 et 9002 non éligibles, 9001 hors rayon |
 
 **Scénario de démonstration retenu** (décision du 09/12) : pénurie `O_NEG` au centre 1 (CNTS Tunis) → l'alerte est vue par `donor1` (O_NEG, ≈ 3 km) dans `GET /geo/alerts/me`, et **pas** par `donor2` (A_POS, incompatible). La mise à jour de `demo-data.md` et du guide §19.3 est faite par MS4.
 

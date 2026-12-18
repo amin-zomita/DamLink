@@ -2,6 +2,7 @@ package com.damlink.lab.service;
 
 import com.damlink.lab.config.LabProperties;
 import com.damlink.lab.domain.ProductType;
+import com.damlink.lab.domain.RejectionCategory;
 import java.time.LocalDate;
 import com.damlink.lab.domain.Analysis;
 import com.damlink.lab.domain.AnalysisStatus;
@@ -29,6 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -128,7 +131,7 @@ class AnalysisServiceTest {
     void decide_withoutResults_throwsResultsMissing() {
         pending();
 
-        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null)))
+        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null)))
                 .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.getCode()).isEqualTo("RESULTS_MISSING"));
     }
 
@@ -137,7 +140,7 @@ class AnalysisServiceTest {
         pending();
         service.recordResults(1L, negativeResults());
 
-        AnalysisResponse response = service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null));
+        AnalysisResponse response = service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null));
 
         assertThat(response.status()).isEqualTo(AnalysisStatus.QUALIFIED);
         assertThat(response.decidedAt()).isNotNull();
@@ -149,7 +152,7 @@ class AnalysisServiceTest {
         service.recordResults(1L, new ResultsRequest(TestOutcome.NEGATIVE, TestOutcome.NEGATIVE,
                 TestOutcome.POSITIVE, TestOutcome.NEGATIVE, new BigDecimal("14.0"), BloodGroup.O_NEG));
 
-        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null)))
+        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null)))
                 .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.getCode()).isEqualTo("POSITIVE_RESULT"));
     }
 
@@ -158,7 +161,7 @@ class AnalysisServiceTest {
         pending();
         service.recordResults(1L, negativeResults());
 
-        AnalysisResponse response = service.decide(1L, new DecisionRequest(Decision.REJECTED, " Hémoglobine insuffisante "));
+        AnalysisResponse response = service.decide(1L, new DecisionRequest(Decision.REJECTED, " Hémoglobine insuffisante ", null));
 
         assertThat(response.status()).isEqualTo(AnalysisStatus.REJECTED);
         assertThat(response.rejectionReason()).isEqualTo("Hémoglobine insuffisante");
@@ -168,9 +171,9 @@ class AnalysisServiceTest {
     void decide_alreadyDecided_throwsAlreadyDecided() {
         pending();
         service.recordResults(1L, negativeResults());
-        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null));
+        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null));
 
-        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.REJECTED, "trop tard")))
+        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.REJECTED, "trop tard", null)))
                 .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.getCode()).isEqualTo("ANALYSIS_ALREADY_DECIDED"));
     }
 
@@ -178,7 +181,7 @@ class AnalysisServiceTest {
     void recordResults_afterDecision_throwsAlreadyDecided() {
         pending();
         service.recordResults(1L, negativeResults());
-        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null));
+        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null));
 
         assertThatThrownBy(() -> service.recordResults(1L, negativeResults()))
                 .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.getCode()).isEqualTo("ANALYSIS_ALREADY_DECIDED"));
@@ -192,7 +195,7 @@ class AnalysisServiceTest {
         service.recordResults(1L, new ResultsRequest(TestOutcome.NEGATIVE, TestOutcome.NEGATIVE, TestOutcome.NEGATIVE,
                 TestOutcome.NEGATIVE, new BigDecimal("14.0"), BloodGroup.A_POS));
 
-        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null));
+        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null));
 
         verify(events).publish(published.capture());
         assertThat(published.getValue().type()).isEqualTo("bag.qualified");
@@ -216,7 +219,7 @@ class AnalysisServiceTest {
         when(repository.save(any(Analysis.class))).thenAnswer(i -> i.getArgument(0));
         service.recordResults(1L, negativeResults());
 
-        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null));
+        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null));
 
         verify(events).publish(published.capture());
         assertThat(((BagQualifiedPayload) published.getValue().payload()).expiryDate())
@@ -230,12 +233,12 @@ class AnalysisServiceTest {
         when(repository.save(any(Analysis.class))).thenAnswer(i -> i.getArgument(0));
         service.recordResults(1L, negativeResults());
 
-        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null)))
+        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null)))
                 .isInstanceOfSatisfying(BusinessRuleException.class, e -> assertThat(e.getCode()).isEqualTo("COLLECTED_AT_MISSING"));
         assertThat(old.getStatus()).isEqualTo(AnalysisStatus.PENDING);
         verify(events, never()).publish(any());
 
-        assertThat(service.decide(1L, new DecisionRequest(Decision.REJECTED, "date inconnue")).status())
+        assertThat(service.decide(1L, new DecisionRequest(Decision.REJECTED, "date inconnue", null)).status())
                 .isEqualTo(AnalysisStatus.REJECTED);
     }
 
@@ -244,20 +247,60 @@ class AnalysisServiceTest {
         pending();
         service.recordResults(1L, negativeResults());
 
-        service.decide(1L, new DecisionRequest(Decision.REJECTED, "Test VHB positif"));
+        service.decide(1L, new DecisionRequest(Decision.REJECTED, "Test VHB positif", null));
 
         verify(events).publish(published.capture());
         assertThat(published.getValue().type()).isEqualTo("bag.rejected");
         BagRejectedPayload payload = (BagRejectedPayload) published.getValue().payload();
         assertThat(payload.reason()).isEqualTo("Test VHB positif");
         assertThat(payload.donorId()).isEqualTo(1L);
+        // Catégorie non précisée : MEDICAL, par prudence
+        assertThat(payload.reasonCategory()).isEqualTo(RejectionCategory.MEDICAL);
+    }
+
+    @Test
+    void decide_rejectedForTechnicalReason_publishesTechnicalCategory() {
+        pending();
+        service.recordResults(1L, negativeResults());
+
+        AnalysisResponse response = service.decide(1L,
+                new DecisionRequest(Decision.REJECTED, "Poche percée", RejectionCategory.TECHNICAL));
+
+        assertThat(response.rejectionCategory()).isEqualTo(RejectionCategory.TECHNICAL);
+        verify(events).publish(published.capture());
+        assertThat(((BagRejectedPayload) published.getValue().payload()).reasonCategory())
+                .isEqualTo(RejectionCategory.TECHNICAL);
+    }
+
+    @Test
+    void decide_technicalRejectionWithPositiveTest_isRefused() {
+        Analysis analysis = pending();
+        service.recordResults(1L, new ResultsRequest(TestOutcome.NEGATIVE, TestOutcome.POSITIVE, TestOutcome.NEGATIVE,
+                TestOutcome.NEGATIVE, new BigDecimal("14.0"), BloodGroup.O_NEG));
+
+        assertThatThrownBy(() -> service.decide(1L,
+                new DecisionRequest(Decision.REJECTED, "Poche percée", RejectionCategory.TECHNICAL)))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("MEDICAL_REASON_REQUIRED");
+        assertThat(analysis.getStatus()).isEqualTo(AnalysisStatus.PENDING);
+        verify(events, never()).publish(any());
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void createFromEvent_withKnownBagCode_logsWarnAndCreatesNothing(CapturedOutput output) {
+        when(repository.existsByBagCode("DL-2026-001000")).thenReturn(true);
+
+        service.createFromEvent(new DonationCollectedPayload(42L, "DL-2026-001000", 7L, BloodGroup.O_NEG, COLLECTED_AT));
+
+        verify(repository, never()).save(any());
+        assertThat(output.getOut()).contains("WARN").contains("DL-2026-001000");
     }
 
     @Test
     void decide_refused_publishesNothing() {
         pending();
 
-        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null)))
+        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null)))
                 .isInstanceOf(BusinessRuleException.class);
         verify(events, never()).publish(any());
     }
@@ -266,8 +309,8 @@ class AnalysisServiceTest {
     void decide_twice_publishesOnlyOnce() {
         pending();
         service.recordResults(1L, negativeResults());
-        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null));
-        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null)))
+        service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null));
+        assertThatThrownBy(() -> service.decide(1L, new DecisionRequest(Decision.QUALIFIED, null, null)))
                 .isInstanceOf(BusinessRuleException.class);
 
         verify(events, times(1)).publish(any());

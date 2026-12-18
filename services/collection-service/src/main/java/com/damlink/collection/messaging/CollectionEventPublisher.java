@@ -3,6 +3,7 @@ package com.damlink.collection.messaging;
 import com.damlink.collection.entity.Donation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -30,9 +31,14 @@ public class CollectionEventPublisher {
                 "collection-service", payload));
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    /** Après commit. RabbitMQ arrêté : échec journalisé, le don reste enregistré (pas d'Outbox, guide §12.4). */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void relayAfterCommit(DonationCollectedEvent event) {
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, event.type(), event);
-        log.info("Événement RabbitMQ publié: {} (donationId={})", event.type(), event.payload().donationId());
+        try {
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, event.type(), event);
+            log.info("Événement RabbitMQ publié: {} (donationId={})", event.type(), event.payload().donationId());
+        } catch (AmqpException ex) {
+            log.error("Échec de publication {} {} : {}", event.type(), event.eventId(), ex.getMessage());
+        }
     }
 }

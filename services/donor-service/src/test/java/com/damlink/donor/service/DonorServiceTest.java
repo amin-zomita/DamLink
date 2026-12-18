@@ -257,34 +257,35 @@ class DonorServiceTest {
         verify(donorRepository, never()).save(any());
     }
 
-    // Delete valide : supprime le donneur existant
+    // Désactivation : le donneur est conservé au statut INACTIVE
     @Test
-    void delete_withExistingDonor_deletesDonor() {
+    void deactivate_withExistingDonor_keepsDonorInactive() {
         Donor donor = donor();
-        when(donorRepository.findById(1L)).thenReturn(Optional.of(donor));
+        when(donorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(donor));
 
-        donorService.delete(1L);
+        donorService.deactivate(1L);
 
-        verify(donorRepository).delete(donor);
-    }
-
-    // Delete : donneur inconnu (404)
-    @Test
-    void delete_withUnknownDonor_throwsNotFound() {
-        assertThrows(ResourceNotFoundException.class, () -> donorService.delete(999L));
+        assertEquals(DonorStatus.INACTIVE, donor.getStatus());
         verify(donorRepository, never()).delete(any());
     }
 
-    // Delete : donneur non possédé par l'utilisateur courant (403)
+    // Désactivation : donneur inconnu (404)
     @Test
-    void delete_ofAnotherDonor_throwsForbidden() {
+    void deactivate_withUnknownDonor_throwsNotFound() {
+        assertThrows(ResourceNotFoundException.class, () -> donorService.deactivate(999L));
+        verify(donorRepository, never()).delete(any());
+    }
+
+    // Désactivation : donneur non possédé par l'utilisateur courant (403)
+    @Test
+    void deactivate_ofAnotherDonor_throwsForbidden() {
         Donor donor = donor();
         donor.setKeycloakUserId(OTHER_SUB);
-        when(donorRepository.findById(1L)).thenReturn(Optional.of(donor));
+        when(donorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(donor));
         when(currentUser.hasRole("COLLECTION_AGENT")).thenReturn(false);
         when(currentUser.id()).thenReturn(SUB);
 
-        assertThrows(ForbiddenOperationException.class, () -> donorService.delete(1L));
+        assertThrows(ForbiddenOperationException.class, () -> donorService.deactivate(1L));
         verify(donorRepository, never()).delete(any());
     }
 

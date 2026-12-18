@@ -14,7 +14,6 @@ public class RabbitMQConfig {
 
     public static final String EXCHANGE_NAME = "damlink.events";
     public static final String ROUTING_DONATION_COLLECTED = "donation.collected";
-    public static final String ROUTING_APPOINTMENT_UPDATED = "appointment.status.updated";
 
     @Bean
     public TopicExchange damlinkEventsExchange() {

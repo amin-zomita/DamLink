@@ -1,6 +1,7 @@
 package com.damlink.transfusion.security;
 
 import com.damlink.transfusion.exception.BusinessException;
+import com.damlink.transfusion.exception.ErrorCodes;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -27,7 +28,7 @@ public class SecurityUtils {
         }
         Object claim = jwt.getClaim("hospital_id");
         if (claim == null) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "MISSING_HOSPITAL_ID", "Le claim hospital_id est absent du jeton JWT");
+            throw new BusinessException(HttpStatus.FORBIDDEN, ErrorCodes.HOSPITAL_CLAIM_MISSING, "Le claim hospital_id est absent du jeton JWT");
         }
         if (claim instanceof Number number) {
             return number.longValue();
@@ -35,7 +36,7 @@ public class SecurityUtils {
         try {
             return Long.parseLong(claim.toString());
         } catch (NumberFormatException e) {
-            throw new BusinessException(HttpStatus.FORBIDDEN, "INVALID_HOSPITAL_ID", "Format de hospital_id invalide dans le JWT");
+            throw new BusinessException(HttpStatus.FORBIDDEN, ErrorCodes.HOSPITAL_CLAIM_MISSING, "Format de hospital_id invalide dans le JWT");
         }
     }
 }

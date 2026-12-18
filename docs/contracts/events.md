@@ -93,7 +93,7 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 - **`occurredAt`** : instant du changement dans MS1, précision milliseconde ; même valeur dans le payload et dans l'enveloppe. Ce n'est jamais le `collectedAt` d'un don.
 - **`nextEligibleDate`** : premier jour où le donneur peut redonner = le plus tardif entre la date issue du délai entre dons et la fin de l'ajournement en cours + 1 jour. `null` si aucune contrainte n'est connue, ou en cas d'ajournement permanent (`eligible` = `false`).
 - **État côté MS7** (G-1, G-2) : consommateurs implémentés exactement sur ce payload, idempotents, vérifiés par publication manuelle.
-- **Limites v1** : les données de démonstration de MS1 ne publient rien ; la suppression d'un donneur (`DELETE /donors/{id}`) ne publie rien non plus, MS7 garde donc sa copie.
+- **Limite v1** : les données de démonstration de MS1 ne publient rien. La désactivation d'un donneur (`DELETE /donors/{id}`) publie `donor.eligibility.changed` (§4.2).
 
 | Champ | Type | Obligatoire | Remarque |
 |---|---|---|---|
@@ -115,7 +115,7 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 
 - **Statut** : **validé** (14/12/2026) ; consommé par MS7 ; produit par MS1 (lot B4).
 - **Producteur** : MS1 `donor-service`
-- **Déclencheur** : changement de `eligible` ou de `nextEligibleDate`, quelle qu'en soit la cause : don enregistré, ajournement saisi, poche rejetée, fin de délai ou d'ajournement. Les fins de délai et d'ajournement sont détectées par un contrôle périodique de MS1 (1 minute après le démarrage, puis toutes les heures).
+- **Déclencheur** : changement de `eligible` ou de `nextEligibleDate`, quelle qu'en soit la cause : don enregistré, ajournement saisi, poche rejetée, donneur désactivé (`eligible` = `false`, `nextEligibleDate` = `null`, toujours publié), fin de délai ou d'ajournement. Les fins de délai et d'ajournement sont détectées par un contrôle périodique de MS1 (1 minute après le démarrage, puis toutes les heures).
 - **Consommateurs et effet** :
   - MS7 `geo-service` — file `geo-service.donor.eligibility.changed` (et sa `.dlq`) : le donneur entre dans les recherches d'urgence ou en sort.
 - **Payload** : même payload et mêmes règles que §4.1 (`occurredAt`, `nextEligibleDate`). MS1 envoie toujours l'état complet, `bloodGroup` compris. MS7 tolère seulement son absence (il garde la valeur connue ; pour un donneur encore inconnu de MS7, l'événement est alors acquitté sans effet).
@@ -176,7 +176,7 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 - **Producteur** : MS3 `lab-service`
 - **Déclencheur** : décision `REJECTED` sur l'analyse d'une poche, uniquement par `PATCH /analyses/{id}/decision`.
 - **Consommateurs et effet** :
-  - MS1 `donor-service` — file `donor-service.bag.rejected` : pour **tout** rejet, ajournement de précaution **non permanent** de `damlink.donor.rejected-bag-deferral-days` jours (180 par défaut) à partir de la date de `rejectedAt` (`Africa/Tunis`), puis `donor.eligibility.changed` (§4.2).
+  - MS1 `donor-service` — file `donor-service.bag.rejected` : `reasonCategory` = `MEDICAL` → ajournement de précaution **non permanent** de `damlink.donor.rejection-deferral-days` jours (180 par défaut) à partir de la date de `rejectedAt` (`Africa/Tunis`), puis `donor.eligibility.changed` (§4.2) ; `TECHNICAL` → aucun ajournement ; absente ou inconnue → traitée comme `MEDICAL`, avec un WARN.
 - **Payload** (version 1) :
 
 | Champ | Type | Obligatoire | Description |
@@ -186,16 +186,16 @@ MS6 `quality-service` est retiré du périmètre (décision du 09/12) : il ne pr
 | `donationId` | long | oui | don MS2 |
 | `donorId` | long | oui | donneur MS1 |
 | `reason` | string | oui | motif en texte libre, 500 caractères au plus |
+| `reasonCategory` | string | non (toujours émis par MS3 depuis le lot B7a) | `MEDICAL` (motif lié au donneur) ou `TECHNICAL` (poche abîmée, problème technique) |
 | `rejectedAt` | Instant UTC | oui | moment de la décision |
 
 ```json
 { "analysisId": 12, "bagCode": "DL-2026-001000", "donationId": 5, "donorId": 1,
-  "reason": "Test VHB positif", "rejectedAt": "2026-12-14T11:00:00Z" }
+  "reason": "Test VHB positif", "reasonCategory": "MEDICAL", "rejectedAt": "2026-12-14T11:00:00Z" }
 ```
 
 - **Contrôle côté MS1** : `eventId`, `donorId`, `bagCode`, `reason` et `rejectedAt` sont exigés, sinon DLQ. Donneur inconnu : WARN et acquittement.
-- **Limite v1** : le motif est un texte libre, sans marqueur codé. MS1 ne peut donc pas savoir si le motif exige un ajournement, ni lequel.
-- **Évolution proposée, à décider par Amin** : champ facultatif `positiveMarkers` émis par MS3 (ajout sans changement de version, §5).
+- **`reasonCategory`** (décision d'Amin du 17/12/2026, lot B7a) : champ additif, la version reste `1` (§5). Aucun marqueur médical ne circule sur le bus.
 
 ### 4.6 `stock.level.critical`
 

@@ -38,9 +38,10 @@
 | Réponse de MS1 | Résultat de `POST /appointments` |
 |---|---|
 | 200, `eligible=true` | **201**, statut `CONFIRMED`, `donorId` réel |
-| 200, `eligible=false` | **409** `DONOR_NOT_ELIGIBLE` (détail = `reason` de MS1), aucun rendez-vous créé |
+| 200, `eligible=false` | **409** `DONOR_NOT_ELIGIBLE` (détail = `reason` de MS1, dont `INACTIVE` pour un donneur désactivé), aucun rendez-vous créé |
 | 404 | **404** `DONOR_NOT_FOUND` (le compte n'a pas de profil donneur) |
-| 409 | **409** `DONOR_IDENTITY_MISMATCH` relayé |
+| 409 | **409** relayé avec le `code` de MS1 (`DONOR_IDENTITY_MISMATCH` par défaut) |
+| 400 ou autre 4xx | même statut, `code` de MS1 (`REMOTE_REQUEST_REJECTED` s'il est absent), aucun rendez-vous créé |
 | 401 / 403 | **401** / **403** relayés (jamais 503) |
 | injoignable, délai dépassé, erreur 5xx, circuit ouvert | **201**, statut `PENDING_VERIFICATION`, `donorId` = `null`, `statusReason` explicite |
 
@@ -51,6 +52,10 @@ Un rendez-vous `PENDING_VERIFICATION` sans `donorId` ne peut pas passer à `CONF
 - **Limite v1** : un rendez-vous `PENDING_VERIFICATION` sans `donorId` n'est pas re-vérifié automatiquement ; le donneur annule et reprend rendez-vous quand MS1 répond. Évolution envisagée (hors v1) : re-vérification auprès de MS1 au prochain appel authentifié du donneur.
 
 Un autre donneur reçoit **403** sur `GET /appointments/{id}` d'un rendez-vous qui n'est pas le sien, et ne le voit pas dans `GET /appointments/me`.
+
+Toute réponse 4xx de MS1 est une réponse, pas une panne (lot B7a) : seuls une panne, un délai dépassé, une erreur 5xx ou un circuit ouvert donnent `PENDING_VERIFICATION`.
+
+Erreurs de requête : **400** `VALIDATION_ERROR` avec `errors` = liste `{field, message}` (champ ou paramètre invalide) ; **400** `MALFORMED_JSON`. Un refus de rôle donne un **403** sans corps ; un refus de propriété, un **403** `FORBIDDEN`.
 
 ### 2.2 Code de poche (`bagCode`, lot B5)
 
@@ -123,6 +128,7 @@ Les plages réservées sont décrites dans [demo-data.md](demo-data.md) §3.
 
 | Date | Changement |
 |---|---|
+| 18/12/2026 | Lot B7a : 400 et autres 4xx de MS1 relayés (plus de `PENDING_VERIFICATION`), `errors` en liste, 403 sans corps pour un refus de rôle |
 | 14/12/2026 | Lot B4 : plage des codes de poche et absence de remise à zéro annuelle confirmées (§2.2), sans changement de comportement |
 | 14/12/2026 | Lot B5 : code de poche `DL-AAAA-NNNNNN` généré par MS2 (§2.2), exemple de `POST /donations`, événement `donation.collected` (§4) |
 | 13/12/2026 | Lot B2 (étape 0) : décisions B1 validées (pas de `REFUSED`, limite v1 de `PENDING_VERIFICATION`) |

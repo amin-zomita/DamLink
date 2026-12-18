@@ -266,3 +266,29 @@ DL-2026-900038 TRANSFUSED). Aucune nouvelle alerte MS7 (O_POS deja sous le seuil
   PENDING_VERIFICATION (repli) puis CANCELLED par donor1.
 - MS3 : analyse 2, resultats rejoues a l'identique (voir B6-securite.txt).
 - MS1, MS7, Keycloak : aucune modification (lecture seule de la liste des utilisateurs DONOR via l'API d'administration Keycloak).
+
+=============== Complement du 18/12/2026 : MS2 -> MS1, 404 relaye (preuve manquante de B6) ===============
+Debut 2026-12-18T16:42:15.235Z. Compte DONOR temporaire donor-b6 autorise par Amin, cree et supprime avec kcadm (admin de demo du realm master).
+Composants lances : eureka 8761, config 8888, MS1 8081, MS2 8082 (java -jar, profil dev), gateway 8090. Code : commit f2e97ee.
+[OK] avant : aucun utilisateur donor-b6 dans le realm damlink
+[OK] 2026-12-18T16:42:25.087Z utilisateur donor-b6 cree, actif, role DONOR, mot de passe de demo
+[OK] GET /donors/me/eligibility [donor-b6] (MS1 via Gateway) -> 404 DONOR_NOT_FOUND
+     {"type":"about:blank","title":"Ressource introuvable","status":404,"detail":"Aucun donneur pour ce compte","instance":"/api/v1/donors/me/eligibility","code":"DONOR_NOT_FOUND"}
+Creneau utilise : 33, bookedCount=0, remainingCapacity=50
+[DIAGNOSTIC 8082, admin1] circuit DonorClientcheckMyEligibility avant : {"etat":{"closed":"HTTP 404","open":"HTTP 404","half_open":"HTTP 404"},"calls":{"successful":"HTTP 404","failed":"HTTP 404","ignored":"HTTP 404"}} (HTTP 404 = circuit pas encore cree)
+2026-12-18T16:42:27.762Z -> 2026-12-18T16:42:28.821Z : 20 x POST /appointments [donor-b6] {"slotId":33} via la Gateway
+[OK] reponses : {"404 DONOR_NOT_FOUND":20} (attendu 20 x 404 DONOR_NOT_FOUND, jamais 503)
+     corps (dernier) : {"type":"about:blank","title":"Ressource introuvable","status":404,"detail":"Aucun profil donneur n'est associé à ce compte","instance":"/api/v1/appointments","code":"DONOR_NOT_FOUND"}
+[OK] [DIAGNOSTIC 8082, admin1] resilience4j.circuitbreaker.state apres : CLOSED {"etat":{"closed":1,"open":0,"half_open":0},"calls":{"successful":0,"failed":0,"ignored":20}}
+[OK] les 20 reponses 404 sont ignorees par le circuit (ignored=20, failed=0)
+[OK] [DIAGNOSTIC 8081] MS1 a repondu 21 x 404 (1 appel direct + 20 appels de MS2)
+[OK] GET /appointments/me [donor-b6] -> 200 [] : aucun rendez-vous cree
+[OK] 2026-12-18T16:42:33.138Z utilisateur donor-b6 supprime ; recherche kcadm : 0 resultat
+[OK] DLQ non vides : 0
+Bilan : 0 KO.
+Arret (Ctrl+C dans la console de chaque composant lance, fin de session de preuve) :
+  services/donor-service pid=19096 attach=True ctrlC=True arrete=True graceful=True
+  infrastructure/gateway-service pid=748 attach=True ctrlC=True arrete=True graceful=True
+  infrastructure/config-server pid=3876 attach=True ctrlC=True arrete=True graceful=True
+  infrastructure/eureka-server pid=3644 attach=True ctrlC=True arrete=True graceful=True
+  services/collection-service pid=11800 : arrete par Ctrl+C ; "Graceful shutdown complete" et "HikariPool-1 - Shutdown completed" dans target\run.log

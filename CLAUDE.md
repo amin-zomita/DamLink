@@ -39,6 +39,7 @@ Sinon le lot reste « en cours ».
 - Le contrat fait foi. Un changement de contrat est décidé, puis documenté avant le code.
 - Aucun secret, jeton ou mot de passe dans un fichier. Les jetons Keycloak sont lus en mémoire ; le secret client vient de `keycloak\secrets.local.txt`.
 - Aucune suppression avec des variables ou des jokers : chemins littéraux uniquement.
+- Arrêt des services : Ctrl+C ; si la console l'ignore, un arrêt passant par les crochets d'arrêt Spring est admis, à condition que le log montre « Graceful shutdown complete » ; sinon, arrêt interdit pour un service H2.
 - Arrêter les services H2 (MS1, MS2, MS3) proprement. N'arrêter que les processus lancés pendant la session, jamais Keycloak, MySQL, RabbitMQ ni PostgreSQL.
 - Ne jamais pousser sur GitHub ni créer de remote sans demande explicite d'Amin.
 - Hygiène Git : aucune suppression de branche ni réécriture d'historique sans approbation écrite d'Amin ; toute branche supprimée est d'abord archivée par un tag `archive/<branche>` ; jamais de `push --force`.

@@ -18,7 +18,7 @@
 | B3 | Routage Gateway | M2, M3 (+ m8 route MS6 si décidé) | — | validé |
 | B4 | Événements MS1 | M1 | B1 | validé (`f2027e7`) |
 | B5 | Données d'analyse et codes de poche | M6, M8 | — | validé |
-| B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | en cours (une preuve réelle MS2 → MS1 manquante) |
+| B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | validé |
 | B7 | Documentation, mineurs, cosmétiques | M9, m1..m12, c1..c4 | B1 à B6 | à faire |
 | B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | à faire |
 | G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | à faire |

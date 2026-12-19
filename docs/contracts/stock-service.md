@@ -1,11 +1,11 @@
 # Contrat — stock-service (MS4 · Stock)
 
-> **Statut : relu**
+> **Statut : validé**
 > Responsable : Amin · Port : 8084 · Base : MySQL `damlink_stock` · Nom Eureka : `stock-service`
-> Version : 1.0 — 2026-12-09
+> Version : 1.1 — 2026-12-18
 
-On code contre ce contrat une fois validé ; toute modification passe par une ligne dans l'historique (§11) et est annoncée à MS3, MS5 et MS7.
-Décisions d'équipe du 09/12 appliquées : MS6 `quality-service` est retiré du périmètre (plus de `order.delivered`, plus de `complaint.unit.reported`, plus d'appel MS6 → MS4) ; la quarantaine se fait uniquement par `PATCH /units/{code}/status`.
+On code contre ce contrat ; toute modification passe par une ligne dans l'historique (§11) et est annoncée à MS3, MS5 et MS7.
+La quarantaine se fait uniquement par `PATCH /units/{code}/status`.
 
 ---
 
@@ -46,7 +46,7 @@ Règles complémentaires :
 
 - `PATCH /units/{code}/status` n'accepte que les cibles `QUARANTINED`, `AVAILABLE` (= levée de quarantaine, seulement depuis `QUARANTINED`) et `DESTROYED` ; toute autre cible → 409 `INVALID_STATUS_TRANSITION`. Le statut réel après une levée (`AVAILABLE` ou `RESERVED`) est calculé par le service, pas choisi par le client.
 - Levée de quarantaine d'une unité périmée → 409 `UNIT_EXPIRED` (puis destruction). La tâche de péremption ne touche que `AVAILABLE` et `RESERVED` : une unité en quarantaine y reste jusqu'à décision manuelle.
-- Unité `RESERVED` mise en quarantaine ou périmée : sa ligne de commande est gardée, la commande reste `RESERVED` et sa délivrance est **bloquée** (409 `UNIT_NOT_DELIVERABLE`) tant que le gestionnaire n'a pas levé la quarantaine ou libéré la commande (`RESERVED → PENDING`). À la libération, les lignes sont supprimées : les unités `RESERVED` repassent `AVAILABLE`, les unités `QUARANTINED` ou `EXPIRED` gardent leur statut.
+- Unité `RESERVED` mise en quarantaine ou périmée : sa ligne de commande est gardée, la commande reste `RESERVED` et sa délivrance est **bloquée** (409 `UNIT_NOT_DELIVERABLE`) tant que le gestionnaire n'a pas levé la quarantaine ou libéré la commande (`RESERVED → PENDING`). À la libération, les lignes sont supprimées : les unités `RESERVED` repassent `AVAILABLE`, les unités `QUARANTINED`, `EXPIRED` ou `DESTROYED` gardent leur statut.
 - Une unité reçue déjà périmée par `bag.qualified` est créée `AVAILABLE` puis passée `EXPIRED` par la tâche suivante ; elle n'entre jamais dans le niveau de stock (non périmée exigée).
 
 ### 1.3 Automate des commandes (`OrderStatus`)
@@ -60,7 +60,7 @@ Règles complémentaires :
 | PENDING → REJECTED, RESERVED → REJECTED | STOCK_MANAGER | **obligatoire** | libération si `RESERVED` |
 | PENDING → CANCELLED, RESERVED → CANCELLED | HOSPITAL propriétaire **seulement** | facultatif | libération si `RESERVED` |
 
-`DELIVERED`, `REJECTED`, `CANCELLED` sont terminaux. Toute autre transition (y compris vers le statut courant) → 409 `INVALID_STATUS_TRANSITION`. Le motif est stocké dans `statusReason` et dans les mouvements.
+`DELIVERED`, `REJECTED`, `CANCELLED` sont terminaux. Toute autre transition (y compris vers le statut courant) → 409 `INVALID_STATUS_TRANSITION`. Un STOCK_MANAGER qui demande `CANCELLED` reçoit aussi 409 `INVALID_STATUS_TRANSITION` : il utilise `REJECTED` avec un motif. Le motif est stocké dans `statusReason` et dans les mouvements.
 
 **Réservation FEFO** : unités `AVAILABLE`, non périmées, de même centre, même `bloodGroup`, même `productType`, triées par `expiryDate` croissante puis `id` croissant ; s'il y en a moins que `quantity` → 409 `INSUFFICIENT_STOCK`, commande laissée `PENDING`, rien n'est réservé (jamais de réservation partielle : un hôpital ne peut pas transfuser une demi-commande vitale sans le savoir).
 
@@ -271,20 +271,31 @@ public record MovementResponse(Long id, String unitCode, MovementType type, Unit
 
 ## 4. Endpoints
 
-Base : `http://localhost:8090/api/v1` (via la Gateway). Erreurs au format Problem Details (guide §9). Tous les endpoints exigent un jeton : **401** sans jeton valide (non répété dans le tableau). Un HOSPITAL sans claim `hospital_id` → 403 `HOSPITAL_CLAIM_MISSING` sur tout endpoint qui en a besoin.
+Base : `http://localhost:8090` (via la Gateway). Tous les endpoints exigent un jeton.
 
-| Méthode | URI | Rôles | Contrôle de propriété | Codes | Corps (requête → réponse) |
+| Méthode | Chemin | Rôles | Contrôle de propriété | Codes | Description |
 |---|---|---|---|---|---|
-| GET | `/units?bloodGroup=&status=&productType=&centerId=` | STOCK_MANAGER | — | 200, 403 | — → page de `UnitResponse` (tri par défaut `expiryDate,asc`) |
-| GET | `/units/summary?centerId=` | STOCK_MANAGER | — | 200, 403, 404 | — → `List<StockLevelResponse>` : 8 lignes par centre ; sans `centerId`, tous les centres actifs |
-| GET | `/units/{code}` | STOCK_MANAGER ; HOSPITAL (interne, appel MS5 avec jeton relayé) | HOSPITAL : `deliveredToHospitalId` = claim `hospital_id`, sinon 403 | 200, 403, 404 | — → `UnitResponse` |
-| GET | `/units/{code}/movements` | STOCK_MANAGER | — | 200, 403, 404 | — → `List<MovementResponse>` par `occurredAt` croissant (peu de lignes par unité : pas de pagination) |
-| PATCH | `/units/{code}/status` | STOCK_MANAGER | — | 200, 400, 403, 404, 409 | `UnitStatusUpdateRequest` → `UnitResponse` ; cibles `QUARANTINED`, `AVAILABLE`, `DESTROYED` (§1.2) |
-| POST | `/orders` | HOSPITAL | `hospitalId` = claim `hospital_id` ; `createdBy` = `sub` | 201, 400, 403, 409, 503 | `CreateOrderRequest` → `OrderResponse` + `Location: /api/v1/orders/{id}` |
-| GET | `/orders?status=&hospitalId=&bloodGroup=&urgency=` | HOSPITAL, STOCK_MANAGER | HOSPITAL : ses commandes seulement, filtre `hospitalId` remplacé par son claim ; STOCK_MANAGER : toutes | 200, 403 | — → page de `OrderResponse` (tri par défaut `createdAt,desc`) |
-| GET | `/orders/{id}` | HOSPITAL, STOCK_MANAGER | HOSPITAL : propriétaire seulement, sinon 403 | 200, 403, 404 | — → `OrderResponse` |
-| PATCH | `/orders/{id}/status` | STOCK_MANAGER ; HOSPITAL | HOSPITAL : propriétaire **et** cible `CANCELLED` seulement, sinon 403 `FORBIDDEN` | 200, 400, 403, 404, 409 | `OrderStatusUpdateRequest` → `OrderResponse` (§1.3) |
-| GET | `/centers` | tout utilisateur authentifié | — | 200 | — → `List<CenterResponse>` (quelques centres : pas de pagination) |
+| `GET` | `/api/v1/units` | `STOCK_MANAGER` | — | 200, 400, 401, 403 | filtres facultatifs `bloodGroup`, `status`, `productType`, `centerId` ; pagination `page`, `size`, `sort` → page de `UnitResponse` (20 par page, tri par défaut `expiryDate,asc`) |
+| `GET` | `/api/v1/units/summary` | `STOCK_MANAGER` | — | 200, 400, 401, 403, 404 | `centerId` facultatif → `List<StockLevelResponse>` : 8 lignes par centre ; sans `centerId`, tous les centres actifs |
+| `GET` | `/api/v1/units/{code}` | `STOCK_MANAGER`, `HOSPITAL` (appel MS5 avec jeton relayé) | HOSPITAL : `deliveredToHospitalId` = claim `hospital_id`, sinon 403 `FORBIDDEN` | 200, 401, 403, 404 | → `UnitResponse` |
+| `GET` | `/api/v1/units/{code}/movements` | `STOCK_MANAGER` | — | 200, 401, 403, 404 | → `List<MovementResponse>` par `occurredAt` croissant (peu de lignes par unité : pas de pagination) |
+| `PATCH` | `/api/v1/units/{code}/status` | `STOCK_MANAGER` | — | 200, 400, 401, 403, 404, 409 | `UnitStatusUpdateRequest` → `UnitResponse` ; cibles `QUARANTINED`, `AVAILABLE`, `DESTROYED` (§1.2) |
+| `POST` | `/api/v1/orders` | `HOSPITAL` | `hospitalId` = claim `hospital_id` ; `createdBy` = `sub` | 201, 400, 401, 403, 409, 503 | `CreateOrderRequest` → `OrderResponse` + `Location: /api/v1/orders/{id}` ; vérification active (§8) : 401, 403 et autres 4xx de MS5 relayés, 503 si MS5 est indisponible |
+| `GET` | `/api/v1/orders` | `HOSPITAL`, `STOCK_MANAGER` | HOSPITAL : ses commandes seulement, filtre `hospitalId` remplacé par son claim ; STOCK_MANAGER : toutes | 200, 400, 401, 403 | filtres facultatifs `status`, `hospitalId`, `bloodGroup`, `urgency` ; pagination `page`, `size`, `sort` → page de `OrderResponse` (20 par page, tri par défaut `createdAt,desc`) |
+| `GET` | `/api/v1/orders/{id}` | `HOSPITAL`, `STOCK_MANAGER` | HOSPITAL : propriétaire seulement, sinon 403 `FORBIDDEN` | 200, 400, 401, 403, 404 | → `OrderResponse` |
+| `PATCH` | `/api/v1/orders/{id}/status` | `STOCK_MANAGER`, `HOSPITAL` | HOSPITAL : propriétaire **et** cible `CANCELLED` seulement, sinon 403 `FORBIDDEN` | 200, 400, 401, 403, 404, 409 | `OrderStatusUpdateRequest` → `OrderResponse` (§1.3) ; STOCK_MANAGER vers `CANCELLED` : 409 `INVALID_STATUS_TRANSITION` |
+| `GET` | `/api/v1/centers` | tout utilisateur authentifié | — | 200, 401 | → `List<CenterResponse>` (quelques centres : pas de pagination) |
+
+Total : 10 endpoints.
+
+Erreurs d'accès :
+
+- **401** (jeton absent ou invalide) et **403 pour un rôle non autorisé** : produits par Spring Security, **sans corps** ;
+- **403 de propriété** : Problem Details avec le code `FORBIDDEN`, ou `HOSPITAL_CLAIM_MISSING` pour un HOSPITAL sans claim `hospital_id`, sur tout endpoint qui en a besoin.
+
+Toutes les autres erreurs sont au format Problem Details (guide §9). Un paramètre de requête ou de chemin mal typé (`status=INCONNU`, `/orders/abc`) donne 400 `VALIDATION_ERROR`.
+
+**Actuator** : `/actuator/health` et `/actuator/info` publics ; tout autre endpoint exposé (`metrics`) exige le rôle `ADMIN`.
 
 Choix :
 
@@ -309,10 +320,18 @@ Choix :
 | `FORBIDDEN` | 403 | Ressource d'un autre hôpital ; HOSPITAL qui demande une autre cible que `CANCELLED`. |
 | `REMOTE_ACCESS_DENIED` | 401 / 403 | MS5 refuse le jeton relayé : statut relayé tel quel (guide A5, jamais 503). |
 | `NOT_FOUND` | 404 | Unité, commande ou centre (`/units/summary?centerId=`) inexistant. |
-| `REMOTE_REQUEST_REJECTED` | statut de MS5 | MS5 répond 400, 409 ou un autre 4xx sans `code` ; si un `code` est présent, il est relayé avec le même statut (lot B7a). |
+| `REMOTE_REQUEST_REJECTED` | statut de MS5 | MS5 répond 400, 409 ou un autre 4xx sans `code` ; si un `code` est présent, il est relayé avec le même statut. |
 | `REMOTE_UNAVAILABLE` | 503 | MS5 en panne, timeout ou circuit ouvert : commande refusée. |
-| `VALIDATION_ERROR` | 400 | Bean Validation, motif obligatoire absent (§1.3, §3), `centerId` inconnu ou inactif. |
-| `MALFORMED_JSON` | 400 | Corps absent ou JSON illisible (guide §9). |
+| `VALIDATION_ERROR` | 400 | Bean Validation, motif obligatoire absent (§1.3, §3), `centerId` inconnu ou inactif, paramètre mal typé. |
+| `MALFORMED_JSON` | 400 | Corps absent ou JSON illisible, y compris une valeur d'enum inconnue (guide §9). |
+| `INTERNAL_ERROR` | 500 | Violation d'intégrité inattendue en base : défaut du service, journalisé. |
+
+Codes **internes aux consommateurs** (§7), jamais renvoyés en HTTP ; le message finit en DLQ :
+
+| `code` | Cas |
+|---|---|
+| `CENTER_INACTIVE` | `bag.qualified` : le centre de stockage est inactif. |
+| `HOSPITAL_MISMATCH` | `transfusion.recorded` : `hospitalId` différent de `deliveredToHospitalId`. |
 
 Aucune erreur métier n'est une 500. `INSUFFICIENT_STOCK` à la création est un contrôle indicatif (aucune réservation) : il évite d'enregistrer une commande impossible.
 
@@ -330,7 +349,8 @@ Payload **fixé le 09/12** (identique au contrat MS7 ; ni nom ni type ne changen
 |---|---|---|
 | `centerId` | long | centre de stockage |
 | `centerName` | string | nom du centre |
-| `latitude`, `longitude` | double | position du centre (WGS 84) |
+| `latitude` | double | latitude du centre (WGS 84) |
+| `longitude` | double | longitude du centre (WGS 84) |
 | `bloodGroup` | string (`BloodGroup`) | groupe concerné |
 | `availableUnits` | int | niveau constaté |
 | `threshold` | int | seuil configuré |
@@ -351,15 +371,15 @@ Règles :
 
 ## 7. Événements consommés
 
-Files `stock-service.<événement>` + `.dlq` ; 3 tentatives (1 s, 2 s, 4 s) puis DLQ ; idempotence par `eventId` dans `processed_events`, dans la même transaction que le traitement ; aucun appel à un autre service (règle d'or 5).
-**Payloads = propositions du consommateur MS4, à confirmer par MS3 et MS5** (le producteur reste maître de son payload).
+Files `stock-service.<événement>` + `.dlq` ; 3 tentatives (attentes de 1 s puis 2 s) puis DLQ ; idempotence par `eventId` dans `processed_events`, dans la même transaction que le traitement ; aucun appel à un autre service (règle d'or 5).
+**Payloads validés** et émis tels quels par MS3 et MS5 ([events.md](events.md) §4.4 et §4.7 ; le producteur reste maître de son payload).
 
 | File | Événement | Effet | Cas particuliers |
 |---|---|---|---|
-| `stock-service.bag.qualified` | `bag.qualified` (MS3) | crée l'unité `AVAILABLE` + mouvement `ENTRY` (acteur `event:bag.qualified`) ; réévalue le niveau (§6) | `bagCode` déjà connu → ignoré, journalisé en WARN, `eventId` enregistré ; centre inconnu → exception → DLQ |
-| `stock-service.transfusion.recorded` | `transfusion.recorded` (MS5) | unité `DELIVERED → TRANSFUSED` + mouvement `TRANSFUSION` (acteur `event:transfusion.recorded`) | déjà `TRANSFUSED` → sans effet ; unité inconnue, `hospitalId` ≠ `deliveredToHospitalId` ou autre statut → exception → DLQ |
+| `stock-service.bag.qualified` | `bag.qualified` (MS3) | crée l'unité `AVAILABLE` + mouvement `ENTRY` (acteur `event:bag.qualified`) ; réévalue le niveau (§6) | `bagCode` déjà connu → ignoré, journalisé en WARN, `eventId` enregistré ; champ obligatoire absent, centre inconnu ou inactif → exception → DLQ |
+| `stock-service.transfusion.recorded` | `transfusion.recorded` (MS5) | unité `DELIVERED → TRANSFUSED` + mouvement `TRANSFUSION` (acteur `event:transfusion.recorded`) | déjà `TRANSFUSED` → sans effet ; `transfusionId`, `unitCode` ou `hospitalId` absent, unité inconnue, `hospitalId` ≠ `deliveredToHospitalId` ou autre statut → exception → DLQ |
 
-Payload proposé de `bag.qualified` :
+Payload de `bag.qualified` :
 
 | Champ | Type | Obligatoire | Si absent |
 |---|---|---|---|
@@ -370,21 +390,21 @@ Payload proposé de `bag.qualified` :
 | `collectedAt` | Instant UTC | oui | |
 | `qualifiedAt` | Instant UTC | oui | |
 | `expiryDate` | LocalDate | non | date de `collectedAt` (fuseau `Africa/Tunis`) + `shelf-life-days.<productType>` |
-| `storageCenterId` | long | non | `damlink.stock.default-center-id` |
+| `storageCenterId` | long | non (jamais émis par MS3 en v1) | `damlink.stock.default-center-id` |
 
 ```json
 { "bagCode": "DL-2026-000042", "donationId": 42, "bloodGroup": "O_NEG", "productType": "RED_CELLS",
-  "collectedAt": "2026-12-08T09:10:00Z", "qualifiedAt": "2026-12-09T11:00:00Z", "expiryDate": "2027-01-19", "storageCenterId": 1 }
+  "collectedAt": "2026-12-08T09:10:00Z", "qualifiedAt": "2026-12-09T11:00:00Z", "expiryDate": "2027-01-19" }
 ```
 
-Payload proposé de `transfusion.recorded` :
+Payload de `transfusion.recorded` :
 
-| Champ | Type | Obligatoire |
-|---|---|---|
-| `transfusionId` | long | oui |
-| `unitCode` | string | oui |
-| `hospitalId` | long | oui |
-| `transfusedAt` | Instant UTC | oui |
+| Champ | Type | Obligatoire | Remarque |
+|---|---|---|---|
+| `transfusionId` | long | oui | |
+| `unitCode` | string | oui | |
+| `hospitalId` | long | oui | |
+| `transfusedAt` | Instant UTC | oui | toujours émis par MS5 ; son absence n'est pas contrôlée par MS4 |
 
 ```json
 { "transfusionId": 15, "unitCode": "DL-2026-900003", "hospitalId": 1, "transfusedAt": "2026-12-09T16:40:00Z" }
@@ -399,7 +419,7 @@ Payload proposé de `transfusion.recorded` :
 - Appel fait **avant** toute transaction (on ne garde pas une connexion MySQL ouverte pendant un appel réseau).
 - DTO local `client/dto/HospitalDto(Long id, String name, boolean active)`.
 - 404 → 409 `HOSPITAL_NOT_FOUND` ; `active=false` → 409 `HOSPITAL_INACTIVE` ; 401/403 → relayés (`REMOTE_ACCESS_DENIED`) ; 400, 409 et autres 4xx → statut et `code` de MS5 relayés (`REMOTE_REQUEST_REJECTED` sans `code`), jamais 503 ; 5xx, timeout (2 s / 3 s), circuit ouvert → 503 `REMOTE_UNAVAILABLE`.
-- **Interrupteur** `damlink.stock.hospital-verification.enabled` = `false` par défaut tant que MS5 n'existe pas : la commande est acceptée sans vérification et un WARN est journalisé. À repasser à `true` à l'intégration avec MS5.
+- **Interrupteur** `damlink.stock.hospital-verification.enabled` : l'appel est implémenté et prouvé avec la valeur `true` (lot B2, [B2-transfusion-stock.txt](../verification/integration/B2-transfusion-stock.txt), étapes d0 à d3). La valeur est encore `false` dans `config-repo` : la commande est acceptée sans vérification et un WARN est journalisé. **À faire** : activation prévue au lot B8.
 
 ## 9. Paramètres Config Server
 
@@ -407,17 +427,17 @@ Fichier `config-repo/stock-service.properties`, lus avec `@ConfigurationProperti
 
 | Propriété | Valeur par défaut | Rôle |
 |---|---|---|
-| `damlink.stock.critical-threshold.<GROUPE>` | O_POS 20, O_NEG 10, A_POS 15, A_NEG 5, B_POS 10, B_NEG 3, AB_POS 5, AB_NEG 2 | seuil critique par groupe (existant) |
-| `damlink.stock.expiry-check-cron` | `0 0 * * * *` | tâche de péremption, toutes les heures (existant) |
-| `damlink.stock.default-center-id` | `1` | centre des commandes et des entrées sans centre (existant) |
-| `damlink.stock.shelf-life-days.RED_CELLS` | `42` | conservation par défaut (**ajouté en S-1**) |
-| `damlink.stock.shelf-life-days.PLASMA` | `365` | idem (**S-1**) |
-| `damlink.stock.shelf-life-days.PLATELETS` | `5` | idem (**S-1**) |
-| `damlink.stock.hospital-verification.enabled` | `false` | appel MS5 actif ou non (§8) (**S-1**) |
+| `damlink.stock.critical-threshold.<GROUPE>` | O_POS 20, O_NEG 10, A_POS 15, A_NEG 5, B_POS 10, B_NEG 3, AB_POS 5, AB_NEG 2 | seuil critique par groupe |
+| `damlink.stock.expiry-check-cron` | `0 0 * * * *` | tâche de péremption, toutes les heures |
+| `damlink.stock.default-center-id` | `1` | centre des commandes et des entrées sans centre |
+| `damlink.stock.shelf-life-days.RED_CELLS` | `42` | conservation par défaut, en jours |
+| `damlink.stock.shelf-life-days.PLASMA` | `365` | idem |
+| `damlink.stock.shelf-life-days.PLATELETS` | `5` | idem |
+| `damlink.stock.hospital-verification.enabled` | `false` | appel MS5 actif ou non (§8) |
 
 ## 10. Données de démonstration
 
-`DataInitializer`, profil `dev`, insertion seulement si les tables sont vides. Les dates sont calculées **relativement au jour du démarrage** pour que la démo ne se périme pas. Identifiants à reporter dans [demo-data.md](demo-data.md).
+`DataInitializer`, profil `dev`, insertion seulement si la table `storage_center` est vide. Les dates sont calculées **relativement au jour du démarrage** pour que la démo ne se périme pas. Identifiants repris dans [demo-data.md](demo-data.md).
 
 **Centres** : 1 `CNTS-TUNIS` « CNTS Tunis », Tunis (36.8065, 10.1815) ; 2 `CRTS-SFAX` « CRTS Sfax », Sfax (34.7406, 10.7603), sans stock (tous ses groupes démarrent sous le seuil, sans publication).
 
@@ -448,3 +468,7 @@ Les péremptions des unités O_NEG sont échelonnées (J+5 à J+40) pour rendre 
 | Date | Version | Auteur | Changement |
 |---|---|---|---|
 | 2026-12-09 | 1.0 | Amin | création du contrat (S-0) ; MS6 retiré : pas de `order.delivered`, pas de `complaint.unit.reported`, `GET /orders/{id}` réservé à HOSPITAL propriétaire et STOCK_MANAGER. Relu le 09/12 : Q1 niveau tous types (limite documentée §6), Q2 `centerId` dans la commande, Q3 `RESERVED → PENDING` par STOCK_MANAGER avec motif, Q4 commande bloquée si unité en quarantaine, Q5 409 pour `HOSPITAL_NOT_FOUND` / `HOSPITAL_INACTIVE` |
+| 2026-12-13 | 1.0 | Amin | lot B2 (`e5c4180`) : appel Feign vers MS5 implémenté derrière l'interrupteur `hospital-verification`, sans changement de contrat |
+| 2026-12-17 | 1.0 | Amin | lot B6 (`f2e97ee`, `d70b5b9`) : `HOSPITAL_NOT_FOUND` et `HOSPITAL_INACTIVE` regroupés dans `ErrorCodes`, 4xx de MS5 ignorés par le circuit ; aucun changement de comportement de l'API |
+| 2026-12-18 | 1.0 | Amin | lot B7a (`bb1ca38`) : 4xx de MS5 relayés (`REMOTE_REQUEST_REJECTED` sans `code`), jamais 503 ; Actuator réservé à `ADMIN` sauf `health` et `info` |
+| 2026-12-18 | 1.1 | Amin | lot B7b : contrat validé et aligné sur le code : tableau des endpoints (chemins complets, 400 et 401 ajoutés), 401 et 403 de rôle sans corps, STOCK_MANAGER vers `CANCELLED` en 409, codes `INTERNAL_ERROR`, `CENTER_INACTIVE` et `HOSPITAL_MISMATCH`, attentes entre tentatives (1 s puis 2 s), payloads consommés validés, Actuator |

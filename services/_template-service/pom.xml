@@ -44,11 +44,8 @@
              Persistance. Le modèle utilise JPA + H2 (fichier). Selon le guide §8 :
              - MySQL (MS4, MS5) : remplacer h2 par mysql-connector-j (runtime, ci-dessous
                en commentaire) ; garder h2 en scope test pour mvnw test.
-             - MongoDB (MS6) : retirer spring-boot-starter-data-jpa et h2 ; ajouter
-               spring-boot-starter-data-mongodb, et en test
-               de.flapdoodle.embed:de.flapdoodle.embed.mongo.spring3x (MongoDB embarqué).
-             - PostgreSQL + PostGIS (MS7) : ajouter org.postgresql:postgresql (runtime)
-               et org.hibernate.orm:hibernate-spatial (version gérée par Boot) ;
+             - PostgreSQL + cube / earthdistance (MS7) : remplacer h2 par
+               org.postgresql:postgresql (runtime), sans hibernate-spatial ;
                garder h2 en scope test pour les tests sans base.
              =================================================================== -->
         <dependency>

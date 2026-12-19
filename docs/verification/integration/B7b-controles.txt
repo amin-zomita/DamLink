@@ -1,0 +1,42 @@
+Lot B7b - controles automatiques du 19/12/2026 (fichiers suivis et nouveaux)
+
+1. RESTES DE MS6 : quality-service, mongo, complaint, feedback (sans casse), hors docs/verification (preuves datees)
+
+- GUIDE-DEVELOPPEMENT.md [section : DamLink — Guide de développement des microservices] 1 ligne(s) : l.5 > v1.2 — 09/12/2026 — MS6 `quality-service` retiré du périmètre : 3 appels synchrones, 8 événements, scénario 
+- GUIDE-DEVELOPPEMENT.md [section : Historique des changements] 2 ligne(s) : l.1276 | 1.2 | 09/12/2026 | Décision d'équipe : MS6 `quality-service` supprimé. §2.1 ligne MS6 barrée ; §11.1 appels  / l.1277 | 1.3 | 18/12/2026 | Lot B7b, guide aligné sur le code intégré. **Retrait complet de MS6 `quality-service`** (
+- PROJECT_STATUS.md [section : Contenu du dépôt] 1 ligne(s) : l.13 | MS6 Réclamations & Feedback | retiré du périmètre le 09/12/2026, restes supprimés au lot B7b ; le rôle `QUAL
+- README.md [section : DamLink — réseau de don de sang et de gestion des poches] 1 ligne(s) : l.14 > - MS6 `quality-service` a été retiré du périmètre le 09/12/2026 ; le numéro MS6 et le port 8086 ne sont pas 
+- docs/architecture/conception-v2.md [section : Annexe — Historique : MS6 Réclamations & Feedback (retiré le 09/12/2026)] 1 ligne(s) : l.273 ## Annexe — Historique : MS6 Réclamations & Feedback (retiré le 09/12/2026)
+- docs/architecture/conception-v2.md [section : A. Décisions et numérotation] 6 ligne(s) : l.279 / l.283 / l.284 / l.285 / l.286 / l.292
+- docs/architecture/conception-v2.md [section : B. Fiche MS6 · Réclamations & Feedback — `quality-service` (MongoDB, port 8086)] 22 ligne(s) : l.296 / l.300 / l.302 / l.304 / l.305 / l.306 / l.309 / l.318 / l.328 / l.329 / l.330 / l.331 / l.332 / l.333 / l.334 / l.335 / l.336 / l.337 / l.338 / l.339 / l.340 / l.341
+- docs/architecture/conception-v2.md [section : C. Appels synchrones et événements retirés] 4 ligne(s) : l.347 / l.348 / l.354 / l.356
+- docs/architecture/conception-v2.md [section : D. Résilience, route et base] 2 ligne(s) : l.362 - **CAP** : Réclamations & Feedback privilégie la **disponibilité** : une réclamation ou un avis traité en ret / l.367 | MS6 Réclamations & Feedback | /api/v1/complaints/**, /feedbacks/** | MongoDB | Dossiers autonomes avec messa
+- docs/architecture/conception-v2.md [section : E. Pourquoi Réclamations et Feedback formaient un seul service] 4 ligne(s) : l.369 / l.373 / l.380 / l.382
+- docs/architecture/conception-v2.md [section : F. Points de décision devenus sans objet] 2 ligne(s) : l.390 - Informer la professeure de la fusion Réclamations & Feedback et de la nouvelle numérotation (MS7 = Géo-urgen / l.391 - Confirmer MongoDB pour MS6 (à la place de MySQL + MongoDB)
+- docs/contracts/demo-data.md [section : 6. Historique des versions] 1 ligne(s) : l.104 | 2026-12-18 | 1.0 | Amin | lot B7b : statut validé ; code de réclamation `REC-AAAA-NNNN` retiré avec MS6 `qua
+- docs/contracts/events.md [section : 6. Historique des versions] 1 ligne(s) : l.391 | 2026-12-09 | 0.2 | Amin | 09/12 : order.delivered et complaint.unit.reported supprimés (MS6 retiré du périmè
+- docs/contracts/stock-service.md [section : 11. Historique des versions] 1 ligne(s) : l.470 | 2026-12-09 | 1.0 | Amin | création du contrat (S-0) ; MS6 retiré : pas de `order.delivered`, pas de `complai
+- docs/pilotage/ETAT-PROJET.md [section : Décisions prises] 1 ligne(s) : l.47 | 09/12 | MS6 `quality-service` retiré du périmètre (guide v1.2) | équipe |
+- docs/pilotage/PLAN-ACTION.md [section : B3 : Routage Gateway (M2, M3)] 1 ligne(s) : l.83 | Route `quality-service` : retrait **seulement si Amin le décide** (PROJECT_STATUS point 2) | Gateway | super
+- infrastructure/gateway-service/src/test/java/com/damlink/gateway/GatewayServiceApplicationTests.java [section : -] 3 ligne(s) : l.58 @ValueSource(strings = {"/api/v1/complaints", "/api/v1/feedbacks"}) / l.138 @ValueSource(strings = {"/api/v1/unknown", "/api/v1/complaints", "/api/v1/complaints/1", / l.139 "/api/v1/feedbacks", "/api/v1/feedbacks/1"})
+
+2. LIENS RELATIFS DES .md (fichier et ancre)
+
+221 liens verifies, 0 casse(s)
+23 chemins cites dans les README, 0 inexistant(s)
+
+3. .properties EN ASCII : 45 fichiers, non ASCII : aucun
+   Double encodage UTF-8 (.java, .md, .xml) : aucun
+
+4. SECRETS dans les fichiers suivis ou nouveaux
+- jeton JWT : aucun
+- client_secret renseigne : aucun
+- en-tete Bearer : aucun
+- cle privee : aucun
+- fichiers *.local.* ou secrets suivis : aucun
+
+TOTAL (liens, ASCII, secrets) : 0
+
+Lecture de la section 1 : toutes les mentions restantes de MS6 sont de l'historique (guide, conception en annexe, historiques des contrats,
+README, PROJECT_STATUS, pilotage) ou la preuve du retrait (test de la Gateway : anciens chemins sans route). Aucune dans le code de production,
+config-repo, les scripts ou la collection Postman. QUALITY_AGENT et quality1 sont conserves (trace de MS5, rendez-vous de MS2).

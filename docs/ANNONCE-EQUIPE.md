@@ -1,5 +1,7 @@
 # Message à l'équipe — infrastructure v1 prête
 
+> **Note du 18/12/2026.** Message déjà envoyé, conservé tel quel. Depuis : le projet compte **6 microservices** (MS6 retiré le 09/12), la Gateway a 7 routes (6 services et le modèle) et le guide est en **v1.3**. État actuel : [README racine](../README.md).
+
 Bonjour à tous,
 
 L'**infrastructure v1** de DamLink est livrée sur `develop` (tag **`infra-v1`**). Vous pouvez commencer la phase 0 de votre service.

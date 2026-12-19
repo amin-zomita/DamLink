@@ -20,7 +20,7 @@
 | B5 | Données d'analyse et codes de poche | M6, M8 | — | validé |
 | B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | validé |
 | B7a | Replis 4xx, codes d'erreur, actuator, `reasonCategory`, désactivation, mineurs du code | m1..m4, m6, m7, m11, m12 | B1 à B6 | validé |
-| B7b | Documentation, cosmétiques | M9, m7 (doc), c1..c4 | B7a | à faire |
+| B7b | Documentation, retrait de MS6, actuator Gateway et modèle, cosmétiques | M9, m7 (doc), m8..m10, c1..c4 | B7a | validé |
 | B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | à faire |
 | G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | à faire |
 | C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | à faire |
@@ -143,7 +143,7 @@ Prérequis : B1 validé. Payloads de `events.md` §4.1, §4.2, §4.5 et §4.8 co
 
 ## B7 : Documentation, mineurs, cosmétiques (M9, m1..m12, c1..c4)
 
-> Découpé le 18/12 : **B7a** = tout ce qui touche le code (**validé**, preuves `B7a-*.txt`) ; **B7b** = le reste : contrats au format du modèle, guide (403 de rôle sans corps, actuator dans A3 et §10.2), README, PROJECT_STATUS, rapport d'intégration, cosmétiques.
+> Découpé le 18/12 : **B7a** = tout ce qui touche le code (**validé**, preuves `B7a-*.txt`) ; **B7b** (**validé** le 19/12, preuves `B7b-*.txt`) = le reste : contrats au format du modèle, guide (403 de rôle sans corps, actuator dans A3 et §10.2), README, PROJECT_STATUS, rapport d'intégration, cosmétiques.
 
 **Décisions prises (17/12, Amin)** :
 - (a) `bag.rejected` reçoit un champ **additif** `reasonCategory` (`MEDICAL` | `TECHNICAL`), **version 1 conservée**. MS3 le renseigne ; MS1 : `MEDICAL` → ajournement de `damlink.donor.rejection-deferral-days` jours (180), `TECHNICAL` → aucun ajournement. **Aucun marqueur médical sur le bus.** Contrat (`events.md` §4.5, `donor-service.md` §4) mis à jour avant le code.

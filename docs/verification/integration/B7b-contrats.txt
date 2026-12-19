@@ -1,0 +1,87 @@
+Lot B7b - code <-> contrats, controle automatique du 19/12/2026 (lecture des sources Java et de docs/contracts)
+
+1. ENDPOINTS DU CODE <-> CONTRATS (methode, chemin, roles de @PreAuthorize)
+
+| Service | Methode | Chemin | Roles (code) | Controleur:ligne | Contrat:ligne | Ecart |
+|---|---|---|---|---|---|---|
+| donor | GET | /api/v1/donors | ADMIN, COLLECTION_AGENT | DonorController.java:67 | 186 | aucun |
+| donor | POST | /api/v1/donors | DONOR | DonorController.java:41 | 182 | aucun |
+| donor | GET | /api/v1/donors/me | DONOR | DonorController.java:48 | 183 | aucun |
+| donor | PUT | /api/v1/donors/me | DONOR | DonorController.java:54 | 184 | aucun |
+| donor | GET | /api/v1/donors/me/eligibility | DONOR | DonorController.java:61 | 185 | aucun |
+| donor | DELETE | /api/v1/donors/{id} | ADMIN, COLLECTION_AGENT, DONOR | DonorController.java:96 | 190 | aucun |
+| donor | PUT | /api/v1/donors/{id} | ADMIN, COLLECTION_AGENT, DONOR | DonorController.java:89 | 189 | aucun |
+| donor | POST | /api/v1/donors/{id}/deferrals | COLLECTION_AGENT | DonorController.java:81 | 188 | aucun |
+| donor | GET | /api/v1/donors/{id}/eligibility | ADMIN, COLLECTION_AGENT, DONOR | DonorController.java:75 | 187 | aucun |
+| collection | POST | /api/v1/appointments | DONOR | AppointmentController.java:25 | 223 | aucun |
+| collection | GET | /api/v1/appointments/me | DONOR | AppointmentController.java:35 | 224 | aucun |
+| collection | GET | /api/v1/appointments/{id} | COLLECTION_AGENT, DONOR, QUALITY_AGENT | AppointmentController.java:41 | 225 | aucun |
+| collection | PATCH | /api/v1/appointments/{id}/status | COLLECTION_AGENT, DONOR | AppointmentController.java:52 | 226 | aucun |
+| collection | GET | /api/v1/campaigns | authentifie | CampaignController.java:28 | 218 | aucun |
+| collection | POST | /api/v1/campaigns | ADMIN | CampaignController.java:21 | 217 | aucun |
+| collection | POST | /api/v1/donations | COLLECTION_AGENT | DonationController.java:19 | 227 | aucun |
+| collection | GET | /api/v1/sites | authentifie | SiteController.java:28 | 220 | aucun |
+| collection | POST | /api/v1/sites | ADMIN | SiteController.java:21 | 219 | aucun |
+| collection | GET | /api/v1/sites/{id}/slots | authentifie | SlotController.java:29 | 222 | aucun |
+| collection | POST | /api/v1/slots | ADMIN, COLLECTION_AGENT | SlotController.java:22 | 221 | aucun |
+| lab | GET | /api/v1/analyses | LAB_TECHNICIAN | AnalysisController.java:43 | 141 | aucun |
+| lab | POST | /api/v1/analyses | ADMIN, LAB_TECHNICIAN | AnalysisController.java:63 | 143 | aucun |
+| lab | GET | /api/v1/analyses/{id} | LAB_TECHNICIAN | AnalysisController.java:53 | 142 | aucun |
+| lab | PATCH | /api/v1/analyses/{id}/decision | LAB_TECHNICIAN | AnalysisController.java:86 | 145 | aucun |
+| lab | PUT | /api/v1/analyses/{id}/results | LAB_TECHNICIAN | AnalysisController.java:75 | 144 | aucun |
+| stock | GET | /api/v1/centers | authentifie | CenterController.java:31 | 287 | aucun |
+| stock | GET | /api/v1/orders | HOSPITAL, STOCK_MANAGER | OrderController.java:55 | 284 | aucun |
+| stock | POST | /api/v1/orders | HOSPITAL | OrderController.java:47 | 283 | aucun |
+| stock | GET | /api/v1/orders/{id} | HOSPITAL, STOCK_MANAGER | OrderController.java:67 | 285 | aucun |
+| stock | PATCH | /api/v1/orders/{id}/status | HOSPITAL, STOCK_MANAGER | OrderController.java:74 | 286 | aucun |
+| stock | GET | /api/v1/units | STOCK_MANAGER | UnitController.java:47 | 278 | aucun |
+| stock | GET | /api/v1/units/summary | STOCK_MANAGER | UnitController.java:62 | 279 | aucun |
+| stock | GET | /api/v1/units/{code} | HOSPITAL, STOCK_MANAGER | UnitController.java:69 | 280 | aucun |
+| stock | GET | /api/v1/units/{code}/movements | STOCK_MANAGER | UnitController.java:76 | 281 | aucun |
+| stock | PATCH | /api/v1/units/{code}/status | STOCK_MANAGER | UnitController.java:83 | 282 | aucun |
+| transfusion | POST | /api/v1/hospitals | ADMIN | HospitalController.java:19 | 176 | aucun |
+| transfusion | GET | /api/v1/hospitals/{id} | ADMIN, HOSPITAL, STOCK_MANAGER | HospitalController.java:26 | 177 | aucun |
+| transfusion | POST | /api/v1/patients | HOSPITAL | PatientController.java:24 | 178 | aucun |
+| transfusion | GET | /api/v1/patients/{id}/transfusions | HOSPITAL | PatientController.java:31 | 179 | aucun |
+| transfusion | POST | /api/v1/transfusions | HOSPITAL | TransfusionController.java:18 | 180 | aucun |
+| transfusion | GET | /api/v1/transfusions/units/{code}/trace | ADMIN, QUALITY_AGENT | TransfusionController.java:33 | 182 | aucun |
+| transfusion | POST | /api/v1/transfusions/{id}/reactions | HOSPITAL | TransfusionController.java:25 | 181 | aucun |
+| geo | GET | /api/v1/geo/alerts | ADMIN, COLLECTION_AGENT, STOCK_MANAGER | AlertController.java:52 | 249 | aucun |
+| geo | GET | /api/v1/geo/alerts/me | DONOR | AlertController.java:68 | 252 | aucun |
+| geo | GET | /api/v1/geo/alerts/{id} | ADMIN, COLLECTION_AGENT, STOCK_MANAGER | AlertController.java:78 | 250 | aucun |
+| geo | PATCH | /api/v1/geo/alerts/{id}/status | ADMIN, STOCK_MANAGER | AlertController.java:89 | 251 | aucun |
+| geo | GET | /api/v1/geo/donors/nearby | ADMIN, COLLECTION_AGENT, STOCK_MANAGER | NearbyDonorController.java:37 | 253 | aucun |
+
+Endpoints du code : 47
+
+2. CODES D ERREUR LITTERAUX DU CODE ABSENTS DU CONTRAT (a justifier)
+
+- donor : aucun   (15 litteraux examines)
+- collection : ROLE_COLLECTION_AGENT, ROLE_QUALITY_AGENT   (23 litteraux examines)
+- lab : aucun   (10 litteraux examines)
+- stock : aucun   (20 litteraux examines)
+- transfusion : aucun   (21 litteraux examines)
+- geo : FORBIDDEN, REMOTE_ACCESS_DENIED, REMOTE_UNAVAILABLE   (9 litteraux examines)
+
+3. PAYLOADS events.md <-> RECORDS JAVA (champs et types du producteur et de chaque consommateur)
+
+| § | Evenement | Producteur (record) | events.md | Consommateurs | Ecart |
+|---|---|---|---|---|---|
+| 4.1 | donor.registered / donor.updated | donor DonorSnapshotPayload : donorId Long, keycloakUsername String, bloodGroup BloodGroup, latitude Double, longitude Double, eligible Boolean, nextEligibleDate LocalDate, occurredAt Instant | 8 champs | geo DonorSnapshotPayload | aucun |
+| 4.2 | donor.eligibility.changed | donor DonorSnapshotPayload : donorId Long, keycloakUsername String, bloodGroup BloodGroup, latitude Double, longitude Double, eligible Boolean, nextEligibleDate LocalDate, occurredAt Instant | 8 champs | geo DonorSnapshotPayload | aucun |
+| 4.3 | donation.collected | collection DonationCollectedPayload : donationId Long, bagCode String, donorId Long, bloodGroup BloodGroup, collectedAt Instant | 5 champs | lab DonationCollectedPayload ; donor DonationCollectedPayload | aucun |
+| 4.4 | bag.qualified | lab BagQualifiedPayload : bagCode String, donationId Long, bloodGroup BloodGroup, productType ProductType, collectedAt Instant, qualifiedAt Instant, expiryDate LocalDate, storageCenterId Long | 8 champs | stock BagQualifiedPayload | aucun |
+| 4.5 | bag.rejected | lab BagRejectedPayload : analysisId Long, bagCode String, donationId Long, donorId Long, reason String, reasonCategory RejectionCategory, rejectedAt Instant | 7 champs | donor BagRejectedPayload [types: reasonCategory:RejectionCategory/String] | aucun |
+| 4.6 | stock.level.critical | stock StockLevelCriticalPayload : centerId Long, centerName String, latitude double, longitude double, bloodGroup BloodGroup, availableUnits int, threshold int, detectedAt Instant | 8 champs | geo StockLevelCriticalPayload | aucun |
+| 4.7 | transfusion.recorded | transfusion TransfusionRecordedEvent : transfusionId Long, unitCode String, hospitalId Long, transfusedAt Instant | 4 champs | stock TransfusionRecordedPayload | aucun |
+| 4.8 | transfusion.reaction.reported | transfusion ReactionReportedEvent : reactionId Long, transfusionId Long, unitCode String, hospitalId Long, severity ReactionSeverity, reactionType ReactionType | 6 champs | lab TransfusionReactionPayload [non lus: reactionId,hospitalId] [jamais recus: reportedAt] [types: severity:ReactionSeverity/String,reactionType:ReactionType/String] | aucun |
+
+Files declarees dans le code : 10 ; absentes d events.md : aucune
+
+TOTAL DES ECARTS : 0
+
+Justification des codes de la section 2 absents d'un contrat
+- collection : ROLE_COLLECTION_AGENT et ROLE_QUALITY_AGENT sont des roles Spring, pas des codes d'erreur.
+- geo : FORBIDDEN, REMOTE_ACCESS_DENIED et REMOTE_UNAVAILABLE viennent du gestionnaire herite du modele ; MS7 n'a aucun appel Feign ni refus de propriete, ils ne sont jamais leves.
+Notes de la section 3 : une enumeration lue comme String, ou un champ non lu par un consommateur, n'est pas un ecart (guide 12, champs inconnus ignores).
+TransfusionReactionPayload (MS3) declare reportedAt, que MS5 n'emet pas : indique dans events.md 4.8, sans effet.

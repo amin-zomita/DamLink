@@ -3,22 +3,27 @@ package com.damlink.gateway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import java.util.List;
+import java.util.Map;
 
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 /**
  * Sécurité et routes de la Gateway sans Keycloak ni Eureka : le décodeur de jetons est simulé.
@@ -48,21 +53,56 @@ class GatewayServiceApplicationTests {
                 .expectStatus().isUnauthorized();
     }
 
-    @Test
-    void actuatorHealth_isPublic() {
-        webTestClient.get().uri("/actuator/health")
+    /** Aucune règle de rôle sur l'API : un jeton valide passe la sécurité, puis 404 faute de route. */
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/complaints", "/api/v1/feedbacks"})
+    void removedQualityPaths_withToken_return404(String path) {
+        assertThat(statusWithRole(path, "DONOR")).isEqualTo(404);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/health", "/actuator/info"})
+    void actuatorHealthAndInfo_arePublic(String path) {
+        webTestClient.get().uri(path)
                 .exchange()
                 .expectStatus().isOk();
     }
 
-    /** Les 8 routes de src/main/resources/application.properties sont chargées en test. */
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/gateway/routes", "/actuator/metrics"})
+    void protectedActuator_withoutToken_returns401(String path) {
+        webTestClient.get().uri(path)
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DONOR", "COLLECTION_AGENT", "LAB_TECHNICIAN", "STOCK_MANAGER", "HOSPITAL", "QUALITY_AGENT"})
+    void protectedActuator_withOtherRole_returns403(String role) {
+        assertThat(statusWithRole("/actuator/gateway/routes", role)).isEqualTo(403);
+        assertThat(statusWithRole("/actuator/metrics", role)).isEqualTo(403);
+    }
+
+    /** Jeton valide sans realm_access : aucun rôle, donc 403 et non une erreur du convertisseur. */
+    @Test
+    void protectedActuator_withoutRealmRoles_returns403() {
+        assertThat(statusWithClaims("/actuator/gateway/routes", Map.of("sub", "user-1"))).isEqualTo(403);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/gateway/routes", "/actuator/metrics"})
+    void protectedActuator_withAdmin_returns200(String path) {
+        assertThat(statusWithRole(path, "ADMIN")).isEqualTo(200);
+    }
+
+    /** Les 7 routes de src/main/resources/application.properties sont chargées en test. */
     @Test
     void allRoutesAreLoaded() {
         List<String> ids = routeLocator.getRoutes().map(Route::getId).collectList().block();
 
         assertThat(ids).containsExactlyInAnyOrder(
                 "donor-service", "collection-service", "lab-service", "stock-service",
-                "transfusion-service", "quality-service", "geo-service", "template-service");
+                "transfusion-service", "geo-service", "template-service");
     }
 
     /** Chaque chemin exposé par un service est routé vers ce service, et vers lui seul. */
@@ -93,9 +133,30 @@ class GatewayServiceApplicationTests {
         assertThat(matchingRoutes(path)).containsExactly(expectedRoute);
     }
 
-    @Test
-    void unknownPrefix_hasNoRoute() {
-        assertThat(matchingRoutes("/api/v1/unknown")).isEmpty();
+    /** Préfixe inconnu, et anciens chemins de MS6 (service retiré du périmètre). */
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/unknown", "/api/v1/complaints", "/api/v1/complaints/1",
+            "/api/v1/feedbacks", "/api/v1/feedbacks/1"})
+    void pathWithoutOwner_hasNoRoute(String path) {
+        assertThat(matchingRoutes(path)).isEmpty();
+    }
+
+    private int statusWithRole(String path, String role) {
+        return statusWithClaims(path, Map.of("sub", "user-1", "realm_access", Map.of("roles", List.of(role))));
+    }
+
+    /** Vrai Jwt rendu par le décodeur simulé : le convertisseur de rôles est réellement exécuté. */
+    private int statusWithClaims(String path, Map<String, Object> claims) {
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "none")
+                .claims(c -> c.putAll(claims))
+                .build();
+        when(jwtDecoder.decode("test-token")).thenReturn(Mono.just(jwt));
+        return webTestClient.get().uri(path)
+                .headers(headers -> headers.setBearerAuth("test-token"))
+                .exchange()
+                .returnResult(Void.class)
+                .getStatus().value();
     }
 
     private List<String> matchingRoutes(String path) {

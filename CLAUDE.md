@@ -73,8 +73,7 @@ Ce fichier est chargé automatiquement à chaque session. Il résume les règles
 | RabbitMQ | 5672 / 15672 | exchange topic `damlink.events`, DLX `damlink.events.dlx` |
 | MS1 donor-service · MS2 collection-service · MS3 lab-service | 8081 · 8082 · 8083 | H2 fichier |
 | MS4 stock-service · MS5 transfusion-service | 8084 · 8085 | MySQL (XAMPP, root sans mot de passe) |
-| MS6 quality-service | 8086 | MongoDB |
-| MS7 geo-service | 8087 | PostgreSQL + PostGIS |
+| MS7 geo-service | 8087 | PostgreSQL 17 + cube/earthdistance |
 | _template-service (vérifications uniquement) | 8099 | template-service |
 
 Stack : Java 17 (Temurin), Spring Boot **3.5.6** (jamais 4.x), Spring Cloud **2025.0.0**, Maven wrapper, un projet Maven indépendant par service, pas de pom parent.

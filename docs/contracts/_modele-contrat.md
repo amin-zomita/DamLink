@@ -42,7 +42,7 @@ public record CreateOrderRequest(@NotNull BloodGroup bloodGroup, @NotNull Produc
 ```
 
 ```json
-{ "bloodGroup": "O_NEG", "productType": "RED_CELLS", "quantity": 2, "urgency": "HIGH" }
+{ "bloodGroup": "O_NEG", "productType": "RED_CELLS", "quantity": 2, "urgency": "URGENT" }
 ```
 
 ### `<Entity>Response`
@@ -54,17 +54,21 @@ public record OrderResponse(Long id, Long hospitalId, BloodGroup bloodGroup, Pro
 
 ```json
 { "id": 12, "hospitalId": 1, "bloodGroup": "O_NEG", "productType": "RED_CELLS", "quantity": 2,
-  "urgency": "HIGH", "status": "PENDING", "createdAt": "2026-12-08T09:15:00Z" }
+  "urgency": "URGENT", "status": "PENDING", "createdAt": "2026-12-08T09:15:00Z" }
 ```
 
 ## 4. Endpoints
 
-Base : `http://localhost:8090/api/v1` (via la Gateway). Erreurs au format Problem Details (guide §9).
+Base : `http://localhost:8090` (via la Gateway). Erreurs au format Problem Details (guide §9) ; 401 et 403 pour un rôle non autorisé : sans corps (Spring Security).
 
-| Méthode | URI | Rôles | Contrôle de propriété | Codes | Corps (requête → réponse) |
+Format du tableau (lu par un contrôle automatique) : méthode et chemin entre backticks dans deux cellules, chemin complet avec `/api/v1`, variables nommées comme dans le code, paramètres de requête dans la description.
+
+| Méthode | Chemin | Rôles | Contrôle de propriété | Codes | Description |
 |---|---|---|---|---|---|
-| POST | `/orders` | HOSPITAL | `hospitalId` = claim `hospital_id` | 201, 400, 401, 403, 409, 503 | `CreateOrderRequest` → `OrderResponse` + `Location` |
-| GET | `/orders/{id}` | HOSPITAL, STOCK_MANAGER, interne | un HOSPITAL ne lit que les commandes de son `hospital_id` | 200, 401, 403, 404 | — → `OrderResponse` |
+| `POST` | `/api/v1/orders` | `HOSPITAL` | `hospitalId` = claim `hospital_id` | 201, 400, 401, 403, 409, 503 | `CreateOrderRequest` → `OrderResponse` + `Location` |
+| `GET` | `/api/v1/orders/{id}` | `HOSPITAL`, `STOCK_MANAGER` | un HOSPITAL ne lit que les commandes de son `hospital_id`, sinon 403 `FORBIDDEN` | 200, 400, 401, 403, 404 | → `OrderResponse` |
+
+Total : <n> endpoints.
 
 ## 5. Règles métier → code d'erreur stable
 
@@ -81,12 +85,24 @@ Enveloppe commune : voir [events.md](events.md). Publication **après commit**.
 
 | Clé de routage | Moment de publication | Consommateurs |
 |---|---|---|
-| `order.delivered` | après le passage de la commande au statut `DELIVERED` | MS6 |
+| `stock.level.critical` | franchissement vers le bas du seuil critique d'un groupe dans un centre | MS7 `geo-service` |
 
-Payload :
+Payload (un champ par ligne) :
+
+| Champ | Type | Obligatoire | Remarque |
+|---|---|---|---|
+| `centerId` | long | oui | centre de stockage |
+| `centerName` | string | oui | nom du centre |
+| `latitude` | double | oui | latitude du centre (WGS 84) |
+| `longitude` | double | oui | longitude du centre (WGS 84) |
+| `bloodGroup` | string (`BloodGroup`) | oui | groupe concerné |
+| `availableUnits` | int | oui | niveau constaté |
+| `threshold` | int | oui | seuil critique configuré |
+| `detectedAt` | Instant UTC | oui | moment de la détection |
 
 ```json
-{ "orderId": 12, "hospitalId": 1, "centerId": 1, "deliveredAt": "2026-12-08T14:00:00Z", "unitCodes": ["DL-2026-000042"] }
+{ "centerId": 1, "centerName": "CNTS Tunis", "latitude": 36.8065, "longitude": 10.1815, "bloodGroup": "O_NEG",
+  "availableUnits": 9, "threshold": 10, "detectedAt": "2026-12-09T09:20:00Z" }
 ```
 
 ## 7. Événements consommés

@@ -2,7 +2,12 @@ package com.damlink.collection.exception;
 
 import jakarta.persistence.OptimisticLockException;
 import java.util.List;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.DataException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -27,6 +32,8 @@ import java.util.Map;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
@@ -96,6 +103,29 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         pd.setTitle("Requête invalide");
         pd.setProperty("code", "BAD_REQUEST");
         return pd;
+    }
+
+    /**
+     * Contrainte de base violée malgré les contrôles du service : doublon écrit en même temps par une
+     * autre requête (409) ou valeur trop longue (400). Toute autre violation est un défaut interne :
+     * 500, journalisée. Le message de la base n'est jamais renvoyé au client.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrity(DataIntegrityViolationException ex) {
+        if (ex.getCause() instanceof ConstraintViolationException violation
+                && violation.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE) {
+            log.info("Contrainte d'unicité violée : {}", violation.getConstraintName());
+            return problem(HttpStatus.CONFLICT, "Conflit de données",
+                    "Cette ressource existe déjà", "UNIQUE_CONSTRAINT_VIOLATION");
+        }
+        if (ex.getCause() instanceof DataException) {
+            ProblemDetail pd = problem(HttpStatus.BAD_REQUEST, "Requête invalide",
+                    "Un ou plusieurs champs sont invalides", "VALIDATION_ERROR");
+            pd.setProperty("errors", List.of(fieldError("corps", "une valeur est trop longue ou hors limites")));
+            return pd;
+        }
+        log.error("Violation d'intégrité inattendue", ex);
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur interne", "Erreur interne du service", "INTERNAL_ERROR");
     }
 
     /** Bean Validation sur un @Valid @RequestBody : 400 avec la liste des champs invalides. */

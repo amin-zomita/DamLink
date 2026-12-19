@@ -2,10 +2,10 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 18/12/2026, lot B7a validé
+- **Dernière mise à jour** : 19/12/2026, lot B7b validé
 - **Dossier de travail** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, dépôt git local (branche `develop`, sans remote)
 - **Référence** : `C:\Users\Amine\Desktop\DamLink`, lecture seule (dépôt GitHub `amin-zomita/DamLink`, `develop` à `ff674cb`)
-- **Dernier commit** : `fix: replis 4xx, codes d'erreur, actuator, reasonCategory et désactivation du donneur` (B7a, hash : `git log -1`) ; précédents `d70b5b9` et `f2e97ee` (B6), `f2027e7` (B4)
+- **Dernier commit** : `docs: contrats, événements et guide finaux ; retrait de MS6 ; actuator gateway et modèle` (B7b, hash : `git log -1`) ; précédents `bb1ca38` (B7a), `d70b5b9` et `f2e97ee` (B6), `f2027e7` (B4)
 
 ## Où on en est
 
@@ -14,7 +14,7 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | Indicateur | Valeur |
 |---|---|
 | Projets Maven | 10 (3 d'infrastructure, modèle, MS1, MS2, MS3, MS4, MS5, MS7) |
-| Tests | **782 verts**, 0 échec (Eureka 1, Config 2, Gateway 25, modèle 14, MS1 150, MS2 135, MS3 86, MS4 202, MS5 80, MS7 87) |
+| Tests | **814 verts**, 0 échec (Eureka 1, Config 2, Gateway 43, modèle 24, MS1 150, MS2 137, MS3 86, MS4 202, MS5 82, MS7 87) |
 | Exécution réelle | **8 applications UP** dans Eureka, health 200, 401 sans jeton partout |
 | Routage Gateway | **46 endpoints sur 46** joignables via la Gateway (B3) |
 | RabbitMQ | **10 files sur 10** avec leur consommateur : 8 à l'audit, plus les 2 de `donor-service` (B4) ; contrôle d'ensemble en B8 |
@@ -33,8 +33,8 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | B4 | Événements MS1 (M1) | **validé** | `f2027e7` | `docs/verification/integration/B4-*.txt` |
 | B5 | `collectedAt` MS3, `bagCode` (M6, M8) | **validé** | `8869996` | `docs/verification/integration/B5-*.txt` |
 | B6 | Sécurité et tests (M5, M7) | **validé** | `f2e97ee`, `d70b5b9` | `docs/verification/integration/B6-*.txt` |
-| B7a | Replis 4xx, codes d'erreur, actuator, `reasonCategory`, désactivation | **validé** | commit « fix: replis 4xx, codes d'erreur, actuator… » | `docs/verification/integration/B7a-*.txt` |
-| B7b | Documentation, cosmétiques | à faire | — | — |
+| B7a | Replis 4xx, codes d'erreur, actuator, `reasonCategory`, désactivation | **validé** | `bb1ca38` | `docs/verification/integration/B7a-*.txt` |
+| B7b | Documentation, retrait de MS6, actuator Gateway et modèle | **validé** | commit « docs: contrats, événements et guide finaux… » | `docs/verification/integration/B7b-*.txt`, `SYNTHESE-B.md` |
 | B8 | Scénario §19.3 complet et non-régression | à faire | — | — |
 | G1 | Analyse des branches Git (lecture seule) | à faire | — | — |
 | C | Déplacement vers `Desktop\DamLink-Platform` et publication `integration/v1` | à faire | — | — |
@@ -64,28 +64,30 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 17/12 | B8 : réinitialiser ensemble MS1 et `donor_locations` de MS7 | Amin |
 | 17/12 | Services H2 (MS1, MS2, MS3) : exécution par `java -jar target\<service>.jar` et arrêt par Ctrl+C (jamais d'arrêt brutal) | Amin |
 | 18/12 | B7a : tout 4xx d'un appelé est relayé (statut et code), seuls panne, timeout et circuit ouvert donnent 503 ou `PENDING_VERIFICATION` ; `HOSPITAL_CLAIM_MISSING` commun à MS4 et MS5 ; 403 de rôle sans corps = norme commune ; `metrics` réservé à ADMIN ; console H2 en dev seulement | Amin |
-| 18/12 | B7a : catégorie absente → `MEDICAL` (MS3 par défaut, MS1 avec WARN) ; `TECHNICAL` refusé si un test est positif (409 `MEDICAL_REASON_REQUIRED`) ; code par défaut `REMOTE_REQUEST_REJECTED` quand l'appelé n'en donne pas | supervisor (contrat), à confirmer |
+| 18/12 | B7a : catégorie absente → `MEDICAL` (MS3 par défaut, MS1 avec WARN) ; `TECHNICAL` refusé si un test est positif (409 `MEDICAL_REASON_REQUIRED`) ; code par défaut `REMOTE_REQUEST_REJECTED` quand l'appelé n'en donne pas | supervisor (contrat) ; règle 409 confirmée par Amin le 18/12 |
+| 18/12 | Lots B6 (`d70b5b9`) et B7a (`bb1ca38`) validés | Amin |
+| 18/12 | B7b : un rejet `TECHNICAL` avec un test positif est refusé par 409 `MEDICAL_REASON_REQUIRED` (confirmé) | Amin |
+| 18/12 | B7b : actuator de la Gateway et du modèle aligné sur les 6 services (`health` et `info` publics, le reste réservé à `ADMIN`) | Amin |
+| 18/12 | B7b : restes de MS6 retirés (dossier, config-repo, route Gateway, documentation) ; rôle `QUALITY_AGENT` et utilisateur `quality1` **conservés**, car l'endpoint de trace de MS5 les utilise ; Keycloak inchangé | Amin |
+| 18/12 | B7b : trois corrections ajoutées au lot : violation de contrainte en base dans MS2 et MS5 (409 ou 400 au lieu de 500), exemple Feign du modèle, ligne MS7 de `CLAUDE.md` | Amin |
 
 ## Décisions ouvertes
 
-1. Retrait définitif des restes de MS6 (route Gateway, rôle `QUALITY_AGENT`, config-repo, schémas) : PROJECT_STATUS point 2.
-2. Responsables fonctionnels de MS1, MS2, MS3, MS5 (« à attribuer »).
-3. Confirmer la règle 409 `MEDICAL_REASON_REQUIRED` (rejet `TECHNICAL` interdit si un test est positif), ajoutée en B7a par prudence.
-4. Actuator de la Gateway et du modèle encore public (`metrics`) : l'aligner ou non sur les 6 services (infrastructure, hors périmètre de B7a).
+1. Responsables fonctionnels de MS1, MS2, MS3, MS5 (« à attribuer » ; le contrat MS2 cite Nidhal, les autres documents non).
 
 ## Problèmes ouverts
 
-À traiter en B7b (documentation) :
-- M9 et cosmétiques c1..c4 ; documenter dans le guide le 403 sans corps d'un refus de rôle.
-- Guide A3 et §10.2, modèle `_template-service` : encore `/actuator/**` en `permitAll`. Javadoc de `ServiceIntegrationTest` du modèle encodée deux fois en UTF-8.
-- Guide (§12, MS1 encore consommateur de la réaction), `geo-service.md` §7.2 et §11.1 (« à confirmer par MS1 »), `lab-service.md` (« prévu pour MS1 ») à relire.
-- B5 : les analyses de démo MS3 portent les `donationId` 1 à 4, comme les premiers dons réels de MS2 (traçabilité ambiguë en démo).
-- B4 : `nextEligibleDate` de `GET /donors/me` (délai entre dons seul) diffère de `/me/eligibility` (ajournements compris).
+Constats du lot B7b encore ouverts (détail : [SYNTHESE-B.md](../verification/integration/SYNTHESE-B.md)) :
+- N3 : tri sur un champ inconnu (`?sort=foo`) dans MS1, MS3, MS4, probablement une 500 (déduit, non reproduit) ; à décider.
+- N4 : MS1 répond 409 `UNIQUE_CONSTRAINT_VIOLATION` pour un texte trop long, alors que MS2 et MS5 répondent 400 ; inscrit au contrat.
+- N5, N6 : commentaires et Javadoc périmés (MS3, MS4, MS7, modèle), sans effet.
+- La conception en ligne n'est pas mise à jour : écarts listés en tête de `conception-v2.md`.
+- Analyses de démo MS3 : `donationId` 1 à 4, comme les premiers dons réels de MS2 ; suivre une poche par son `bagCode` (`demo-data.md`).
 
 À traiter en B8 (bases de démo, après accord d'Amin) :
 - Réinitialiser ensemble MS2, MS3, MS4 et MS5 ; ensemble MS1 et `donor_locations` de MS7.
 - Données modifiées pendant les lots : MS5 patient 3 et transfusion 3 ; MS4 commande 2 et unité `DL-2026-900038` ; MS2 créneau 33 et rendez-vous 33 à 39 ; MS3 analyses 5, 33 et 34 ; MS1 donor1 et donneur 3 ajournés ; MS7 donneurs 2 et 3 non éligibles.
-- Activer `damlink.stock.hospital-verification.enabled`.
+- Activer `damlink.stock.hospital-verification.enabled` et corriger le commentaire périmé au-dessus (N7).
 
 Limites connues :
 - Désactivation : pas de réactivation en v1, rendez-vous existants non annulés, pas de réinscription avec le même compte.
@@ -93,8 +95,8 @@ Limites connues :
 - Sans Config Server, les réglages RabbitMQ de nouvelle tentative et de DLQ sont absents (comme dans le modèle, MS4 et MS7) : toujours le démarrer.
 - Service appelé injoignable : réponse après le TimeLimiter de 4 s.
 - `spring-boot:run` + Ctrl+C arrête brutalement la JVM : pour les services H2, `java -jar target\<service>.jar`.
-- Mineurs non corrigés : m5 (facultatif, risque de régression), m8 (décision 1), m9 et m10 (hors code). Route Gateway `quality-service` sans endpoint derrière (m8).
+- Mineurs non corrigés : m5 (facultatif, risque de régression); c3 et c4 acceptés (preuves datées, fichier local).
 
 ## Prochaine étape
 
-**Lot B7b** (documentation). Ordre global : B7b → B8 → G1 → C → G2.
+**Lot B8** (scénario §19.3 complet et non-régression) ; la réinitialisation des bases de démo demande l'accord d'Amin. Ordre global : B8 → G1 → C → G2.

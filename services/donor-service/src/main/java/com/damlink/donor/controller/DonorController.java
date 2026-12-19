@@ -68,7 +68,7 @@ public class DonorController {
     public Page<DonorResponse> search(@RequestParam(required = false) BloodGroup bloodGroup,
                                       @RequestParam(required = false) String city,
                                       Pageable pageable) {
-        return donorService.search(bloodGroup, city, pageable);
+        return donorService.search(bloodGroup, city, DonorSort.checked(pageable));
     }
 
     @PreAuthorize("hasAnyRole('DONOR','COLLECTION_AGENT','ADMIN')")

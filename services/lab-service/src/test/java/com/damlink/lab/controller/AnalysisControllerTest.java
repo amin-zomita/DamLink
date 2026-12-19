@@ -7,8 +7,11 @@ import com.damlink.lab.repository.AnalysisRepository;
 import com.damlink.lab.support.ServiceIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -99,6 +102,70 @@ class AnalysisControllerTest {
         mvc.perform(get("/api/v1/analyses/{id}", 9999).with(as("LAB_TECHNICIAN")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    // ---------- tri ----------
+
+    @ParameterizedTest
+    @ValueSource(strings = {"foo", "foo.bar", "version", "testResult", "results", "createdAt,foo"})
+    void list_unknownSort_returns400OnSort(String sort) throws Exception {
+        mvc.perform(get("/api/v1/analyses").param("sort", sort).with(as("LAB_TECHNICIAN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("sort"))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
+        mvc.perform(get("/api/v1/analyses").param("status", "PENDING").param("sort", sort).with(as("LAB_TECHNICIAN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("sort"));
+    }
+
+    @Test
+    void list_oneUnknownSortAmongSeveral_returns400() throws Exception {
+        mvc.perform(get("/api/v1/analyses").param("sort", "bagCode,desc", "foo,asc").with(as("LAB_TECHNICIAN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("sort"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"id", "bagCode", "donationId", "donorId", "declaredBloodGroup", "confirmedBloodGroup",
+            "status", "rejectionReason", "rejectionCategory", "collectedAt", "reviewRequested", "reviewReason",
+            "createdAt", "decidedAt"})
+    void list_allowedSort_returns200(String property) throws Exception {
+        mvc.perform(get("/api/v1/analyses").param("sort", property + ",desc").with(as("LAB_TECHNICIAN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1));
+        mvc.perform(get("/api/v1/analyses").param("status", "PENDING").param("sort", property).with(as("LAB_TECHNICIAN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1));
+    }
+
+    @Test
+    void list_severalSorts_areApplied() throws Exception {
+        saveCreatedAt("DL-2026-000060", Instant.parse("2026-12-01T00:00:00Z"));
+        mvc.perform(get("/api/v1/analyses").param("sort", "status,asc", "bagCode,desc").with(as("LAB_TECHNICIAN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].bagCode").value("DL-2026-000060"))
+                .andExpect(jsonPath("$.content[1].bagCode").value("DL-2026-000051"));
+    }
+
+    @Test
+    void list_withoutSort_isOrderedByCreatedAtAscending() throws Exception {
+        // Enregistrées dans l'ordre inverse de leur date de création : l'ordre des id ne suffit pas.
+        saveCreatedAt("DL-2026-000062", Instant.parse("2026-12-02T00:00:00Z"));
+        saveCreatedAt("DL-2026-000061", Instant.parse("2026-12-01T00:00:00Z"));
+        mvc.perform(get("/api/v1/analyses").with(as("LAB_TECHNICIAN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].bagCode").value("DL-2026-000061"))
+                .andExpect(jsonPath("$.content[1].bagCode").value("DL-2026-000062"))
+                .andExpect(jsonPath("$.content[2].bagCode").value("DL-2026-000051"));
+    }
+
+    private void saveCreatedAt(String bagCode, Instant createdAt) {
+        Analysis analysis = new Analysis(bagCode, 2L, 2L, BloodGroup.A_POS, Instant.parse("2026-11-30T09:10:00Z"));
+        ReflectionTestUtils.setField(analysis, "createdAt", createdAt);
+        repository.save(analysis);
     }
 
     // ---------- création ----------

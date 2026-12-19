@@ -1,7 +1,7 @@
 # Données de démonstration DamLink
 
 > **Statut : validé**
-> Version : 1.0 — 2026-12-18
+> Version : 1.1 — 2026-12-19
 > But : aligner les identifiants de démonstration entre services (guide §8). Chaque `DataInitializer` n'insère que si sa table est vide. Il est actif en profil `dev` (profil par défaut) dans MS3, MS4 et MS7, et dans tout profil sauf `test` dans MS1 et MS5. **MS2 ne charge aucune donnée** : sites, campagnes et créneaux se créent par l'API.
 
 ## 1. Utilisateurs Keycloak ↔ rôle ↔ identifiant métier
@@ -69,7 +69,7 @@ Analyses de démo de MS3 (`collectedAt` = premier démarrage − 2 jours, pour q
 
 **Attention, `donationId` ambigus** : ces analyses portent les dons 1 à 4, qui n'existent pas dans MS2 au premier démarrage. Les quatre premiers dons réels de MS2 reçoivent les mêmes identifiants. En démonstration, suivre une poche par son **`bagCode`**, jamais par son `donationId`. De même, les donneurs 3 et 4 n'existent pas dans MS1 au premier démarrage.
 
-Réinitialiser les bases de MS2, MS3, MS4 et MS5 **ensemble** :
+Réinitialiser les bases de MS2, MS3, MS4 et MS5 **ensemble** (script [remise-a-zero.ps1](../demo/remise-a-zero.ps1), avec MS1 et MS7, [DEMO-FINALE.md](../DEMO-FINALE.md) §5) :
 
 - si seule celle de MS2 est réinitialisée, la numérotation repart à `001000` et MS3 ignore les codes qu'il connaît déjà (WARN dans le journal) ;
 - si celle de MS4 l'est sans MS5, MS5 refuse en 409 `UNIT_ALREADY_TRANSFUSED` les unités de démo déjà transfusées.
@@ -102,3 +102,4 @@ Aucun mot de passe ici : voir [keycloak/README.md](../../keycloak/README.md) (se
 | 2026-12-14 | 0.6 | Amin | 14/12, lot B4 : donneurs 1 et 2 avec position (§2), écart d'éligibilité de `donor2`, réinitialisation conjointe de MS1 et MS7, plage des codes de poche confirmée |
 | 2026-12-18 | 0.7 | Amin | lot B7a : `donor2` non éligible dans MS7 comme dans MS1, e-mails de MS1 en `@damlink.local` |
 | 2026-12-18 | 1.0 | Amin | lot B7b : statut validé ; code de réclamation `REC-AAAA-NNNN` retiré avec MS6 `quality-service`, `QUALITY_AGENT` et `quality1` conservés ; données alignées sur les `DataInitializer` (unités et commande de MS4, donneurs de test de MS7, MS2 sans données) ; `donationId` 1 à 4 ambigus signalés ; MS5 ajouté à la réinitialisation conjointe |
+| 2026-12-19 | 1.1 | Amin | lot B8 : données recréées et contrôlées une à une (aucun écart) ; réinitialisation conjointe par `docs/demo/remise-a-zero.ps1` |

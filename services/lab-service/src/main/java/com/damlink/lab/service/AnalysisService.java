@@ -15,6 +15,7 @@ import com.damlink.lab.dto.Decision;
 import com.damlink.lab.dto.DecisionRequest;
 import com.damlink.lab.dto.ResultsRequest;
 import com.damlink.lab.exception.BusinessRuleException;
+import com.damlink.lab.exception.InvalidSortException;
 import com.damlink.lab.exception.ResourceNotFoundException;
 import com.damlink.lab.mapper.AnalysisMapper;
 import com.damlink.lab.messaging.EventPublisher;
@@ -29,8 +30,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Set;
 
 @Service
 public class AnalysisService {
@@ -38,6 +42,11 @@ public class AnalysisService {
     private static final Logger log = LoggerFactory.getLogger(AnalysisService.class);
 
     private static final ZoneId ZONE = ZoneId.of("Africa/Tunis");
+
+    /** Propriétés triables : les champs scalaires d'AnalysisResponse, de même nom dans l'entité. */
+    private static final Set<String> SORTABLE_PROPERTIES = Set.of("id", "bagCode", "donationId", "donorId",
+            "declaredBloodGroup", "confirmedBloodGroup", "status", "rejectionReason", "rejectionCategory",
+            "collectedAt", "reviewRequested", "reviewReason", "createdAt", "decidedAt");
 
     private final AnalysisRepository repository;
     private final EventPublisher events;
@@ -51,6 +60,7 @@ public class AnalysisService {
 
     @Transactional(readOnly = true)
     public Page<AnalysisResponse> list(AnalysisStatus status, Pageable pageable) {
+        ensureSortable(pageable.getSort());
         Page<Analysis> page = status == null ? repository.findAll(pageable) : repository.findByStatus(status, pageable);
         return page.map(AnalysisMapper::toResponse);
     }
@@ -168,6 +178,14 @@ public class AnalysisService {
     /** Même calcul que MS4 : date du prélèvement (Africa/Tunis) + durée de conservation. */
     private LocalDate expiryDate(Instant collectedAt) {
         return LocalDate.ofInstant(collectedAt, ZONE).plusDays(properties.redCellsShelfLifeDays());
+    }
+
+    private static void ensureSortable(Sort sort) {
+        for (Sort.Order order : sort) {
+            if (!SORTABLE_PROPERTIES.contains(order.getProperty())) {
+                throw new InvalidSortException(order.getProperty());
+            }
+        }
     }
 
     private Analysis find(Long id) {

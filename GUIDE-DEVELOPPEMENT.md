@@ -1,6 +1,7 @@
 # DamLink — Guide de développement des microservices
 
 > Version 1.0 — 08/12/2026 — validée par le chef d'équipe ; à présenter à l'équipe.
+> v1.4 — 19/12/2026 — lot B8 : vérification de l'hôpital activée, tri inconnu en 400, déroulé de la démonstration dans `docs/DEMO-FINALE.md`.
 > v1.3 — 18/12/2026 — guide aligné sur le code intégré (lots B1 à B7b) : restes de MS6 retirés, MS7 sur PostgreSQL + `cube` / `earthdistance`, norme commune des erreurs 401 / 403, relais des 4xx par les replis Feign, Actuator réservé à `ADMIN` sauf `health` et `info`, arrêt des services (voir l'historique en fin de document).
 > v1.2 — 09/12/2026 — MS6 `quality-service` retiré du périmètre : 3 appels synchrones, 8 événements, scénario final sans MS6.
 > v1.1 — 09/12/2026 — profil de test, annexes alignées sur le modèle `services/_template-service`, délais Eureka de développement, arrêt propre des services H2 (voir l'historique en fin de document).
@@ -57,8 +58,8 @@ Chaque membre doit pouvoir développer son microservice **seul**, en suivant ce 
 
 | # | Service | Responsable | Base | Port | Nom Eureka | Préfixes routés par la Gateway |
 |---|---|---|---|---|---|---|
-| MS1 | `donor-service` — Donneurs | à confirmer | H2 (fichier) | 8081 | DONOR-SERVICE | `/api/v1/donors/**` |
-| MS2 | `collection-service` — Collectes | _à attribuer_ | H2 (fichier) | 8082 | COLLECTION-SERVICE | `/api/v1/campaigns/**`, `/api/v1/sites/**`, `/api/v1/slots/**`, `/api/v1/appointments/**`, `/api/v1/donations/**` |
+| MS1 | `donor-service` — Donneurs | _à attribuer_ | H2 (fichier) | 8081 | DONOR-SERVICE | `/api/v1/donors/**` |
+| MS2 | `collection-service` — Collectes | Nidhal | H2 (fichier) | 8082 | COLLECTION-SERVICE | `/api/v1/campaigns/**`, `/api/v1/sites/**`, `/api/v1/slots/**`, `/api/v1/appointments/**`, `/api/v1/donations/**` |
 | MS3 | `lab-service` — Laboratoire | _à attribuer_ | H2 (fichier) | 8083 | LAB-SERVICE | `/api/v1/analyses/**` |
 | MS4 | `stock-service` — Stock | Amin (chef d'équipe) | MySQL `damlink_stock` | 8084 | STOCK-SERVICE | `/api/v1/units/**`, `/api/v1/orders/**`, `/api/v1/centers/**` |
 | MS5 | `transfusion-service` — Transfusion | _à attribuer_ | MySQL `damlink_transfusion` | 8085 | TRANSFUSION-SERVICE | `/api/v1/hospitals/**`, `/api/v1/patients/**`, `/api/v1/transfusions/**` |
@@ -264,7 +265,7 @@ Il ne contient que ce qui permet de démarrer et de trouver le Config Server. Mo
 | donor-service | `damlink.donor.min-days-between-donations=56` ; `damlink.donor.rejection-deferral-days=180` |
 | collection-service | aucun |
 | lab-service | `damlink.lab.red-cells-shelf-life-days=42` (doit rester égal à `damlink.stock.shelf-life-days.RED_CELLS`) |
-| stock-service | `damlink.stock.critical-threshold.<GROUPE>` (`O_POS=20`, `O_NEG=10`, `A_POS=15`, `A_NEG=5`, `B_POS=10`, `B_NEG=3`, `AB_POS=5`, `AB_NEG=2`) ; `damlink.stock.expiry-check-cron=0 0 * * * *` ; `damlink.stock.default-center-id=1` ; `damlink.stock.shelf-life-days.<TYPE>` (`RED_CELLS=42`, `PLASMA=365`, `PLATELETS=5`) ; `damlink.stock.hospital-verification.enabled=false` |
+| stock-service | `damlink.stock.critical-threshold.<GROUPE>` (`O_POS=20`, `O_NEG=10`, `A_POS=15`, `A_NEG=5`, `B_POS=10`, `B_NEG=3`, `AB_POS=5`, `AB_NEG=2`) ; `damlink.stock.expiry-check-cron=0 0 * * * *` ; `damlink.stock.default-center-id=1` ; `damlink.stock.shelf-life-days.<TYPE>` (`RED_CELLS=42`, `PLASMA=365`, `PLATELETS=5`) ; `damlink.stock.hospital-verification.enabled=true` |
 | transfusion-service | aucun |
 | geo-service | `damlink.geo.default-radius-km=10` ; `damlink.geo.max-radius-km=100` ; `damlink.geo.max-recipients=50` |
 
@@ -337,6 +338,7 @@ Exceptions communes, à recopier dans `exception/` :
 | `RemoteAccessDeniedException` | 401 / 403 de l'appelé, statut relayé, `code` `REMOTE_ACCESS_DENIED` |
 | `RemoteRequestRejectedException(status, code, message)` | autre 4xx de l'appelé, statut et `code` relayés (§11.2) ; à recopier de `stock-service` |
 | `MethodArgumentNotValidException` (Spring) | 400, `code` `VALIDATION_ERROR`, propriété `errors` = liste `{field, message}` |
+| Tri (`sort`) sur une propriété hors de la liste du contrat | 400, `code` `VALIDATION_ERROR`, `errors` sur `sort` ; contrôlé avant la requête, jamais 500 |
 | `HttpMessageNotReadableException` (Spring) | 400, `code` `MALFORMED_JSON` (corps absent ou JSON mal formé) |
 
 `code` est une constante stable (`SLOT_FULL`, `INVALID_STATUS_TRANSITION`, `UNIT_ALREADY_RESERVED`) que le front utilise pour afficher un message.
@@ -412,7 +414,7 @@ Le jeton de l'utilisateur est relayé par Feign (annexe A6). Un endpoint « inte
 | MS4 → MS5 | `GET /api/v1/hospitals/{id}` | Commande refusée, 503 `REMOTE_UNAVAILABLE` |
 | MS5 → MS4 | `GET /api/v1/units/{code}` | Transfusion refusée, 503 `STOCK_SERVICE_UNAVAILABLE` |
 
-L'appel MS4 → MS5 dépend de `damlink.stock.hospital-verification.enabled`, à `false` dans `config-repo/` : la commande est alors acceptée sans appel, avec un WARN. Son activation est à faire (lot B8).
+L'appel MS4 → MS5 dépend de `damlink.stock.hospital-verification.enabled`, à `true` dans `config-repo/` depuis le lot B8. À `false` (ou sans Config Server), la commande est acceptée sans appel, avec un WARN.
 
 Aucun autre appel synchrone sans accord de l'équipe.
 
@@ -650,6 +652,8 @@ Un microservice est terminé quand **toutes** les cases sont cochées :
 - `GET http://localhost:8090/api/v1/donors/me` sans jeton → 401 ; avec le jeton de `donor1` → 200
 
 ### 19.3 Scénario de bout en bout (démonstration finale)
+
+Déroulé pour le jury, commandes et plan de secours : [docs/DEMO-FINALE.md](docs/DEMO-FINALE.md) (même scénario, raconté en partant de la pénurie).
 
 1. `donor1` prend rendez-vous (MS2 → MS1, éligibilité).
 2. `agent1` enregistre le prélèvement → `donation.collected` (MS3 crée l'analyse, MS1 recalcule l'éligibilité).
@@ -1275,5 +1279,6 @@ Arrêt : Ctrl+C, « Graceful shutdown complete » dans le log (guide §19.4).
 | 1.1 | 09/12/2026 | Phase I-4 (modèle `services/_template-service`) : §7.4 vérification ASCII des `.properties` ; §9 codes `VALIDATION_ERROR` et `MALFORMED_JSON` ; §13.2 réécrit (`application-test.properties` + `@ServiceIntegrationTest`, plus jamais d'`application.properties` de test) ; A1 H2 runtime, Lombok, springdoc 2.8.13 confirmée ; A3 chaîne console H2 en profil dev, `CurrentUser.username()` et `roles()` ; A5 `GlobalExceptionHandler` étend `ResponseEntityExceptionHandler`, validation, JSON illisible, `RemoteAccessDeniedException` ; A6 renvoi vers l'exemple du modèle ; A7 désérialisation générique confirmée ; A8 `@ServiceIntegrationTest`. Phase I-5 (livraison de l'infrastructure v1) : §7.3 délais de découverte de développement (`lease-renewal-interval-in-seconds=5`, `registry-fetch-interval-seconds=5`, `spring.cloud.loadbalancer.cache.ttl=5s` sur la Gateway, `use-read-only-response-cache=false` sur le serveur Eureka) ; §8 URL H2 avec `DB_CLOSE_ON_EXIT=TRUE`, arrêt propre des services H2 et *Working directory* ; mauvais mot de passe Keycloak = 400 `invalid_grant` (RFC 6749), et non 401 |
 | 1.2 | 09/12/2026 | Décision d'équipe : MS6 `quality-service` supprimé. §2.1 ligne MS6 barrée ; §11.1 appels MS6 → MS2 et MS6 → MS4 retirés (3 appels) ; §12.3 8 événements (`order.delivered`, `complaint.unit.reported` retirés, MS6 retiré de `donation.collected`) ; §19.3 étapes 4 et 6 sans MS6, étape 7 avec `donor1` |
 | 1.3 | 18/12/2026 | Lot B7b, guide aligné sur le code intégré. **Retrait complet de MS6 `quality-service`** (décision du 09/12) : §2.1, §3 (MongoDB), §4, §5.1 (modules `complaint` / `feedback`), §6.2, §7.2, §8, §11.1, §13, §17, §19.1, A1, A3 ; rôle `QUALITY_AGENT` et utilisateur `quality1` conservés (§10.1). **MS7** : PostgreSQL 17 + `cube` / `earthdistance`, colonnes `latitude` / `longitude` (§2.1, §3, §8, §13.2, A1). §2.1 : 6 microservices, 7 routes. §4 : arborescence réelle. **Erreurs** (§6.3, §9, §10.2, A5) : 401 et 403 de rôle sans corps, 403 de propriété en Problem Details, codes par service. **Feign** (§11, A2, A5, A6) : chemin réel MS2 → MS1 (`/donors/me/eligibility`), relais des 4xx par la `FallbackFactory` (et non un `ErrorDecoder`), `REMOTE_REQUEST_REJECTED`, `ignore-exceptions`, TimeLimiter 4 s, propagation du jeton par OpenFeign. **Actuator** (§7.3, §10.2, §10.3, §13.2, A3) : `health` et `info` publics, le reste `ADMIN`. **Événements** (§12) : exemple `donation.collected` conforme, MS1 retiré de `transfusion.reaction.reported`, `reasonCategory`, 10 files, attentes entre tentatives de 1 s puis 2 s. §7.2 : paramètres `damlink.*` réels. **Lancement et arrêt** (§8, nouveau §19.4, A9) : `java -jar` + Ctrl+C pour les services H2. A2 : `spring.profiles.default` et délais Eureka. A4, A8 : DTO de commande réels, `urgency` `URGENT` au lieu de `HIGH` |
+| 1.4 | 19/12/2026 | Lot B8 : §2.1 MS2 attribué à Nidhal ; §7.2 et §11.1 vérification de l'hôpital par MS5 activée ; §9 tri sur une propriété inconnue en 400 `VALIDATION_ERROR` ; démonstration finale détaillée dans `docs/DEMO-FINALE.md` (§19.3) |
 
 *Toute modification de ce guide passe par une PR relue par le chef d'équipe et annoncée à toute l'équipe.*

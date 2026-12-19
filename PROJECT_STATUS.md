@@ -1,6 +1,6 @@
 # PROJECT_STATUS — DamLink
 
-Mise à jour : 18/12/2026 (lot B7b). Cette page résume l'état final ; le suivi lot par lot, les décisions et les problèmes ouverts sont dans [docs/pilotage/ETAT-PROJET.md](docs/pilotage/ETAT-PROJET.md), qui fait foi.
+Mise à jour : 19/12/2026 (lot B8). Cette page résume l'état final ; le suivi lot par lot, les décisions et les problèmes ouverts sont dans [docs/pilotage/ETAT-PROJET.md](docs/pilotage/ETAT-PROJET.md), qui fait foi.
 
 ## Contenu du dépôt
 
@@ -19,11 +19,12 @@ Les 10 projets Maven se testent avec `.\mvnw.cmd clean test`, sans aucun autre c
 
 L'audit initial ([AUDIT-PHASE-A.md](docs/verification/audit/AUDIT-PHASE-A.md)) a été traité par les lots B1 à B7b ; correspondance problème par problème : [SYNTHESE-B.md](docs/verification/integration/SYNTHESE-B.md).
 
+Le scénario complet du guide §19.3 passe de bout en bout via la Gateway (lot B8) : [B8-scenario.txt](docs/verification/integration/B8-scenario.txt). Démonstration : [DEMO-FINALE.md](docs/DEMO-FINALE.md).
+
 ## Reste à faire
 
-- Lot B8 : scénario complet du guide §19.3, réinitialisation des bases de démonstration, activation de la vérification de l'hôpital par MS4.
 - Lots G1, C et G2 : branches Git, déplacement du dossier et publication.
-- Responsables de MS1, MS2, MS3 et MS5 : à attribuer.
+- Responsables de MS1, MS3 et MS5 : à attribuer (MS2 : Nidhal).
 
 ## Historique
 

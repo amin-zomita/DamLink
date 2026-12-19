@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -88,6 +89,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "Un ou plusieurs champs sont invalides", VALIDATION_ERROR);
         pd.setProperty("errors", List.of(Map.of("field", ex.getField(), "message", ex.getMessage())));
         return pd;
+    }
+
+    /** Filet : propriété de tri inconnue qui aurait échappé à SortPolicy, même 400 sur le champ sort. */
+    @ExceptionHandler(PropertyReferenceException.class)
+    ProblemDetail unknownSortProperty(PropertyReferenceException ex) {
+        return invalidRequest(new InvalidRequestException("sort", "tri non pris en charge : " + ex.getPropertyName()));
     }
 
     @ExceptionHandler(RemoteServiceUnavailableException.class)

@@ -6,6 +6,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -50,6 +51,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail integrity(DataIntegrityViolationException ex) {
         return problem(HttpStatus.CONFLICT, "Conflit de données",
                 "Une analyse existe déjà pour ce code de poche", "BAG_ALREADY_ANALYSED");
+    }
+
+    /** Tri sur une propriété hors liste blanche, contrôlé par le service avant la requête. */
+    @ExceptionHandler(InvalidSortException.class)
+    ResponseEntity<Object> invalidSort(InvalidSortException ex, WebRequest request) {
+        return invalidRequest(ex, List.of(fieldError("sort", ex.getMessage())), new HttpHeaders(), request);
+    }
+
+    /** Filet : propriété inconnue de Spring Data qui aurait échappé à la liste blanche. */
+    @ExceptionHandler(PropertyReferenceException.class)
+    ResponseEntity<Object> unknownProperty(PropertyReferenceException ex, WebRequest request) {
+        return invalidSort(new InvalidSortException(ex.getPropertyName()), request);
     }
 
     /** Bean Validation sur un @Valid @RequestBody : 400 avec la liste des champs invalides. */

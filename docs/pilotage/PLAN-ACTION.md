@@ -21,7 +21,7 @@
 | B6 | Sécurité et tests | M5, M7 | B1, B2 (pour ne pas réécrire deux fois) | validé |
 | B7a | Replis 4xx, codes d'erreur, actuator, `reasonCategory`, désactivation, mineurs du code | m1..m4, m6, m7, m11, m12 | B1 à B6 | validé |
 | B7b | Documentation, retrait de MS6, actuator Gateway et modèle, cosmétiques | M9, m7 (doc), m8..m10, c1..c4 | B7a | validé |
-| B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | à faire |
+| B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | validé |
 | G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | à faire |
 | C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | à faire |
 | G2 | Nettoyage Git | rapport G1 | C, approbation écrite d'Amin | à faire |
@@ -181,7 +181,7 @@ Bases de démo **propres** : nouvelles bases H2 dans `services/<svc>/data/` et b
 **Validation fonctionnelle** :
 - les 7 étapes sont OK sans appel direct à un port de service ;
 - 10 files avec 1 consommateur, DLQ vides ;
-- preuve : `docs/verification/integration/B8-scenario-19-3.txt`.
+- preuve : `docs/verification/integration/B8-scenario.txt`.
 
 ---
 

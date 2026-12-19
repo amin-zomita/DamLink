@@ -2,10 +2,10 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 19/12/2026, lot B7b validé
+- **Dernière mise à jour** : 19/12/2026, lot B8 validé
 - **Dossier de travail** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, dépôt git local (branche `develop`, sans remote)
 - **Référence** : `C:\Users\Amine\Desktop\DamLink`, lecture seule (dépôt GitHub `amin-zomita/DamLink`, `develop` à `ff674cb`)
-- **Dernier commit** : `docs: contrats, événements et guide finaux ; retrait de MS6 ; actuator gateway et modèle` (B7b, hash : `git log -1`) ; précédents `bb1ca38` (B7a), `d70b5b9` et `f2e97ee` (B6), `f2027e7` (B4)
+- **Dernier commit** : `feat(demo): scénario final validé, vérification des hôpitaux activée` (B8, hash : `git log -1`) ; précédents `f0ba1dc` (B7b), `bb1ca38` (B7a), `d70b5b9` et `f2e97ee` (B6), `f2027e7` (B4)
 
 ## Où on en est
 
@@ -14,12 +14,12 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | Indicateur | Valeur |
 |---|---|
 | Projets Maven | 10 (3 d'infrastructure, modèle, MS1, MS2, MS3, MS4, MS5, MS7) |
-| Tests | **814 verts**, 0 échec (Eureka 1, Config 2, Gateway 43, modèle 24, MS1 150, MS2 137, MS3 86, MS4 202, MS5 82, MS7 87) |
+| Tests | **921 verts**, 0 échec (Eureka 1, Config 2, Gateway 43, modèle 24, MS1 188, MS2 137, MS3 110, MS4 247, MS5 82, MS7 87) |
 | Exécution réelle | **8 applications UP** dans Eureka, health 200, 401 sans jeton partout |
 | Routage Gateway | **46 endpoints sur 46** joignables via la Gateway (B3) |
-| RabbitMQ | **10 files sur 10** avec leur consommateur : 8 à l'audit, plus les 2 de `donor-service` (B4) ; contrôle d'ensemble en B8 |
-| Scénario §19.3 | Étapes 1 (B1), 2 à 3 jusqu'à l'entrée en stock (B5 : prélèvement → analyse → qualification → unité `AVAILABLE`) et 5 (B2 : transfusion → `transfusion.recorded` → unité `TRANSFUSED`) **réparées** ; contrôle complet en B8 |
-| Écarts avec la référence | MS4 modifié en B2, B6 et B7a, MS7 en B7a (actuator, `donor2`), dans le périmètre des lots ; Keycloak et modèle identiques ; aucune régression de test |
+| RabbitMQ | **10 files sur 10** avec leur consommateur : 8 à l'audit, plus les 2 de `donor-service` (B4) ; 10 DLQ vides après le scénario (B8) |
+| Scénario §19.3 | **Complet, de bout en bout via la Gateway** (B8) : [B8-scenario.txt](../verification/integration/B8-scenario.txt) ; déroulé pour le jury : [DEMO-FINALE.md](../DEMO-FINALE.md) |
+| Écarts avec la référence | MS4 modifié en B2, B6, B7a et B8, MS7 en B7a (actuator, `donor2`), dans le périmètre des lots ; Keycloak et modèle identiques ; aucune régression de test |
 
 ## État des lots
 
@@ -34,8 +34,8 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | B5 | `collectedAt` MS3, `bagCode` (M6, M8) | **validé** | `8869996` | `docs/verification/integration/B5-*.txt` |
 | B6 | Sécurité et tests (M5, M7) | **validé** | `f2e97ee`, `d70b5b9` | `docs/verification/integration/B6-*.txt` |
 | B7a | Replis 4xx, codes d'erreur, actuator, `reasonCategory`, désactivation | **validé** | `bb1ca38` | `docs/verification/integration/B7a-*.txt` |
-| B7b | Documentation, retrait de MS6, actuator Gateway et modèle | **validé** | commit « docs: contrats, événements et guide finaux… » | `docs/verification/integration/B7b-*.txt`, `SYNTHESE-B.md` |
-| B8 | Scénario §19.3 complet et non-régression | à faire | — | — |
+| B7b | Documentation, retrait de MS6, actuator Gateway et modèle | **validé** | `f0ba1dc` | `docs/verification/integration/B7b-*.txt`, `SYNTHESE-B.md` |
+| B8 | Scénario §19.3 complet et non-régression | **validé** | commit « feat(demo): scénario final validé… » | `docs/verification/integration/B8-*.txt`, `docs/DEMO-FINALE.md` |
 | G1 | Analyse des branches Git (lecture seule) | à faire | — | — |
 | C | Déplacement vers `Desktop\DamLink-Platform` et publication `integration/v1` | à faire | — | — |
 | G2 | Nettoyage Git (après approbation écrite d'Amin) | à faire | — | — |
@@ -70,24 +70,23 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 18/12 | B7b : actuator de la Gateway et du modèle aligné sur les 6 services (`health` et `info` publics, le reste réservé à `ADMIN`) | Amin |
 | 18/12 | B7b : restes de MS6 retirés (dossier, config-repo, route Gateway, documentation) ; rôle `QUALITY_AGENT` et utilisateur `quality1` **conservés**, car l'endpoint de trace de MS5 les utilise ; Keycloak inchangé | Amin |
 | 18/12 | B7b : trois corrections ajoutées au lot : violation de contrainte en base dans MS2 et MS5 (409 ou 400 au lieu de 500), exemple Feign du modèle, ligne MS7 de `CLAUDE.md` | Amin |
+| 19/12 | Lot B7b (`f0ba1dc`) validé ; responsable de MS2 : Nidhal (reporté dans README, guide §2.1 et contrat) | Amin |
+| 19/12 | B8 : tri inconnu → 400 `VALIDATION_ERROR` sur `sort` ; MS1 : texte trop long → 400 ; vérification de l'hôpital par MS5 **activée** dans `config-repo` ; réinitialisation des bases de démo | Amin |
+| 19/12 | B8 : tri limité par une **liste blanche** (champs de la réponse), inscrite aux contrats de MS1, MS3 et MS4 ; l'option `ignorecase` est refusée dans MS1 et MS4 (elle donnait 500) | supervisor (contrat) |
 
 ## Décisions ouvertes
 
-1. Responsables fonctionnels de MS1, MS2, MS3, MS5 (« à attribuer » ; le contrat MS2 cite Nidhal, les autres documents non).
+1. Responsables fonctionnels de MS1, MS3 et MS5 : « à attribuer » dans tous les documents.
 
 ## Problèmes ouverts
 
 Constats du lot B7b encore ouverts (détail : [SYNTHESE-B.md](../verification/integration/SYNTHESE-B.md)) :
-- N3 : tri sur un champ inconnu (`?sort=foo`) dans MS1, MS3, MS4, probablement une 500 (déduit, non reproduit) ; à décider.
-- N4 : MS1 répond 409 `UNIQUE_CONSTRAINT_VIOLATION` pour un texte trop long, alors que MS2 et MS5 répondent 400 ; inscrit au contrat.
+- N3, N4 et N7 : **corrigés en B8**.
 - N5, N6 : commentaires et Javadoc périmés (MS3, MS4, MS7, modèle), sans effet.
 - La conception en ligne n'est pas mise à jour : écarts listés en tête de `conception-v2.md`.
 - Analyses de démo MS3 : `donationId` 1 à 4, comme les premiers dons réels de MS2 ; suivre une poche par son `bagCode` (`demo-data.md`).
 
-À traiter en B8 (bases de démo, après accord d'Amin) :
-- Réinitialiser ensemble MS2, MS3, MS4 et MS5 ; ensemble MS1 et `donor_locations` de MS7.
-- Données modifiées pendant les lots : MS5 patient 3 et transfusion 3 ; MS4 commande 2 et unité `DL-2026-900038` ; MS2 créneau 33 et rendez-vous 33 à 39 ; MS3 analyses 5, 33 et 34 ; MS1 donor1 et donneur 3 ajournés ; MS7 donneurs 2 et 3 non éligibles.
-- Activer `damlink.stock.hospital-verification.enabled` et corriger le commentaire périmé au-dessus (N7).
+Données de démo : remises à zéro en B8, puis **à chaque répétition** par `docs/demo/remise-a-zero.ps1` (sauvegarde hors du dépôt, dans `..\DamLink-sauvegardes\`, puis réinitialisation de MS1 à MS5 et MS7 ensemble). Première sauvegarde, avant B8 : `C:\Users\Amine\Downloads\DamLink-sauvegardes\B8-2026-12-19`.
 
 Limites connues :
 - Désactivation : pas de réactivation en v1, rendez-vous existants non annulés, pas de réinscription avec le même compte.
@@ -99,4 +98,4 @@ Limites connues :
 
 ## Prochaine étape
 
-**Lot B8** (scénario §19.3 complet et non-régression) ; la réinitialisation des bases de démo demande l'accord d'Amin. Ordre global : B8 → G1 → C → G2.
+**Lot G1** : analyse des branches Git de `Desktop\DamLink`, en lecture seule. Ordre global : G1 → C → G2.

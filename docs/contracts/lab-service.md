@@ -2,7 +2,7 @@
 
 > **Statut : validé**
 > Responsable : à attribuer (guide §2.1) · Port : 8083 · Base : H2 fichier `./data/lab-service` · Nom Eureka : `LAB-SERVICE`
-> Version : 1.3 — 2026-12-18
+> Version : 1.4 — 2026-12-19
 
 On code contre ce contrat ; toute modification passe par une ligne dans l'historique (§11) et est annoncée à MS1, MS2, MS4 et MS5.
 
@@ -145,6 +145,7 @@ Base : `http://localhost:8090` (via la Gateway). « rôle » désigne le refus d
 | `PATCH` | `/api/v1/analyses/{id}/decision` | `LAB_TECHNICIAN` | — | 200 `AnalysisResponse` | 400 `VALIDATION_ERROR`, `MALFORMED_JSON` ; 401 ; 403 rôle ; 404 `NOT_FOUND` ; 409 `ANALYSIS_ALREADY_DECIDED`, `RESULTS_MISSING`, `POSITIVE_RESULT`, `COLLECTED_AT_MISSING`, `MEDICAL_REASON_REQUIRED`, `CONCURRENT_UPDATE` |
 
 - `GET /analyses` accepte les paramètres facultatifs `status`, `page`, `size` (20 par défaut) et `sort` (`createdAt` croissant par défaut).
+- **Tri** : `sort=<propriété>[,asc|desc]`, répétable, sur ces propriétés seulement : `id`, `bagCode`, `donationId`, `donorId`, `declaredBloodGroup`, `confirmedBloodGroup`, `status`, `rejectionReason`, `rejectionCategory`, `collectedAt`, `reviewRequested`, `reviewReason`, `createdAt`, `decidedAt`. Toute autre propriété → 400 `VALIDATION_ERROR`, `errors` = `[{"field": "sort", ...}]`.
 - `POST /analyses` est une création manuelle : l'analyse est normalement créée par `donation.collected` (§7).
 - `PUT /analyses/{id}/results` saisit ou corrige les résultats tant que l'analyse n'est pas décidée ; toutes les valeurs sont remplacées.
 
@@ -250,3 +251,4 @@ Les versions antérieures à la 1.3 ont été numérotées rétroactivement.
 | 2026-12-14 | 1.1 | Amin | Lot B5 : `collectedAt` obligatoire et format de `bagCode` contrôlé à la création, `COLLECTED_AT_MISSING`, payload de `bag.qualified` aligné sur MS4 (`productType` et `expiryDate` ajoutés, `analysisId` et `donorId` retirés), paramètre `damlink.lab.red-cells-shelf-life-days` |
 | 2026-12-18 | 1.2 | Amin | Lot B7a : `reasonCategory` (`MEDICAL`, `TECHNICAL`) à la décision et dans `bag.rejected`, 409 `MEDICAL_REASON_REQUIRED`, `errors` en liste `{field, message}` |
 | 2026-12-18 | 1.3 | Amin | Lot B7b : structure du modèle de contrat, codes d'erreur de chaque endpoint, DTO manquants, résultats exigés aussi pour un rejet, `MEDICAL_REASON_REQUIRED` confirmé, dépendance au Config Server corrigée ; aucun changement de comportement |
+| 2026-12-19 | 1.4 | Amin | Lot B8 : tri limité aux propriétés listées, sinon 400 `VALIDATION_ERROR` sur `sort` (500 auparavant) |

@@ -6,10 +6,10 @@ Un service commun complète le parcours : Géo-urgence (recherche de donneurs pr
 Chaque service possède sa base, ses règles métier et son contrat ; ils communiquent par OpenFeign (synchrone) et RabbitMQ (asynchrone).
 Mini-projet AWD MT-41, équipe de 6 : Java 17, Spring Boot 3.5.6, Spring Cloud 2025.0.0, Keycloak 26.
 
-> **État du projet** (18/12/2026)
+> **État du projet** (19/12/2026)
 > - Les 6 microservices, l'infrastructure et le modèle de service sont présents : 10 projets Maven indépendants.
 > - Les 8 événements du catalogue sont produits et consommés (10 files RabbitMQ) ; MS1 publie `donor.*` et consomme `donation.collected` et `bag.rejected`.
-> - Le scénario complet de démonstration (guide §19.3) reste à dérouler d'un bout à l'autre (lot B8).
+> - Le scénario complet de démonstration (guide §19.3) passe de bout en bout (lot B8) : [docs/DEMO-FINALE.md](docs/DEMO-FINALE.md).
 > - Le **frontend Angular n'est pas développé** : `frontend/damlink-web` est un emplacement vide. L'API s'utilise avec Postman ou Swagger.
 > - MS6 `quality-service` a été retiré du périmètre le 09/12/2026 ; le numéro MS6 et le port 8086 ne sont pas réattribués.
 >
@@ -20,7 +20,7 @@ Mini-projet AWD MT-41, équipe de 6 : Java 17, Spring Boot 3.5.6, Spring Cloud 2
 | Service | MS | Port | Base | Nom Eureka | Responsable |
 |---|---|---|---|---|---|
 | [`donor-service`](services/donor-service/README.md) — Donneurs | MS1 | 8081 | H2 (fichier) | DONOR-SERVICE | à attribuer |
-| [`collection-service`](services/collection-service/README.md) — Collectes | MS2 | 8082 | H2 (fichier) | COLLECTION-SERVICE | à attribuer |
+| [`collection-service`](services/collection-service/README.md) — Collectes | MS2 | 8082 | H2 (fichier) | COLLECTION-SERVICE | Nidhal |
 | [`lab-service`](services/lab-service/README.md) — Laboratoire | MS3 | 8083 | H2 (fichier) | LAB-SERVICE | à attribuer |
 | [`stock-service`](services/stock-service/README.md) — Stock | MS4 | 8084 | MySQL `damlink_stock` | STOCK-SERVICE | Amin |
 | [`transfusion-service`](services/transfusion-service/README.md) — Transfusion | MS5 | 8085 | MySQL `damlink_transfusion` | TRANSFUSION-SERVICE | à attribuer |
@@ -91,7 +91,7 @@ Un service démarré est routable par la Gateway en quelques secondes (délais E
 ## Documentation
 
 **Règles et conception**
-- [Guide de développement](GUIDE-DEVELOPPEMENT.md) (v1.3) : conventions, structure, sécurité, Feign, RabbitMQ, tests, phases. **C'est la règle du projet.**
+- [Guide de développement](GUIDE-DEVELOPPEMENT.md) (v1.4) : conventions, structure, sécurité, Feign, RabbitMQ, tests, phases. **C'est la règle du projet.**
 - [Conception des microservices (v2)](docs/architecture/conception-v2.md) : fiches des services, événements, résilience.
 - [Architecture de l'infrastructure](docs/architecture/infrastructure.md) : schéma, ports, parcours d'une requête.
 - [Modèle de microservice](services/_template-service/README.md) : comment copier `_template-service`, checklist de la phase 1, profil de test.

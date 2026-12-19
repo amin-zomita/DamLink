@@ -1,6 +1,6 @@
 # MS2 · Collectes — collection-service
 
-Responsable : à attribuer · Port : 8082 · Base : H2 fichier `./data/collection-service` · Nom Eureka : COLLECTION-SERVICE
+Responsable : Nidhal · Port : 8082 · Base : H2 fichier `./data/collection-service` · Nom Eureka : COLLECTION-SERVICE
 
 Contrat (fait foi) : [docs/contracts/collection-service.md](../../docs/contracts/collection-service.md).
 

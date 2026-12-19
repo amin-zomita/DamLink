@@ -126,6 +126,7 @@ public class OrderService {
     @Transactional(readOnly = true)
     public Page<OrderResponse> search(OrderStatus status, Long hospitalId, BloodGroup bloodGroup, Urgency urgency,
                                       Pageable pageable) {
+        SortPolicy.check(pageable.getSort(), SortPolicy.ORDER_PROPERTIES);
         Long effectiveHospitalId = currentUser.hasRole(STOCK_MANAGER) ? hospitalId : currentUser.requireHospitalId();
         Page<HospitalOrder> page = orderRepository.search(status, effectiveHospitalId, bloodGroup, urgency, pageable);
         Map<Long, List<OrderLine>> lines = page.isEmpty() ? Map.of()

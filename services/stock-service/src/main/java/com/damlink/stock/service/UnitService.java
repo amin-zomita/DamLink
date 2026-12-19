@@ -73,6 +73,7 @@ public class UnitService {
     @Transactional(readOnly = true)
     public Page<UnitResponse> search(BloodGroup bloodGroup, UnitStatus status, ProductType productType, Long centerId,
                                      Pageable pageable) {
+        SortPolicy.check(pageable.getSort(), SortPolicy.UNIT_PROPERTIES);
         LocalDate today = stockClock.today();
         return unitRepository.search(bloodGroup, status, productType, centerId, pageable)
                 .map(unit -> UnitMapper.toResponse(unit, today));

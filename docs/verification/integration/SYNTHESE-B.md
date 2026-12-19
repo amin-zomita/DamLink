@@ -69,8 +69,8 @@ Trouvés en comparant le code et les contrats. N1 et N2 ont été corrigés dans
 |---|---|---|---|---|
 | N1 | MS2, MS5 | Aucun gestionnaire de `DataIntegrityViolationException` (présent dans MS1, MS3, MS4) : doublon simultané ou texte trop long en 500 | reproduit par test | **corrigé** : 409 `UNIQUE_CONSTRAINT_VIOLATION` ou 400 `VALIDATION_ERROR`, `DataIntegrityTest` dans les deux services ([B7b-tests.txt](B7b-tests.txt)) |
 | N2 | modèle | `ExampleRemoteClient.java` (exemple commenté) transformait un 400 ou un 409 de l'appelé en 503 et parlait de 5 appels synchrones au lieu de 3 | lecture du code | **corrigé** : 4xx relayés, 3 appels |
-| N3 | MS1, MS3, MS4 | Tri sur un champ inconnu (`?sort=foo`) : probablement une 500 | lecture du code, non reproduit | à décider |
-| N4 | MS1 | Un texte de plus de 255 caractères donne 409 `UNIQUE_CONSTRAINT_VIOLATION`, code trompeur | lecture du code, non reproduit | limite inscrite au contrat |
+| N3 | MS1, MS3, MS4 | Tri sur un champ inconnu (`?sort=foo`) : probablement une 500 | lecture du code, non reproduit | **corrigé en B8** (reproduit, puis 400) |
+| N4 | MS1 | Un texte de plus de 255 caractères donne 409 `UNIQUE_CONSTRAINT_VIOLATION`, code trompeur | lecture du code, non reproduit | **corrigé en B8** (400) |
 | N5 | MS3, MS4, MS7 | Javadoc périmées (« à confirmer », « proposé ») sur des payloads validés | lecture du code | cosmétique |
 | N6 | modèle | Commentaire de `application.properties` : conseille encore « Stop (IntelliJ) » pour un service H2, contraire au guide §19.4 (Ctrl+C) | lecture | cosmétique |
-| N7 | MS4 | Commentaire de `config-repo/stock-service.properties` : « tant que transfusion-service n'existe pas », périmé | lecture | à corriger en B8 avec l'activation de l'interrupteur |
+| N7 | MS4 | Commentaire de `config-repo/stock-service.properties` : « tant que transfusion-service n'existe pas », périmé | lecture | **corrigé en B8** |

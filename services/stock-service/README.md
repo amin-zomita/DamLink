@@ -47,8 +47,8 @@ Enveloppe commune (`messaging/event/EventEnvelope`), exchange topic `damlink.eve
 
 ## Appels synchrones et repli
 `transfusion-service` `GET /api/v1/hospitals/{id}` à la création d'une commande (contrat §8), hors transaction : `HospitalVerifier` → `TransfusionClient` (Feign, jeton relayé, circuit breaker). L'appel dépend de l'interrupteur `damlink.stock.hospital-verification.enabled` :
-- `false` (valeur actuelle, activation prévue au lot B8) : aucun appel, commande acceptée avec un WARN ;
-- `true` : la commande dépend de la réponse de MS5.
+- `true` (valeur de `config-repo` depuis le lot B8) : la commande dépend de la réponse de MS5 ;
+- `false` (valeur par défaut du code, sans Config Server) : aucun appel, commande acceptée avec un WARN.
 
 | Réponse de MS5 | Résultat |
 |---|---|
@@ -61,7 +61,7 @@ Enveloppe commune (`messaging/event/EventEnvelope`), exchange topic `damlink.eve
 
 ## Paramètres (Config Server)
 `config-repo/stock-service.properties`, lus par `config/StockProperties` (`@ConfigurationProperties("damlink.stock")`, `@Validated`, valeurs par défaut du contrat si le Config Server est absent) :
-`critical-threshold.<GROUPE>`, `expiry-check-cron` (`0 0 * * * *`), `default-center-id` (1), `shelf-life-days.<TYPE>` (42 / 365 / 5), `hospital-verification.enabled` (false).
+`critical-threshold.<GROUPE>`, `expiry-check-cron` (`0 0 * * * *`), `default-center-id` (1), `shelf-life-days.<TYPE>` (42 / 365 / 5), `hospital-verification.enabled` (`true` dans `config-repo`, `false` par défaut dans le code).
 `damlink.stock.scheduling.enabled` (défaut `true`) active la tâche de péremption ; `false` dans le profil de test.
 
 ## Règles métier et tests associés

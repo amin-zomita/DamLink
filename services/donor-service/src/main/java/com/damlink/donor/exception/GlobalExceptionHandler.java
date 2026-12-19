@@ -3,6 +3,7 @@ package com.damlink.donor.exception;
 import java.util.List;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -46,6 +47,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ForbiddenOperationException.class)
     ProblemDetail handleForbidden(ForbiddenOperationException ex) {
         return problem(HttpStatus.FORBIDDEN, "Accès refusé", ex.getMessage(), ex.getCode());
+    }
+
+    /** Tri non autorisé (propriété ou option ignorecase) ; PropertyReferenceException : filet si un tri échappait au contrôle. */
+    @ExceptionHandler({InvalidSortException.class, PropertyReferenceException.class})
+    ResponseEntity<Object> handleInvalidSort(Exception ex, WebRequest request) {
+        return invalidRequest(ex, List.of(fieldError("sort", "propriété ou option de tri non autorisée")),
+                new HttpHeaders(), request);
     }
 
     /** Bean Validation sur un @Valid @RequestBody : 400 avec la liste des champs invalides. */

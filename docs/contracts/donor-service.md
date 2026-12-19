@@ -1,8 +1,8 @@
 # Contrat — donor-service (MS1 · Donneurs)
 
 > **Statut : validé**
-> Responsable : à confirmer (guide §2.1) · Port : 8081 · Base : H2 fichier `./data/donor-service` · Nom Eureka : `DONOR-SERVICE`
-> Version : 1.5 — 2026-12-18
+> Responsable : à attribuer (guide §2.1) · Port : 8081 · Base : H2 fichier `./data/donor-service` · Nom Eureka : `DONOR-SERVICE`
+> Version : 1.6 — 2026-12-19
 
 On code contre ce contrat ; toute modification passe par une ligne dans l'historique (§11) et est annoncée à MS2, MS3 et MS7.
 
@@ -17,7 +17,6 @@ Limites v1 :
 
 - Après une réaction transfusionnelle, l'ajournement est saisi à la main par un agent (`POST /donors/{id}/deferrals`).
 - Pas de réactivation d'un donneur désactivé (§2.3).
-- Aucune longueur maximale n'est contrôlée à l'entrée : un texte de plus de 255 caractères (nom, ville, motif d'ajournement…) donne 409 `UNIQUE_CONSTRAINT_VIOLATION`, avec un libellé trompeur (« contrainte d'unicité »).
 
 ## 2. Entités
 
@@ -101,8 +100,8 @@ Login modifié dans Keycloak : si le donneur est retrouvé par `sub` avec un `pr
 ### `CreateDonorRequest` (`POST /donors`, `PUT /donors/me`, `PUT /donors/{id}`)
 
 ```java
-public record CreateDonorRequest(@NotBlank String fullName, @NotBlank @Email String email, @NotBlank String cin,
-        @NotNull BloodGroup bloodGroup, @NotBlank String city,
+public record CreateDonorRequest(@NotBlank @Size(max = 255) String fullName, @NotBlank @Size(max = 255) @Email String email, @NotBlank @Size(max = 255) String cin,
+        @NotNull BloodGroup bloodGroup, @NotBlank @Size(max = 255) String city,
         @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
         @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude) {}
 ```
@@ -141,7 +140,7 @@ public record EligibilityResponse(Long donorId, boolean eligible, String reason,
 ### `CreateDeferralRequest`
 
 ```java
-public record CreateDeferralRequest(@NotBlank String reason, LocalDate startDate, LocalDate endDate,
+public record CreateDeferralRequest(@NotBlank @Size(max = 255) String reason, LocalDate startDate, LocalDate endDate,
         boolean permanent) {}
 ```
 
@@ -190,6 +189,7 @@ Base : `http://localhost:8090` (via la Gateway). « rôle » désigne le refus d
 | `DELETE` | `/api/v1/donors/{id}` | `DONOR`, `COLLECTION_AGENT`, `ADMIN` | un `DONOR` : lui-même seulement | 204 (désactivation, §2.3) | 400 `VALIDATION_ERROR` ; 401 ; 403 rôle ; 403 `DONOR_NOT_OWNED` ; 404 `DONOR_NOT_FOUND` ; 409 `DONOR_IDENTITY_MISMATCH` |
 
 - `GET /donors` accepte les paramètres facultatifs `bloodGroup`, `city` (égalité, sans tenir compte de la casse), `page`, `size` (20 par défaut) et `sort`.
+- **Tri** : `sort=<propriété>[,asc|desc]`, répétable, sur ces propriétés seulement : `id`, `fullName`, `email`, `cin`, `bloodGroup`, `city`, `latitude`, `longitude`, `lastDonationDate`, `nextEligibleDate`, `status`. Toute autre propriété, ou l'option `ignorecase` → 400 `VALIDATION_ERROR`, `errors` = `[{"field": "sort", ...}]`.
 - Propriété : l'existence du donneur est vérifiée **avant** la propriété (404 avant 403). Un compte `DONOR` sans profil reçoit 403 `DONOR_NOT_OWNED` sur l'identifiant d'un donneur existant.
 - `GET /donors/me/eligibility` est l'endpoint appelé par MS2 (Feign, jeton relayé) à la prise de rendez-vous ; MS2 enregistre le `donorId` renvoyé.
 
@@ -197,7 +197,7 @@ Base : `http://localhost:8090` (via la Gateway). « rôle » désigne le refus d
 
 Format Problem Details (guide §9) avec un `code` stable, sauf mention contraire.
 
-- **400** `VALIDATION_ERROR` : champ ou paramètre invalide, y compris un `{id}` non numérique ou un paramètre mal typé ; `errors` = liste de `{field, message}`.
+- **400** `VALIDATION_ERROR` : champ ou paramètre invalide, y compris un `{id}` non numérique, un paramètre mal typé, un tri inconnu ou un texte de plus de 255 caractères (nom, e-mail, CIN, ville, motif d'ajournement) ; `errors` = liste de `{field, message}`.
 - **400** `MALFORMED_JSON` : corps absent, JSON illisible ou valeur d'énumération inconnue.
 - **401** (jeton absent ou invalide) et **403** de rôle : **sans corps**.
 - **403** de propriété : Problem Details avec `code`.
@@ -211,7 +211,7 @@ Format Problem Details (guide §9) avec un `code` stable, sauf mention contraire
 | Compte (`sub` ou `preferred_username`) déjà inscrit | 409 | `DONOR_ALREADY_REGISTERED` |
 | CIN déjà utilisé | 409 | `CIN_ALREADY_EXISTS` |
 | E-mail déjà utilisé | 409 | `EMAIL_ALREADY_EXISTS` |
-| Contrainte de base violée : deux écritures simultanées sur la même valeur unique, ou texte trop long (§1) | 409 | `UNIQUE_CONSTRAINT_VIOLATION` |
+| Contrainte de base violée : deux écritures simultanées sur la même valeur unique | 409 | `UNIQUE_CONSTRAINT_VIOLATION` |
 | Compte Keycloak différent de celui rattaché au profil (§2.1) | 409 | `DONOR_IDENTITY_MISMATCH` |
 | Donneur inexistant, ou aucun profil pour le compte | 404 | `DONOR_NOT_FOUND` |
 | Un `DONOR` agit sur le profil d'un autre | 403 | `DONOR_NOT_OWNED` |
@@ -293,3 +293,4 @@ Les versions antérieures à la 1.5 ont été numérotées rétroactivement.
 | 2026-12-14 | 1.3 | Amin | Lot B4 : `PUT /donors/me`, bornes de position, mise à jour de `keycloakUsername`, règle de `nextEligibleDate`, événements produits et consommés, paramètre `damlink.donor.rejected-bag-deferral-days` |
 | 2026-12-18 | 1.4 | Amin | Lot B7a : `DELETE` devient une désactivation (`INACTIVE`), `reasonCategory` de `bag.rejected`, paramètre renommé `damlink.donor.rejection-deferral-days`, erreurs 400 |
 | 2026-12-18 | 1.5 | Amin | Lot B7b : structure du modèle de contrat, codes d'erreur de chaque endpoint, DTO d'ajournement, priorité des `reason`, forme de la page, paramètres `eligibility-refresh.*`, limites connues ; aucun changement de comportement. Renvois présents dans le code : ancien §4.1 → §6, §4.2 → §7, §5 → §9 ; §2.1 à §2.3 inchangés |
+| 2026-12-19 | 1.6 | Amin | Lot B8 : texte de plus de 255 caractères → 400 `VALIDATION_ERROR` (et non 409) ; tri limité aux propriétés listées, sinon 400 sur `sort` (500 auparavant) |

@@ -2,7 +2,7 @@
 
 > **Statut : validé**
 > Responsable : Amin · Port : 8084 · Base : MySQL `damlink_stock` · Nom Eureka : `stock-service`
-> Version : 1.1 — 2026-12-18
+> Version : 1.2 — 2026-12-19
 
 On code contre ce contrat ; toute modification passe par une ligne dans l'historique (§11) et est annoncée à MS3, MS5 et MS7.
 La quarantaine se fait uniquement par `PATCH /units/{code}/status`.
@@ -295,6 +295,8 @@ Erreurs d'accès :
 
 Toutes les autres erreurs sont au format Problem Details (guide §9). Un paramètre de requête ou de chemin mal typé (`status=INCONNU`, `/orders/abc`) donne 400 `VALIDATION_ERROR`.
 
+**Tri** : `sort=<propriété>[,asc|desc]`, répétable, sur ces propriétés seulement : unités : `id`, `code`, `donationId`, `bloodGroup`, `productType`, `collectedAt`, `qualifiedAt`, `expiryDate`, `status`, `deliveredToHospitalId`, `updatedAt` ; commandes : `id`, `hospitalId`, `centerId`, `bloodGroup`, `productType`, `quantity`, `urgency`, `status`, `statusReason`, `note`, `createdAt`, `reservedAt`, `deliveredAt`, `updatedAt`. Toute autre propriété, ou l'option `ignorecase` → 400 `VALIDATION_ERROR`, `errors` = `[{"field": "sort", ...}]`.
+
 **Actuator** : `/actuator/health` et `/actuator/info` publics ; tout autre endpoint exposé (`metrics`) exige le rôle `ADMIN`.
 
 Choix :
@@ -419,7 +421,7 @@ Payload de `transfusion.recorded` :
 - Appel fait **avant** toute transaction (on ne garde pas une connexion MySQL ouverte pendant un appel réseau).
 - DTO local `client/dto/HospitalDto(Long id, String name, boolean active)`.
 - 404 → 409 `HOSPITAL_NOT_FOUND` ; `active=false` → 409 `HOSPITAL_INACTIVE` ; 401/403 → relayés (`REMOTE_ACCESS_DENIED`) ; 400, 409 et autres 4xx → statut et `code` de MS5 relayés (`REMOTE_REQUEST_REJECTED` sans `code`), jamais 503 ; 5xx, timeout (2 s / 3 s), circuit ouvert → 503 `REMOTE_UNAVAILABLE`.
-- **Interrupteur** `damlink.stock.hospital-verification.enabled` : l'appel est implémenté et prouvé avec la valeur `true` (lot B2, [B2-transfusion-stock.txt](../verification/integration/B2-transfusion-stock.txt), étapes d0 à d3). La valeur est encore `false` dans `config-repo` : la commande est acceptée sans vérification et un WARN est journalisé. **À faire** : activation prévue au lot B8.
+- **Interrupteur** `damlink.stock.hospital-verification.enabled` : l'appel est implémenté et prouvé avec la valeur `true` (lot B2, [B2-transfusion-stock.txt](../verification/integration/B2-transfusion-stock.txt), étapes d0 à d3). **Activé (`true`) dans `config-repo` depuis le lot B8** (19/12/2026). À `false`, ou sans Config Server (valeur par défaut du code : `false`), la commande est acceptée sans vérification et un WARN est journalisé.
 
 ## 9. Paramètres Config Server
 
@@ -433,7 +435,7 @@ Fichier `config-repo/stock-service.properties`, lus avec `@ConfigurationProperti
 | `damlink.stock.shelf-life-days.RED_CELLS` | `42` | conservation par défaut, en jours |
 | `damlink.stock.shelf-life-days.PLASMA` | `365` | idem |
 | `damlink.stock.shelf-life-days.PLATELETS` | `5` | idem |
-| `damlink.stock.hospital-verification.enabled` | `false` | appel MS5 actif ou non (§8) |
+| `damlink.stock.hospital-verification.enabled` | `true` dans `config-repo` (`false` dans le code, sans Config Server) | appel MS5 actif ou non (§8) |
 
 ## 10. Données de démonstration
 
@@ -472,3 +474,4 @@ Les péremptions des unités O_NEG sont échelonnées (J+5 à J+40) pour rendre 
 | 2026-12-17 | 1.0 | Amin | lot B6 (`f2e97ee`, `d70b5b9`) : `HOSPITAL_NOT_FOUND` et `HOSPITAL_INACTIVE` regroupés dans `ErrorCodes`, 4xx de MS5 ignorés par le circuit ; aucun changement de comportement de l'API |
 | 2026-12-18 | 1.0 | Amin | lot B7a (`bb1ca38`) : 4xx de MS5 relayés (`REMOTE_REQUEST_REJECTED` sans `code`), jamais 503 ; Actuator réservé à `ADMIN` sauf `health` et `info` |
 | 2026-12-18 | 1.1 | Amin | lot B7b : contrat validé et aligné sur le code : tableau des endpoints (chemins complets, 400 et 401 ajoutés), 401 et 403 de rôle sans corps, STOCK_MANAGER vers `CANCELLED` en 409, codes `INTERNAL_ERROR`, `CENTER_INACTIVE` et `HOSPITAL_MISMATCH`, attentes entre tentatives (1 s puis 2 s), payloads consommés validés, Actuator |
+| 2026-12-19 | 1.2 | Amin | lot B8 : vérification de l'hôpital auprès de MS5 activée (`hospital-verification.enabled=true`) ; tri limité aux propriétés listées, sinon 400 `VALIDATION_ERROR` sur `sort` (500 auparavant) |

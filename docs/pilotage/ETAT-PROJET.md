@@ -2,12 +2,14 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 19/12/2026, lot B8 validé
+- **Dernière mise à jour** : 19/12/2026, lot G1 (analyse des branches) ; partie technique terminée
 - **Dossier de travail** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, dépôt git local (branche `develop`, sans remote)
 - **Référence** : `C:\Users\Amine\Desktop\DamLink`, lecture seule (dépôt GitHub `amin-zomita/DamLink`, `develop` à `ff674cb`)
-- **Dernier commit** : `feat(demo): scénario final validé, vérification des hôpitaux activée` (B8, hash : `git log -1`) ; précédents `f0ba1dc` (B7b), `bb1ca38` (B7a), `d70b5b9` et `f2e97ee` (B6), `f2027e7` (B4)
+- **Dernier commit** : `docs(git): analyse des branches (G1)` (hash : `git log -1`) ; précédents `d7c7b41` (B8), `f0ba1dc` (B7b), `bb1ca38` (B7a), `d70b5b9` et `f2e97ee` (B6), `f2027e7` (B4)
 
 ## Où on en est
+
+**Partie technique terminée** : lots A à B8 validés, 921 tests verts, scénario final OK. Restent la publication (C) et le nettoyage Git (G2).
 
 L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AUDIT-PHASE-A.md).
 
@@ -35,8 +37,8 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | B6 | Sécurité et tests (M5, M7) | **validé** | `f2e97ee`, `d70b5b9` | `docs/verification/integration/B6-*.txt` |
 | B7a | Replis 4xx, codes d'erreur, actuator, `reasonCategory`, désactivation | **validé** | `bb1ca38` | `docs/verification/integration/B7a-*.txt` |
 | B7b | Documentation, retrait de MS6, actuator Gateway et modèle | **validé** | `f0ba1dc` | `docs/verification/integration/B7b-*.txt`, `SYNTHESE-B.md` |
-| B8 | Scénario §19.3 complet et non-régression | **validé** | commit « feat(demo): scénario final validé… » | `docs/verification/integration/B8-*.txt`, `docs/DEMO-FINALE.md` |
-| G1 | Analyse des branches Git (lecture seule) | à faire | — | — |
+| B8 | Scénario §19.3 complet et non-régression | **validé** | `d7c7b41` | `docs/verification/integration/B8-*.txt`, `docs/DEMO-FINALE.md` |
+| G1 | Analyse des branches Git (lecture seule) | **validé** | commit « docs(git): analyse des branches (G1) » | `docs/verification/git/RAPPORT-BRANCHES.md` |
 | C | Déplacement vers `Desktop\DamLink-Platform` et publication `integration/v1` | à faire | — | — |
 | G2 | Nettoyage Git (après approbation écrite d'Amin) | à faire | — | — |
 
@@ -73,10 +75,14 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 19/12 | Lot B7b (`f0ba1dc`) validé ; responsable de MS2 : Nidhal (reporté dans README, guide §2.1 et contrat) | Amin |
 | 19/12 | B8 : tri inconnu → 400 `VALIDATION_ERROR` sur `sort` ; MS1 : texte trop long → 400 ; vérification de l'hôpital par MS5 **activée** dans `config-repo` ; réinitialisation des bases de démo | Amin |
 | 19/12 | B8 : tri limité par une **liste blanche** (champs de la réponse), inscrite aux contrats de MS1, MS3 et MS4 ; l'option `ignorecase` est refusée dans MS1 et MS4 (elle donnait 500) | supervisor (contrat) |
+| 19/12 | Lot B8 (`d7c7b41`) validé | Amin |
 
 ## Décisions ouvertes
 
-1. Responsables fonctionnels de MS1, MS3 et MS5 : « à attribuer » dans tous les documents.
+1. Responsables fonctionnels de MS1, MS3 et MS5 : « à attribuer » dans tous les documents, **en attente d'Amin**.
+2. G2 : approbation écrite de la liste de branches ([RAPPORT-BRANCHES.md](../verification/git/RAPPORT-BRANCHES.md) §7).
+3. Lot C : citer les auteurs de MS1, MS2, MS3 et MS5 dans le commit d'intégration (`Co-authored-by`) ? Recommandé.
+4. MS2 : `CollectionSite.type` et `Donation.collectedBy`, proposés par Nidhal dans `feature/ms2-contrat` et jamais codés : abandon à confirmer (non bloquant).
 
 ## Problèmes ouverts
 
@@ -98,4 +104,12 @@ Limites connues :
 
 ## Prochaine étape
 
-**Lot G1** : analyse des branches Git de `Desktop\DamLink`, en lecture seule. Ordre global : G1 → C → G2.
+**Lot C** : déplacement vers `Desktop\DamLink-Platform`, puis publication par `integration/v1`. Ordre global : C → G2.
+
+Rappels pour C :
+- copier `keycloak\secrets.local.txt` depuis `Desktop\DamLink` (fichier ignoré par Git) ;
+- supprimer dans `integration/v1` les 6 fichiers présents seulement dans `develop` (rapport G1 §4) ;
+- ne pas fusionner les PR 2, 4, 13 et 14 ;
+- remettre la démo à zéro le jour de la présentation (`docs/demo/remise-a-zero.ps1`).
+
+G2 seulement après C : sur GitHub, le code de MS1, MS2, MS3 et MS5 n'existe aujourd'hui que dans les branches à supprimer.

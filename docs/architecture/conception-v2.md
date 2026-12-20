@@ -263,7 +263,7 @@ Chaque microservice passe les quatre critères d'une capacité métier autonome 
 
 ## 9. Points à décider par l'équipe
 
-- Attribuer chaque microservice à un responsable (validé le 08/12 : Amin, chef d'équipe, prend MS4 Stock et coordonne l'infrastructure ; les autres services restent à attribuer)
+- Attribuer chaque microservice à un responsable (validé le 08/12 : Amin, chef d'équipe, prend MS4 Stock et coordonne l'infrastructure ; MS1 : Ismail Hajali, MS2 : Nidhal Gouader, MS3 : Mohamed Nasri, MS5 : Anis Bouattay, confirmé le 20/12)
 - Désigner un coordinateur pour le service commun MS7 et pour l'infrastructure partagée (Gateway, Eureka, Config Server, Keycloak, RabbitMQ)
 - Décider de Docker : la stack prévoit Docker Compose, mais Docker n'est pas installé sur tous les postes ; développement en local d'abord, Docker Compose pour la démonstration finale
 - Mettre à jour les livrables après validation : présentation, schéma d'architecture et version en ligne de ce document

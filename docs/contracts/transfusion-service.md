@@ -1,7 +1,7 @@
 # Contrat — transfusion-service (MS5 · Transfusion)
 
 > **Statut : validé**
-> Responsable : à attribuer (guide §2.1) · Port : 8085 · Base : MySQL `damlink_transfusion` · Nom Eureka : `TRANSFUSION-SERVICE`
+> Responsable : Anis Bouattay · Port : 8085 · Base : MySQL `damlink_transfusion` · Nom Eureka : `TRANSFUSION-SERVICE`
 > Version : 1.4 — 2026-12-18
 
 On code contre ce contrat ; toute modification passe par une ligne dans l'historique (§11) et est annoncée à MS3 et MS4.

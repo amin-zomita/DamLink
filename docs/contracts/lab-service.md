@@ -1,7 +1,7 @@
 # Contrat — lab-service (MS3 · Laboratoire)
 
 > **Statut : validé**
-> Responsable : à attribuer (guide §2.1) · Port : 8083 · Base : H2 fichier `./data/lab-service` · Nom Eureka : `LAB-SERVICE`
+> Responsable : Mohamed Nasri · Port : 8083 · Base : H2 fichier `./data/lab-service` · Nom Eureka : `LAB-SERVICE`
 > Version : 1.4 — 2026-12-19
 
 On code contre ce contrat ; toute modification passe par une ligne dans l'historique (§11) et est annoncée à MS1, MS2, MS4 et MS5.

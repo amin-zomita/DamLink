@@ -1,7 +1,7 @@
 # Contrat — collection-service (MS2 · Collectes)
 
 > **Statut : validé**
-> Responsable : Nidhal · Port : 8082 · Base : H2 fichier `./data/collection-service` · Nom Eureka : `COLLECTION-SERVICE`
+> Responsable : Nidhal Gouader · Port : 8082 · Base : H2 fichier `./data/collection-service` · Nom Eureka : `COLLECTION-SERVICE`
 > Version : 1.6 — 2026-12-18
 
 On code contre ce contrat ; toute modification passe par une ligne dans l'historique (§11) et est annoncée à MS1 et MS3.

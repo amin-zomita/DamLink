@@ -1,6 +1,6 @@
 # MS1 · Donneurs — donor-service
 
-Responsable : à attribuer · Port : 8081 · Base : H2 fichier `./data/donor-service` · Nom Eureka : DONOR-SERVICE
+Responsable : Ismail Hajali · Port : 8081 · Base : H2 fichier `./data/donor-service` · Nom Eureka : DONOR-SERVICE
 
 Contrat (fait foi) : [docs/contracts/donor-service.md](../../docs/contracts/donor-service.md).
 

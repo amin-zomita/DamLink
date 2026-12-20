@@ -23,8 +23,7 @@ Le scénario complet du guide §19.3 passe de bout en bout via la Gateway (lot B
 
 ## Reste à faire
 
-- Lots G1, C et G2 : branches Git, déplacement du dossier et publication.
-- Responsables de MS1, MS3 et MS5 : à attribuer (MS2 : Nidhal).
+- Lot C (en cours) : fusion de `integration/v1` sur GitHub, tag `v1.0`, nouveau dossier ; puis lot G2 : nettoyage des branches.
 
 ## Historique
 

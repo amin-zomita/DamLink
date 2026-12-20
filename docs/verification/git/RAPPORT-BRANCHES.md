@@ -3,6 +3,8 @@
 > Analyse du 19/12/2026, en lecture seule, de `C:\Users\Amine\Desktop\DamLink` (remote `amin-zomita/DamLink`). Seule commande d'écriture lancée dans ce dépôt : `git fetch --all --prune` (références distantes). Aucun checkout, commit, push ni suppression.
 > Version intégrée comparée : `Downloads\DamLink-integrated-MS1`, commit `d7c7b41` (B8).
 
+> **Mise à jour du 20/12 (lot C)** : les 5 branches des coéquipiers (`feature/ms1-donor-service`, `feature/ms2-contrat`, `feature/ms2-collection-service`, `feature/ms5-transfusion-service`, `laboratoire`) sont **fusionnées** dans `integration/v1` par le commit `c288564` (`-s ours` : historique et auteurs repris, contenu inchangé). Elles restent **archivées par un tag avant suppression** (§6). Condition pour G2 : les PR du lot C sont fusionnées avec un commit de fusion ; à contrôler par `git branch -r --merged origin/develop`. Les autres sections décrivent l'état du 19/12.
+
 ## 1. À INTÉGRER : aucune branche
 
 **Aucun code de coéquipier n'existe seulement dans une branche.** Chaque branche non fusionnée a été reprise, puis corrigée, dans la version intégrée.
@@ -37,11 +39,11 @@ Retard et avance en nombre de commits. « L » = branche locale, « D » = dista
 | `feature/ms7-contrat` (distante) | D | `b6f7d43` fusion de develop | amin-zomita, 09/12 | 9 / 0 | 0 / 13 | 8, fusionnée | **SUPPRIMABLE** |
 | `feature/ms7-service` | L D | `0323ebc` proximité et consommateurs | amin-zomita, 10/12 | 7 / 0 | 0 / 15 | 10, fusionnée | **SUPPRIMABLE** |
 | `feature/ms7-securite-docs` | L D, worktree | `a258718` sécurité et preuves | amin-zomita, 10/12 | 3 / 0 | 0 / 19 | 12, fusionnée | **SUPPRIMABLE** (après retrait du worktree) |
-| `feature/ms1-donor-service` | D | `b27e9e3` ajout du donor service | ismailhajali944, 11/12 | 0 / 1 | 0 / 23 | **14, ouverte** | **À ARCHIVER PUIS SUPPRIMER** |
-| `feature/ms2-contrat` | D | `8498afb` fusion de develop | amin, 10/12 (contenu : Nidhal Gouader) | 0 / 2 | 0 / 24 | **4, ouverte** | **À ARCHIVER PUIS SUPPRIMER** |
-| `feature/ms2-collection-service` | D | `5c3fdc6` fusion de develop | Nidhal Gouader, 09/12 | 13 / 9 | 0 / 18 | **2 et 13, ouvertes** | **À ARCHIVER PUIS SUPPRIMER** |
-| `feature/ms5-transfusion-service` | D | `1c0fee5` alignement MS5 | AnisAbouattay, 09/12 | 18 / 3 | 0 / 7 | aucune | **À ARCHIVER PUIS SUPPRIMER** |
-| `laboratoire` (MS3) | D | `7007b58` mise à jour du projet | ahmedyassin00009-creator, 09/12 | 23 / 1 | 1 / 1 | aucune | **À ARCHIVER PUIS SUPPRIMER** |
+| `feature/ms1-donor-service` | D | `b27e9e3` ajout du donor service | ismailhajali944, 11/12 | 0 / 1 | 0 / 23 | **14, ouverte** | **FUSIONNÉE (lot C), À ARCHIVER PUIS SUPPRIMER** |
+| `feature/ms2-contrat` | D | `8498afb` fusion de develop | amin, 10/12 (contenu : Nidhal Gouader) | 0 / 2 | 0 / 24 | **4, ouverte** | **FUSIONNÉE (lot C), À ARCHIVER PUIS SUPPRIMER** |
+| `feature/ms2-collection-service` | D | `5c3fdc6` fusion de develop | Nidhal Gouader, 09/12 | 13 / 9 | 0 / 18 | **2 et 13, ouvertes** | **FUSIONNÉE (lot C), À ARCHIVER PUIS SUPPRIMER** |
+| `feature/ms5-transfusion-service` | D | `1c0fee5` alignement MS5 | AnisAbouattay, 09/12 | 18 / 3 | 0 / 7 | aucune | **FUSIONNÉE (lot C), À ARCHIVER PUIS SUPPRIMER** |
+| `laboratoire` (MS3) | D | `7007b58` mise à jour du projet | ahmedyassin00009-creator, 09/12 | 23 / 1 | 1 / 1 | aucune | **FUSIONNÉE (lot C), À ARCHIVER PUIS SUPPRIMER** |
 
 - `origin/feature/infra-core` (PR 1, `ed05846`) et `origin/feature/infra-keycloak` étaient déjà supprimées sur GitHub ; le `fetch --prune` a retiré leurs références. Leurs commits sont dans `develop`.
 - **Tags** : `infra-v1` seulement (annoté, vers `5e71f87`, ancêtre de `develop`). **Remise (stash)** : aucune.
@@ -70,7 +72,7 @@ Fichiers au contenu différent :
 | `ms5-transfusion-service` | contrat, événement `transfusion.recorded`, configuration | contrat v1.4 avec les 7 endpoints ; écart `patientId` au §1. `FeignJwtConfig`, `StockUnitResponse` et `StockClientGateway` remplacés en B2 |
 | `laboratoire` | README, configuration locale, `/actuator/**` public | README enrichi, configuration dans `config-repo`, actuator réservé à `ADMIN` |
 
-- `laboratoire` est **orpheline** (aucun ancêtre commun, dossier `lab-service/` à la racine) : ne jamais la fusionner.
+- `laboratoire` est **orpheline** (aucun ancêtre commun, dossier `lab-service/` à la racine) : ne jamais fusionner son contenu (lot C : fusion `-s ours`, historique seulement).
 - Les versions intermédiaires des branches (fichiers changés puis remplacés) ont aussi été contrôlées : rien à récupérer.
 - Secrets : recherche par motifs dans les fichiers des branches non fusionnées, aucun secret réel. Seulement des valeurs de développement par défaut (RabbitMQ) et un mot de passe MySQL vide.
 
@@ -258,7 +260,7 @@ git branch -a
 
 **SUPPRIMABLE (9 locales, 8 distantes)** : `feature/infra-keycloak` (locale seulement), `feature/infra-release`, `feature/infra-template`, `feature/ms4-contrat`, `feature/ms4-service`, `feature/ms4-securite-evenements`, `feature/ms7-contrat`, `feature/ms7-service`, `feature/ms7-securite-docs` (et le worktree `DamLink-ms7`).
 
-**À ARCHIVER PUIS SUPPRIMER (5 distantes)** : `feature/ms1-donor-service`, `feature/ms2-contrat`, `feature/ms2-collection-service`, `feature/ms5-transfusion-service`, `laboratoire`.
+**FUSIONNÉES AU LOT C, À ARCHIVER PUIS SUPPRIMER (5 distantes)** : `feature/ms1-donor-service`, `feature/ms2-contrat`, `feature/ms2-collection-service`, `feature/ms5-transfusion-service`, `laboratoire`.
 
 **À CONSERVER** : `main`, `develop`.
 

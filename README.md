@@ -19,11 +19,11 @@ Mini-projet AWD MT-41, équipe de 6 : Java 17, Spring Boot 3.5.6, Spring Cloud 2
 
 | Service | MS | Port | Base | Nom Eureka | Responsable |
 |---|---|---|---|---|---|
-| [`donor-service`](services/donor-service/README.md) — Donneurs | MS1 | 8081 | H2 (fichier) | DONOR-SERVICE | à attribuer |
-| [`collection-service`](services/collection-service/README.md) — Collectes | MS2 | 8082 | H2 (fichier) | COLLECTION-SERVICE | Nidhal |
-| [`lab-service`](services/lab-service/README.md) — Laboratoire | MS3 | 8083 | H2 (fichier) | LAB-SERVICE | à attribuer |
+| [`donor-service`](services/donor-service/README.md) — Donneurs | MS1 | 8081 | H2 (fichier) | DONOR-SERVICE | Ismail Hajali |
+| [`collection-service`](services/collection-service/README.md) — Collectes | MS2 | 8082 | H2 (fichier) | COLLECTION-SERVICE | Nidhal Gouader |
+| [`lab-service`](services/lab-service/README.md) — Laboratoire | MS3 | 8083 | H2 (fichier) | LAB-SERVICE | Mohamed Nasri |
 | [`stock-service`](services/stock-service/README.md) — Stock | MS4 | 8084 | MySQL `damlink_stock` | STOCK-SERVICE | Amin |
-| [`transfusion-service`](services/transfusion-service/README.md) — Transfusion | MS5 | 8085 | MySQL `damlink_transfusion` | TRANSFUSION-SERVICE | à attribuer |
+| [`transfusion-service`](services/transfusion-service/README.md) — Transfusion | MS5 | 8085 | MySQL `damlink_transfusion` | TRANSFUSION-SERVICE | Anis Bouattay |
 | [`geo-service`](services/geo-service/README.md) — Géo-urgence (commun) | MS7 | 8087 | PostgreSQL 17 `damlink_geo` + `cube` / `earthdistance` | GEO-SERVICE | équipe |
 
 ## Infrastructure

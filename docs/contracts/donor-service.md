@@ -1,7 +1,7 @@
 # Contrat — donor-service (MS1 · Donneurs)
 
 > **Statut : validé**
-> Responsable : à attribuer (guide §2.1) · Port : 8081 · Base : H2 fichier `./data/donor-service` · Nom Eureka : `DONOR-SERVICE`
+> Responsable : Ismail Hajali · Port : 8081 · Base : H2 fichier `./data/donor-service` · Nom Eureka : `DONOR-SERVICE`
 > Version : 1.6 — 2026-12-19
 
 On code contre ce contrat ; toute modification passe par une ligne dans l'historique (§11) et est annoncée à MS2, MS3 et MS7.

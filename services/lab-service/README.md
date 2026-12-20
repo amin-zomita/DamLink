@@ -1,6 +1,6 @@
 # MS3 · Laboratoire — lab-service
 
-Responsable : à attribuer · Port : 8083 · Base : H2 fichier `./data/lab-service` · Nom Eureka : LAB-SERVICE
+Responsable : Mohamed Nasri · Port : 8083 · Base : H2 fichier `./data/lab-service` · Nom Eureka : LAB-SERVICE
 
 Contrat (fait foi) : [docs/contracts/lab-service.md](../../docs/contracts/lab-service.md).
 

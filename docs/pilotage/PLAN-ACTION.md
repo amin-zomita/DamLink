@@ -23,7 +23,7 @@
 | B7b | Documentation, retrait de MS6, actuator Gateway et modèle, cosmétiques | M9, m7 (doc), m8..m10, c1..c4 | B7a | validé |
 | B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | validé |
 | G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | validé |
-| C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | à faire |
+| C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | en cours |
 | G2 | Nettoyage Git | rapport G1 | C, approbation écrite d'Amin | à faire |
 
 **Ordre d'exécution : B1 → … → B8 → G1 → C → G2.** Les lots B1, B2, B3 et B5 sont indépendants.
@@ -204,32 +204,32 @@ Dépôt : `C:\Users\Amine\Desktop\DamLink` (remote `amin-zomita/DamLink`). **AUC
 
 ## C : Déplacement et publication
 
-### C.1 Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform`
+> **Méthode décidée par Amin le 20/12** : on préserve les deux historiques par une fusion d'historiques non liés. Elle remplace la recopie en un seul commit et la copie par `robocopy`. La publication précède le déplacement.
 
-D'après l'audit, point 8 (procédure §8.3, nom cible fixé par Amin) :
-1. Arrêter les services et fermer IntelliJ.
-2. Copier avec `robocopy` (avec `.git` ; sans `target`, `node_modules` ni `.idea`), puis contrôler la copie.
-3. Dans le nouveau dossier : `git status` et `git log` identiques ; `clean test` des 10 projets.
-4. IntelliJ : une fenêtre par projet, configurations Run avec `$MODULE_WORKING_DIR$`.
-5. Recopier ou régénérer `keycloak\secrets.local.txt`.
-6. Vérification rapide §19.2.
-7. Suppression de l'ancien dossier par Amin seulement, après validation.
+### C.1 Publication dans le dépôt GitHub existant (`amin-zomita/DamLink`)
 
-**Validation** :
-- `clean test` vert dans le nouveau dossier ;
-- 8 applications UP ;
-- 401/200 via la Gateway ;
-- preuve : `docs/verification/integration/C-deplacement.txt`.
-
-### C.2 Publication dans le dépôt GitHub existant (`amin-zomita/DamLink`)
-
-Push autorisé seulement sur demande explicite d'Amin au moment du lot.
-1. Créer une branche `integration/v1` depuis `origin/develop` (worktree dédié).
-2. Recopier le contenu de la version intégrée dans ce worktree (sans `target`, `data`, `.idea`, fichiers `*.local.*`), un commit.
-3. Pousser `integration/v1`, ouvrir une PR vers `develop` ; Amin relit et fusionne.
-4. Puis PR `develop` → `main`, tag `v1.0`.
+Dans `C:\Users\Amine\Desktop\DamLink` :
+1. Sauvegarde zip de la version intégrée ; auteurs des branches relevés et confirmés par Amin.
+2. Branche `integration/v1` depuis `origin/develop`, fusion de `integrated/develop` (`--allow-unrelated-histories -X theirs`), retrait des 6 fichiers obsolètes. Contrôle : arbre identique à la version intégrée.
+3. Fusion `-s ours` des 5 branches des coéquipiers. Contrôle : aucun fichier changé.
+4. `clean test` des 10 projets, puis commit de pilotage.
+5. Push sur « push autorisé » d'Amin seulement ; PR vers `develop`, puis `develop` → `main`, fusionnées par Amin avec un commit de fusion (ni squash, ni rebase).
+6. Tag annoté `v1.0` sur `origin/main`.
 
 **Jamais de `push --force`, jamais de réécriture de l'historique.**
+
+### C.2 Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform`
+
+1. `git clone` du dépôt GitHub, branche `develop` ; copie de `keycloak\secrets.local.txt` (ignoré par Git).
+2. Aucun chemin absolu vers les anciens dossiers dans les fichiers utiles à l'exécution.
+3. `clean test` des 10 projets ; démarrage de l'infrastructure et des 6 services ; étapes 1 et 7 de `DEMO-FINALE.md`.
+4. IntelliJ : projets Maven et configurations Run recréés par Amin (Config Server avec `DAMLINK_CONFIG_REPO`).
+5. Anciens dossiers conservés jusqu'à G2.
+
+**Validation** :
+- `clean test` vert avant publication, puis dans le nouveau dossier ;
+- 8 applications UP, 401/200 via la Gateway ;
+- preuves : `docs/verification/integration/C-publication.txt` et `C-deplacement.txt`.
 
 ---
 

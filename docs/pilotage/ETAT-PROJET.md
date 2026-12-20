@@ -2,10 +2,10 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 19/12/2026, lot G1 (analyse des branches) ; partie technique terminée
-- **Dossier de travail** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, dépôt git local (branche `develop`, sans remote)
-- **Référence** : `C:\Users\Amine\Desktop\DamLink`, lecture seule (dépôt GitHub `amin-zomita/DamLink`, `develop` à `ff674cb`)
-- **Dernier commit** : `docs(git): analyse des branches (G1)` (hash : `git log -1`) ; précédents `d7c7b41` (B8), `f0ba1dc` (B7b), `bb1ca38` (B7a), `d70b5b9` et `f2e97ee` (B6), `f2027e7` (B4)
+- **Dernière mise à jour** : 20/12/2026, lot C en cours (étape C2 terminée : branche `integration/v1` publiée, PR à fusionner)
+- **Dossier de publication** : `C:\Users\Amine\Desktop\DamLink`, clone de `amin-zomita/DamLink`, branche `integration/v1` (exception à la lecture seule, prévue par le lot C)
+- **Version intégrée d'origine** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, branche `develop` à `bbed300`, à ne plus modifier
+- **Derniers commits** : `1b62415` (publication de la v1), `c288564` (historique des coéquipiers), puis `docs(pilotage): lot C - publication`
 
 ## Où on en est
 
@@ -39,7 +39,7 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | B7b | Documentation, retrait de MS6, actuator Gateway et modèle | **validé** | `f0ba1dc` | `docs/verification/integration/B7b-*.txt`, `SYNTHESE-B.md` |
 | B8 | Scénario §19.3 complet et non-régression | **validé** | `d7c7b41` | `docs/verification/integration/B8-*.txt`, `docs/DEMO-FINALE.md` |
 | G1 | Analyse des branches Git (lecture seule) | **validé** | commit « docs(git): analyse des branches (G1) » | `docs/verification/git/RAPPORT-BRANCHES.md` |
-| C | Déplacement vers `Desktop\DamLink-Platform` et publication `integration/v1` | à faire | — | — |
+| C | Publication `integration/v1` et déplacement vers `Desktop\DamLink-Platform` | **en cours** (C2 fait, restent les fusions sur GitHub et C3) | `1b62415`, `c288564` | `docs/verification/integration/C-publication.txt` |
 | G2 | Nettoyage Git (après approbation écrite d'Amin) | à faire | — | — |
 
 ## Décisions prises
@@ -76,13 +76,16 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 19/12 | B8 : tri inconnu → 400 `VALIDATION_ERROR` sur `sort` ; MS1 : texte trop long → 400 ; vérification de l'hôpital par MS5 **activée** dans `config-repo` ; réinitialisation des bases de démo | Amin |
 | 19/12 | B8 : tri limité par une **liste blanche** (champs de la réponse), inscrite aux contrats de MS1, MS3 et MS4 ; l'option `ignorecase` est refusée dans MS1 et MS4 (elle donnait 500) | supervisor (contrat) |
 | 19/12 | Lot B8 (`d7c7b41`) validé | Amin |
+| 20/12 | Lot C : les deux historiques sont **préservés** par une fusion d'historiques non liés (remplace la recopie), sans `push --force` ni réécriture | Amin |
+| 20/12 | Lot C : les 5 branches des coéquipiers sont fusionnées avec `-s ours` : leurs commits entrent dans l'historique avec leurs auteurs, sans changer le contenu | Amin |
+| 20/12 | Responsables : MS1 Ismail Hajali, MS2 Nidhal Gouader, MS3 Mohamed Nasri, MS5 Anis Bouattay | Amin |
+| 20/12 | `Co-authored-by` confirmés pour MS1, MS2, MS3 et MS5 ; le commit `7007b58` (`ahmedyassin00009-creator`) est bien de Mohamed Nasri | Amin |
+| 20/12 | Push de `integration/v1` autorisé, après contrôles | Amin |
 
 ## Décisions ouvertes
 
-1. Responsables fonctionnels de MS1, MS3 et MS5 : « à attribuer » dans tous les documents, **en attente d'Amin**.
-2. G2 : approbation écrite de la liste de branches ([RAPPORT-BRANCHES.md](../verification/git/RAPPORT-BRANCHES.md) §7).
-3. Lot C : citer les auteurs de MS1, MS2, MS3 et MS5 dans le commit d'intégration (`Co-authored-by`) ? Recommandé.
-4. MS2 : `CollectionSite.type` et `Donation.collectedBy`, proposés par Nidhal dans `feature/ms2-contrat` et jamais codés : abandon à confirmer (non bloquant).
+1. G2 : approbation écrite de la liste de branches ([RAPPORT-BRANCHES.md](../verification/git/RAPPORT-BRANCHES.md) §7).
+2. MS2 : `CollectionSite.type` et `Donation.collectedBy`, proposés par Nidhal dans `feature/ms2-contrat` et jamais codés : abandon à confirmer (non bloquant).
 
 ## Problèmes ouverts
 
@@ -104,12 +107,10 @@ Limites connues :
 
 ## Prochaine étape
 
-**Lot C** : déplacement vers `Desktop\DamLink-Platform`, puis publication par `integration/v1`. Ordre global : C → G2.
+**Lot C, suite** :
+1. `integration/v1` publiée (push autorisé le 20/12).
+2. Amin, sur GitHub : PR `integration/v1` → `develop`, puis `develop` → `main`, par **« Create a merge commit »** (jamais squash ni rebase, qui perdraient les historiques).
+3. Fermer sans fusionner les PR 2, 4, 13 et 14 encore ouvertes.
+4. C3 : tag `v1.0`, clone dans `Desktop\DamLink-Platform`, copie de `keycloak\secrets.local.txt`, tests et démarrage rapide.
 
-Rappels pour C :
-- copier `keycloak\secrets.local.txt` depuis `Desktop\DamLink` (fichier ignoré par Git) ;
-- supprimer dans `integration/v1` les 6 fichiers présents seulement dans `develop` (rapport G1 §4) ;
-- ne pas fusionner les PR 2, 4, 13 et 14 ;
-- remettre la démo à zéro le jour de la présentation (`docs/demo/remise-a-zero.ps1`).
-
-G2 seulement après C : sur GitHub, le code de MS1, MS2, MS3 et MS5 n'existe aujourd'hui que dans les branches à supprimer.
+G2 seulement après C. Garder tous les anciens dossiers jusqu'à G2. Remettre la démo à zéro le jour de la présentation (`docs/demo/remise-a-zero.ps1`).

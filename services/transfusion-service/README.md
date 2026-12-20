@@ -1,6 +1,6 @@
 # MS5 · Transfusion — transfusion-service
 
-Responsable : à attribuer · Port : 8085 · Base : MySQL `damlink_transfusion` (XAMPP) · Nom Eureka : TRANSFUSION-SERVICE
+Responsable : Anis Bouattay · Port : 8085 · Base : MySQL `damlink_transfusion` (XAMPP) · Nom Eureka : TRANSFUSION-SERVICE
 
 Contrat (fait foi) : [docs/contracts/transfusion-service.md](../../docs/contracts/transfusion-service.md).
 

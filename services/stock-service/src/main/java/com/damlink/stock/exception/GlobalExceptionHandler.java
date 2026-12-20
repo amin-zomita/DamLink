@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -90,6 +91,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return pd;
     }
 
+    /** Filet : propriété de tri inconnue qui aurait échappé à SortPolicy, même 400 sur le champ sort. */
+    @ExceptionHandler(PropertyReferenceException.class)
+    ProblemDetail unknownSortProperty(PropertyReferenceException ex) {
+        return invalidRequest(new InvalidRequestException("sort", "tri non pris en charge : " + ex.getPropertyName()));
+    }
+
     @ExceptionHandler(RemoteServiceUnavailableException.class)
     ProblemDetail unavailable(RemoteServiceUnavailableException ex) {
         log.warn("Service distant indisponible : {}", ex.getMessage());
@@ -100,6 +107,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail remoteAccessDenied(RemoteAccessDeniedException ex) {
         HttpStatus status = ex.getStatus() == HttpStatus.UNAUTHORIZED.value() ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
         return problem(status, "Accès refusé par le service appelé", ex.getMessage(), "REMOTE_ACCESS_DENIED");
+    }
+
+    /** 4xx de transfusion-service : statut et code relayés, jamais 503 (contrat §8). */
+    @ExceptionHandler(RemoteRequestRejectedException.class)
+    ProblemDetail remoteRejected(RemoteRequestRejectedException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(ex.getStatus()), ex.getMessage());
+        pd.setTitle("Requête refusée par le service appelé");
+        pd.setProperty("code", ex.getCode());
+        return pd;
     }
 
     /** Bean Validation sur un @Valid @RequestBody : 400 avec la liste des champs invalides. */

@@ -1,0 +1,127 @@
+Lot B1 - Identite du donneur courant (MS1 donor-service <-> MS2 collection-service)
+Date : 13/12/2026, 13:40-13:45 (heure locale)
+Agent : integration-tester
+Contrats : docs/contracts/donor-service.md §2.1-2.2, docs/contracts/collection-service.md §2.1
+
+Environnement
+- Deja demarres (non touches) : Keycloak 8089 (realm damlink), RabbitMQ 5672/15672, MySQL 3306.
+- Lances pour la verification, depuis leur dossier, `.\mvnw.cmd spring-boot:run`, journal target\run.log :
+  eureka-server 8761, config-server 8888 (profil native par defaut), gateway-service 8090,
+  donor-service 8081, collection-service 8082. Tous /actuator/health UP, visibles dans Eureka
+  (DONOR-SERVICE, COLLECTION-SERVICE, CONFIG-SERVER, GATEWAY-SERVICE).
+- Bases H2 MS1 et MS2 vides au depart (dossiers data/ mis de cote par le supervisor) :
+  MS1 a recree donor1 (id 1, O_NEG, ELIGIBLE) et donor2 (id 2, A_POS, ajourne).
+- Jetons : password grant, client damlink-postman, gardes en memoire uniquement (aucun jeton ni secret ici).
+- Tous les appels du scenario : http://localhost:8090/api/v1/... (Gateway), JSON envoye depuis
+  un fichier UTF-8 (curl --data-binary @fichier).
+
+Preparation (hors scenario)
+- admin1 GET  /api/v1/sites                      -> 200 []  (aucun site)
+- admin1 POST /api/v1/sites                      -> 201 {"id":1,"name":"Site B1 Verification","city":"Tunis","active":true,...}
+- agent1 POST /api/v1/slots (via Gateway)        -> 404 {"path":"/api/v1/slots","status":404,"error":"Not Found"}
+    => probleme M2 confirme : /api/v1/slots/** n'est pas route par la Gateway (lot B3).
+- agent1 POST http://localhost:8082/api/v1/slots (APPEL DIRECT SUR LE PORT DE MS2, PREPARATION UNIQUEMENT)
+    corps {"siteId":1,"slotDate":"2026-12-20","startTime":"09:00:00","endTime":"10:00:00","capacity":5}
+    -> 201 {"id":1,"siteId":1,"slotDate":"2026-12-20","capacity":5,"bookedCount":0,"remainingCapacity":5}
+- donor1 GET /api/v1/sites/1/slots?date=2026-12-20 (Gateway) -> 200 [{"id":1,...,"capacity":5,"remainingCapacity":5}]
+
+Resultats
+
+| Etape | Requete (Gateway /api/v1) | Utilisateur | Attendu | Obtenu | Statut |
+|---|---|---|---|---|---|
+| 1 | GET /donors/me/eligibility | aucun jeton | 401 | 401 | OK |
+| 2 | GET /donors/me/eligibility | agent1 | 403 | 403 | OK |
+| 3a | GET /donors/me | donor1 | 200, id 1 | 200, id 1 | OK |
+| 3b | GET /donors/me/eligibility | donor1 | 200, donorId 1, eligible true | 200, donorId 1, eligible true, reason OK | OK |
+| 3c | log MS1 « Identifiant Keycloak enregistre pour le donneur 1 » | - | present | present (13:40:47) | OK |
+| 4a | GET /donors/1/eligibility | donor1 | 200 | 200 | OK |
+| 4b | GET /donors/2/eligibility | donor1 | 403 DONOR_NOT_OWNED | 403 DONOR_NOT_OWNED | OK |
+| 4c | GET /donors/2/eligibility | agent1 | 200 | 200, donorId 2 | OK |
+| 5 | GET /donors/me/eligibility | donor2 | 200, donorId 2, eligible false (ACTIVE_DEFERRAL) | 200, donorId 2, eligible false, ACTIVE_DEFERRAL | OK |
+| 6 | POST /appointments {"slotId":1} | donor1 | 201 CONFIRMED, donorId 1 | 201 CONFIRMED, donorId 1 (rdv id 1) | OK |
+| 6b | appel Feign MS2 -> MS1 /donors/me/eligibility, aucun 404 | - | GET http://donor-service/api/v1/donors/me/eligibility | voir B1-logs.txt + metriques MS1 | OK |
+| 7 | POST /appointments {"slotId":1} | donor2 | 409 DONOR_NOT_ELIGIBLE | 409 DONOR_NOT_ELIGIBLE, detail ACTIVE_DEFERRAL | OK |
+| 8a | GET /appointments/me | donor2 | liste sans le rdv 1 | 200 [] | OK |
+| 8b | GET /appointments/1 | donor2 | 403 | 403 (code FORBIDDEN) | OK |
+| 9 | GET /appointments/me | donor1 | contient rdv 1, donorId 1 | 200 [rdv 1, donorId 1, CONFIRMED] | OK |
+| 10a | PATCH /appointments/1/status {"status":"CANCELLED"} (MS1 arrete) | donor1 | 200 | 200, status CANCELLED | OK |
+| 10b | POST /appointments {"slotId":1} (MS1 arrete) | donor1 | 201 PENDING_VERIFICATION, donorId null, statusReason explicite | 201 PENDING_VERIFICATION, donorId null, statusReason explicite (rdv id 33), 1er essai | OK |
+| 11 | PATCH /appointments/33/status {"status":"CONFIRMED"} | agent1 | 409 DONOR_ID_UNRESOLVED | 409 DONOR_ID_UNRESOLVED | OK |
+
+Bilan : 19/19 OK.
+
+Corps JSON utiles
+
+[1] sans jeton GET /donors/me/eligibility -> HTTP 401 (corps vide, rejet par la Gateway)
+[2] agent1 GET /donors/me/eligibility -> HTTP 403 (corps vide)
+[3a] donor1 GET /donors/me -> HTTP 200
+  {"id":1,"fullName":"Youssef Ben Ali","email":"donor1@damlink.test","cin":"87654321","bloodGroup":"O_NEG","city":"Tunis","latitude":36.8065,"longitude":10.1815,"lastDonationDate":null,"nextEligibleDate":null,"status":"ELIGIBLE"}
+[3b] donor1 GET /donors/me/eligibility -> HTTP 200
+  {"donorId":1,"eligible":true,"reason":"OK","nextEligibleDate":null}
+[4a] donor1 GET /donors/1/eligibility -> HTTP 200
+  {"donorId":1,"eligible":true,"reason":"OK","nextEligibleDate":null}
+[4b] donor1 GET /donors/2/eligibility -> HTTP 403
+  {"type":"about:blank","title":"Accès refusé","status":403,"detail":"Ce donneur n'est pas le vôtre","instance":"/api/v1/donors/2/eligibility","code":"DONOR_NOT_OWNED"}
+[4c] agent1 GET /donors/2/eligibility -> HTTP 200
+  {"donorId":2,"eligible":false,"reason":"ACTIVE_DEFERRAL","nextEligibleDate":null}
+[5] donor2 GET /donors/me/eligibility -> HTTP 200
+  {"donorId":2,"eligible":false,"reason":"ACTIVE_DEFERRAL","nextEligibleDate":null}
+[6] donor1 POST /appointments {"slotId":1} -> HTTP 201
+  {"id":1,"donorId":1,"slotId":1,"siteId":1,"siteName":"Site B1 Verification","slotDate":"2026-12-20","startTime":"09:00:00","endTime":"10:00:00","status":"CONFIRMED","statusReason":null,"createdAt":"2026-12-13T12:41:11.424488400Z","updatedAt":"2026-12-13T12:41:11.424488400Z"}
+[7] donor2 POST /appointments {"slotId":1} -> HTTP 409
+  {"type":"about:blank","title":"Conflit métier","status":409,"detail":"ACTIVE_DEFERRAL","instance":"/api/v1/appointments","code":"DONOR_NOT_ELIGIBLE"}
+  (rejoue a l'identique apres le redemarrage de MS2 avec la journalisation Feign : meme 409, voir B1-logs.txt)
+[8a] donor2 GET /appointments/me -> HTTP 200
+  []
+[8b] donor2 GET /appointments/1 -> HTTP 403
+  {"type":"about:blank","title":"Accès refusé","status":403,"detail":"Vous n'êtes pas autorisé à consulter ce rendez-vous","instance":"/api/v1/appointments/1","code":"FORBIDDEN"}
+[9] donor1 GET /appointments/me -> HTTP 200
+  [{"id":1,"donorId":1,"slotId":1,"siteId":1,"siteName":"Site B1 Verification","slotDate":"2026-12-20","status":"CONFIRMED","statusReason":null,...}]
+[10] MS1 arrete proprement a 13:44:01 (desinscription Eureka 13:44:05), appels a 13:44:40 (> 30 s)
+[10a] donor1 PATCH /appointments/1/status {"status":"CANCELLED"} -> HTTP 200
+  {"id":1,"donorId":1,"slotId":1,...,"status":"CANCELLED","statusReason":null,"createdAt":"2026-12-13T12:41:11.424488Z","updatedAt":"2026-12-13T12:41:11.424488Z"}
+[10b] donor1 POST /appointments {"slotId":1} -> HTTP 201 (premier essai, pas de second essai necessaire)
+  {"id":33,"donorId":null,"slotId":1,"siteId":1,"siteName":"Site B1 Verification","slotDate":"2026-12-20","startTime":"09:00:00","endTime":"10:00:00","status":"PENDING_VERIFICATION","statusReason":"Service donneurs injoignable : éligibilité à vérifier à l'accueil","createdAt":"2026-12-13T12:44:46.286400300Z","updatedAt":"2026-12-13T12:44:46.286400300Z"}
+[11] agent1 PATCH /appointments/33/status {"status":"CONFIRMED"} -> HTTP 409
+  {"type":"about:blank","title":"Conflit métier","status":409,"detail":"Identifiant donneur non résolu : le donneur doit annuler et reprendre rendez-vous","instance":"/api/v1/appointments/33/status","code":"DONOR_ID_UNRESOLVED"}
+[controle] donor1 GET /appointments/me -> HTTP 200
+  [{"id":33,"donorId":null,"status":"PENDING_VERIFICATION",...,"createdAt":"2026-12-13T12:44:46.286400Z"},
+   {"id":1,"donorId":1,"status":"CANCELLED",...,"updatedAt":"2026-12-13T12:44:41.606382Z"}]
+
+Diagnostic (appel direct sur le port de MS1, diagnostic uniquement, avant l'arret de MS1)
+- GET http://localhost:8081/actuator/metrics/http.server.requests
+  uri : /api/v1/donors/me, /api/v1/donors/me/eligibility, /api/v1/donors/{id}/eligibility ; status : 200, 403 (aucun 404)
+- ?tag=uri:/api/v1/donors/me/eligibility&tag=status:200 -> COUNT 4
+  (etape 3b donor1, etape 5 donor2, etape 6 Feign donor1, etape 7 Feign donor2)
+- ?tag=uri:/api/v1/donors/me/eligibility&tag=status:404 -> aucune mesure
+  => MS2 appelle bien /donors/me/eligibility ; plus aucun appel /donors/{hash}/eligibility.
+
+Observations (non bloquantes)
+- O1 : 403 de l'etape 2 (agent1 sur /donors/me/eligibility) sans corps Problem Details (corps vide),
+  alors que les 403 metier (4b, 8b) sont au format Problem Details. Le code HTTP est conforme.
+- O2 : 8b renvoie le code generique FORBIDDEN (le contrat §2.1 ne fixe que le 403, pas de code).
+- O3 : la reponse du PATCH 10a renvoie un updatedAt egal a createdAt ; la valeur persistee est bien mise a jour
+  (12:44:41, visible dans le GET /appointments/me de controle). Horodatage renvoye avant flush.
+- O4 : MS1 arrete -> LoadBalancer « No servers available », Feign tente http://donor-service tel quel
+  (UnknownHostException apres 7,3 s) ; le TimeLimiter coupe a 4 s et le repli s'applique : POST repond en ~4 s.
+- O5 : l'identifiant du second rendez-vous est 33 (saut de sequence H2 apres l'arret brutal de MS2, voir ci-dessous).
+- O6 : le health de MS2 ne liste que configserver:application.properties comme source (pas collection-service.properties)
+  au premier demarrage ; sans effet sur le scenario.
+- M2 confirme : POST /api/v1/slots via la Gateway -> 404 (lot B3).
+
+Arrets
+- MS2 premier processus : arret BRUTAL (fermeture de la console, aucun hook d'arret execute) a 13:42,
+  pour le relancer avec la journalisation Feign (proprietes en ligne de commande, aucune modification de code) :
+  --spring.cloud.openfeign.client.config.donor-service.logger-level=basic --logging.level.com.damlink.collection.feign=DEBUG
+  Donnees H2 MS2 intactes apres relance (rdv 1 toujours present). Journal du premier demarrage conserve dans
+  services/collection-service/target/run-1.log.
+- MS1 : arret propre (System.exit via agent d'attachement JVM -> hooks Spring : graceful shutdown Tomcat,
+  fermeture JPA/Hikari, desinscription Eureka).
+- Fin de session (13:46) : MS2 (2e processus), gateway, config-server, eureka arretes proprement de la meme facon
+  (MS2 : « Graceful shutdown complete », « HikariPool-1 - Shutdown completed »). Ports 8761, 8888, 8090, 8081, 8082 libres.
+  Keycloak, RabbitMQ, MySQL non touches.
+
+Donnees de demo modifiees
+- MS1 (H2) : keycloakUserId renseigne (sub Keycloak) pour donor1 (id 1) et donor2 (id 2).
+- MS2 (H2) : site 1 « Site B1 Verification » (Tunis) ; creneau 1 (site 1, 2026-12-20 09:00-10:00, capacite 5) ;
+  rendez-vous 1 (donor1, donorId 1, CANCELLED) ; rendez-vous 33 (donor1, donorId null, PENDING_VERIFICATION).

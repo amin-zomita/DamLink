@@ -1,0 +1,78 @@
+Lot B5 - chaine de la poche MS2 -> MS3 -> MS4 via la Gateway
+Date : 2026-12-14T01:14:35
+Bases neuves : H2 collection-service et lab-service, MySQL damlink_stock (reinitialisees services arretes).
+
+-- files au debut (messages, consommateurs)
+    lab-service.donation.collected (0, 1)
+    lab-service.donation.collected.dlq (0, 0)
+    lab-service.transfusion.reaction.reported (0, 1)
+    lab-service.transfusion.reaction.reported.dlq (0, 0)
+    stock-service.bag.qualified (0, 0)
+    stock-service.bag.qualified.dlq (0, 0)
+
+== Etape 1 : rendez-vous et prelevement
+[OK] POST /sites [admin1] -> 201
+[OK] POST /slots [agent1] -> 201
+[OK] POST /appointments [donor1] -> 201, statut CONFIRMED
+      {"id": 1, "donorId": 1, "slotId": 1, "siteId": 1, "siteName": "Site B5 Tunis", "slotDate": "2026-12-15", "startTime": "09:00:00", "endTime": "10:00:00", "status": "CONFIRMED", "statusReason": null, "createdAt": "2026-12-14T00:14:44.646610900Z", "updatedAt": "2026-12-14T00:14:44.646610900Z"}
+[OK] POST /donations [agent1] -> 201
+      {"id": 1, "bagCode": "DL-2026-001000", "appointmentId": 1, "donorId": 1, "siteId": 1, "campaignId": null, "bloodGroup": "O_NEG", "volumeMl": 450, "collectedAt": "2026-12-14T00:14:44.766845400Z"}
+[OK] bagCode DL-2026-001000 au format DL-AAAA-NNNNNN, plage MS2 001000-899999
+
+== Etape 2 : donation.collected consomme par MS3
+[OK] analyse creee PENDING avec collectedAt = celui du prelevement
+      {"id": 5, "bagCode": "DL-2026-001000", "donationId": 1, "donorId": 1, "declaredBloodGroup": "O_NEG", "confirmedBloodGroup": null, "status": "PENDING", "rejectionReason": null, "results": null, "collectedAt": "2026-12-14T00:14:44.766845Z", "reviewRequested": false, "reviewReason": null, "createdAt": "2026-12-14T00:14:44.988026Z", "decidedAt": null}
+
+== Etape 3 : resultats et qualification par le laboratoire
+[OK] PUT /analyses/5/results [lab1] -> 200
+[OK] PATCH /analyses/5/decision QUALIFIED [lab1] -> 200
+
+== Etape 4 : bag.qualified consomme par MS4
+[OK] GET /units/DL-2026-001000 [stock1] -> AVAILABLE, peremption 2027-01-25 (prelevement + 42 j, Tunis)
+      {"id": 40, "code": "DL-2026-001000", "donationId": 1, "bloodGroup": "O_NEG", "productType": "RED_CELLS", "collectedAt": "2026-12-14T00:14:44Z", "qualifiedAt": "2026-12-14T00:14:47Z", "expiryDate": "2027-01-25", "expired": false, "status": "AVAILABLE", "centerId": 1, "centerCode": "CNTS-TUNIS", "deliveredToHospitalId": null, "updatedAt": "2026-12-14T00:14:47Z"}
+
+== Messages reels captes sur damlink.events (file temporaire, supprimee a la fin)
+      {"eventId": "245d5b40-266e-4618-b929-dd57b005387d", "type": "donation.collected", "version": 1, "occurredAt": "2026-12-14T00:14:44.766845400Z", "source": "collection-service", "payload": {"donationId": 1, "bagCode": "DL-2026-001000", "donorId": 1, "bloodGroup": "O_NEG", "collectedAt": "2026-12-14T00:14:44.766845400Z"}}
+      {"eventId": "28cb95b9-bd20-41b3-938c-c9bdabaa1f4d", "type": "bag.qualified", "version": 1, "occurredAt": "2026-12-14T00:14:47.641046600Z", "source": "lab-service", "payload": {"bagCode": "DL-2026-001000", "donationId": 1, "bloodGroup": "O_NEG", "productType": "RED_CELLS", "collectedAt": "2026-12-14T00:14:44.766845Z", "qualifiedAt": "2026-12-14T00:14:47.635940Z", "expiryDate": "2027-01-25"}}
+[OK] payload bag.qualified : exactement les champs du contrat MS4
+
+== Etape 5 : republication du meme eventId (idempotence)
+[OK] republie donation.collected eventId 245d5b40-266e-4618-b929-dd57b005387d
+[OK] republie bag.qualified eventId 28cb95b9-bd20-41b3-938c-c9bdabaa1f4d
+[OK] aucun doublon : analyses 5 -> 5, mouvements de DL-2026-001000 1 -> 1
+      [{"id": 44, "unitCode": "DL-2026-001000", "type": "ENTRY", "fromStatus": null, "toStatus": "AVAILABLE", "orderId": null, "reason": null, "actor": "event:bag.qualified", "occurredAt": "2026-12-14T00:14:47Z"}]
+[OK] nombre total d unites inchange
+      {'size': 1, 'number': 0, 'totalElements': 40, 'totalPages': 40}
+
+== Etape 6 : complements
+[OK] POST /appointments [donor1] -> 201, statut CONFIRMED
+      {"id": 2, "donorId": 1, "slotId": 1, "siteId": 1, "siteName": "Site B5 Tunis", "slotDate": "2026-12-15", "startTime": "09:00:00", "endTime": "10:00:00", "status": "CONFIRMED", "statusReason": null, "createdAt": "2026-12-14T00:15:02.807779200Z", "updatedAt": "2026-12-14T00:15:02.807779200Z"}
+[OK] POST /donations [agent1] -> 201
+      {"id": 2, "bagCode": "DL-2026-001001", "appointmentId": 2, "donorId": 1, "siteId": 1, "campaignId": null, "bloodGroup": "O_NEG", "volumeMl": 450, "collectedAt": "2026-12-14T00:15:02.851462Z"}
+[OK] 2e don : DL-2026-001001 suit DL-2026-001000
+[OK] analyses de demo MS3 : toutes avec collectedAt
+      DL-2026-000001 PENDING 2026-12-12T00:14:19.281247Z, DL-2026-000002 PENDING 2026-12-12T00:14:19.281247Z, DL-2026-000003 QUALIFIED 2026-12-12T00:14:19.281247Z, DL-2026-000004 REJECTED 2026-12-12T00:14:19.281247Z
+[OK] qualification de l analyse de demo DL-2026-000002 -> 200
+[OK] unite creee dans MS4
+      {"id": 41, "code": "DL-2026-000002", "donationId": 2, "bloodGroup": "A_POS", "productType": "RED_CELLS", "collectedAt": "2026-12-12T00:14:19Z", "qualifiedAt": "2026-12-14T00:15:02Z", "expiryDate": "2027-01-23", "expired": false, "status": "AVAILABLE", "centerId": 1, "centerCode": "CNTS-TUNIS", "deliveredToHospitalId": null, "updatedAt": "2026-12-14T00:15:02Z"}
+[OK] POST /analyses sans collectedAt -> 400 VALIDATION_ERROR
+      {"type": "about:blank", "title": "Requête invalide", "status": 400, "detail": "Un ou plusieurs champs sont invalides", "instance": "/api/v1/analyses", "code": "VALIDATION_ERROR", "errors": ["collectedAt : ne doit pas être nul"]}
+[OK] POST /analyses avec bagCode hors format -> 400
+      {"type": "about:blank", "title": "Requête invalide", "status": 400, "detail": "Un ou plusieurs champs sont invalides", "instance": "/api/v1/analyses", "code": "VALIDATION_ERROR", "errors": ["bagCode : format attendu : DL-AAAA-NNNNNN"]}
+
+-- files a la fin (messages, consommateurs)
+    lab-service.donation.collected (0, 1)
+    lab-service.donation.collected.dlq (0, 0)
+    lab-service.transfusion.reaction.reported (0, 1)
+    lab-service.transfusion.reaction.reported.dlq (0, 0)
+    stock-service.bag.qualified (0, 1)
+    stock-service.bag.qualified.dlq (0, 0)
+[OK] DLQ lab-service.* et stock-service.bag.qualified.dlq vides, files vides
+
+RESULTAT GLOBAL : OK
+
+== Etape 7 : numerotation apres arret propre et redemarrage de MS2
+POST /appointments [donor1] -> 201 CONFIRMED
+POST /donations [agent1] -> 201 {"id": 3, "bagCode": "DL-2026-001002", "appointmentId": 3, "donorId": 1, "siteId": 1, "campaignId": null, "bloodGroup": "O_NEG", "volumeMl": 450, "collectedAt": "2026-12-14T00:16:31.156437400Z"}
+analyses MS3 : ['DL-2026-000001', 'DL-2026-000002', 'DL-2026-000003', 'DL-2026-000004', 'DL-2026-001000', 'DL-2026-001001', 'DL-2026-001002']
+(numero superieur aux precedents, jamais reattribue)

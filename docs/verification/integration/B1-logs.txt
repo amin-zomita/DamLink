@@ -1,0 +1,44 @@
+Lot B1 - extraits de logs MS1 / MS2 (13/12/2026)
+Source : services/<service>/target/run.log (lances par integration-tester). Aucun jeton, secret ni sub dans ces extraits
+(les journaux ne contiennent aucun sub : verification par recherche de motif UUID, seuls des identifiants de BeanFactory).
+
+== MS1 donor-service : demarrage et enregistrement du sub (etapes 3 et 5) ==
+2026-12-13T13:39:49.277+01:00  INFO 15244 --- [donor-service] [           main] c.damlink.donor.DonorServiceApplication  : Started DonorServiceApplication in 16.703 seconds (process running for 17.242)
+2026-12-13T13:40:47.816+01:00  INFO 15244 --- [donor-service] [nio-8081-exec-2] com.damlink.donor.service.DonorService   : Identifiant Keycloak enregistré pour le donneur 1 (login donor1)
+2026-12-13T13:40:55.162+01:00  INFO 15244 --- [donor-service] [nio-8081-exec-8] com.damlink.donor.service.DonorService   : Identifiant Keycloak enregistré pour le donneur 2 (login donor2)
+
+== MS2 collection-service (1er processus, run-1.log) : client Feign par nom Eureka ==
+69:2026-12-13T13:40:10.610+01:00  INFO 20484 --- [collection-service] [           main] o.s.c.openfeign.FeignClientFactoryBean   : For 'donor-service' URL not provided. Will try picking an instance via load-balancing.
+(niveau de log Feign non active dans ce premier processus : aucune trace de requete ; MS2 relance avec
+ --spring.cloud.openfeign.client.config.donor-service.logger-level=basic --logging.level.com.damlink.collection.feign=DEBUG)
+
+== MS2 (2e processus) : etape 7 rejouee, donor2 -> appel Feign vers MS1, 200, aucun hash ni 404 ==
+2026-12-13T13:43:22.750+01:00 DEBUG 8216 --- [collection-service] [pool-2-thread-1] c.damlink.collection.feign.DonorClient   : [DonorClient#checkMyEligibility] ---> GET http://donor-service/api/v1/donors/me/eligibility HTTP/1.1
+2026-12-13T13:43:22.874+01:00 DEBUG 8216 --- [collection-service] [pool-2-thread-1] c.damlink.collection.feign.DonorClient   : [DonorClient#checkMyEligibility] <--- HTTP/1.1 200 (122ms)
+
+== MS1 : arret propre (etape 10) ==
+2026-12-13T13:44:01.974+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] o.s.c.n.e.s.EurekaServiceRegistry        : Unregistering application DONOR-SERVICE with eureka with status DOWN
+2026-12-13T13:44:01.974+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] com.netflix.discovery.DiscoveryClient    : Saw local status change event StatusChangeEvent [timestamp=1797165841974, current=DOWN, previous=UP]
+2026-12-13T13:44:01.977+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-13T13:44:02.021+01:00  INFO 15244 --- [donor-service] [foReplicator-%d] com.netflix.discovery.DiscoveryClient    : Saw local status change event StatusChangeEvent [timestamp=1797165842021, current=UP, previous=DOWN]
+2026-12-13T13:44:02.021+01:00  INFO 15244 --- [donor-service] [foReplicator-%d] com.netflix.discovery.DiscoveryClient    : DiscoveryClient_DONOR-SERVICE/localhost:donor-service:8081: registering service...
+2026-12-13T13:44:02.029+01:00  INFO 15244 --- [donor-service] [foReplicator-%d] com.netflix.discovery.DiscoveryClient    : DiscoveryClient_DONOR-SERVICE/localhost:donor-service:8081 - registration status: 204
+2026-12-13T13:44:02.200+01:00  INFO 15244 --- [donor-service] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-13T13:44:02.224+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-13T13:44:02.226+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-13T13:44:02.259+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2026-12-13T13:44:02.260+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] com.netflix.discovery.DiscoveryClient    : Shutting down DiscoveryClient ...
+2026-12-13T13:44:05.272+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] com.netflix.discovery.DiscoveryClient    : Unregistering ...
+2026-12-13T13:44:05.272+01:00  WARN 15244 --- [donor-service] [coveryClient-%d] c.netflix.discovery.TimedSupervisorTask  : task supervisor shutting down, can't accept the task
+2026-12-13T13:44:05.285+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] com.netflix.discovery.DiscoveryClient    : DiscoveryClient_DONOR-SERVICE/localhost:donor-service:8081 - deregister  status: 200
+2026-12-13T13:44:05.285+01:00  INFO 15244 --- [donor-service] [ionShutdownHook] com.netflix.discovery.DiscoveryClient    : Completed shut down of DiscoveryClient
+
+== MS2 : etape 10b, MS1 arrete -> repli PENDING_VERIFICATION (201, jamais 503/500) ==
+2026-12-13T13:44:42.275+01:00 DEBUG 8216 --- [collection-service] [pool-2-thread-2] c.damlink.collection.feign.DonorClient   : [DonorClient#checkMyEligibility] ---> GET http://donor-service/api/v1/donors/me/eligibility HTTP/1.1
+2026-12-13T13:44:42.277+01:00  WARN 8216 --- [collection-service] [pool-2-thread-2] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: donor-service
+2026-12-13T13:44:42.277+01:00  WARN 8216 --- [collection-service] [pool-2-thread-2] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-13T13:44:46.279+01:00  WARN 8216 --- [collection-service] [io-8082-exec-10] c.d.c.feign.DonorClientFallbackFactory   : donor-service injoignable (TimeoutException) : TimeLimiter 'DonorClientcheckMyEligibility' recorded a timeout exception.
+2026-12-13T13:44:46.281+01:00  WARN 8216 --- [collection-service] [io-8082-exec-10] c.d.c.service.AppointmentService         : Éligibilité non vérifiée, rendez-vous créé en PENDING_VERIFICATION : donor-service injoignable
+2026-12-13T13:44:49.548+01:00  WARN 8216 --- [collection-service] [pool-2-thread-2] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: donor-service
+2026-12-13T13:44:49.549+01:00  WARN 8216 --- [collection-service] [pool-2-thread-2] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-13T13:44:49.549+01:00 DEBUG 8216 --- [collection-service] [pool-2-thread-2] c.damlink.collection.feign.DonorClient   : [DonorClient#checkMyEligibility] <--- ERROR UnknownHostException: donor-service (7273ms)

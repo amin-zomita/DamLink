@@ -1,0 +1,27 @@
+Lot B7b - resultats des tests (executions du 18/12/2026, releves le 19/12/2026)
+Commande : ./mvnw -B clean package (tests compris) dans chaque projet, aucun composant DamLink demarre.
+collection-service, transfusion-service et _template-service ont ete rejoues apres leurs dernieres corrections.
+Controle du 19/12 : dans les 10 projets, les rapports surefire sont posterieurs a la derniere modification des sources.
+
+| Projet | Avant B7b | Apres B7b | Echecs / erreurs |
+|---|---:|---:|---:|
+| eureka-server | 1 | 1 | 0 |
+| config-server | 2 | 2 | 0 |
+| gateway-service | 25 | 43 | 0 |
+| _template-service | 14 | 24 | 0 |
+| donor-service (MS1) | 150 | 150 | 0 |
+| collection-service (MS2) | 135 | 137 | 0 |
+| lab-service (MS3) | 86 | 86 | 0 |
+| stock-service (MS4) | 202 | 202 | 0 |
+| transfusion-service (MS5) | 80 | 82 | 0 |
+| geo-service (MS7) | 87 | 87 | 0 |
+| Total | 782 | 814 | 0 |
+
+10 projets Maven, et non 9 : le dossier de MS6 ne contenait aucun projet Maven, son retrait ne change pas le nombre.
+
+Nouveaux tests
+| Sujet | Classes |
+|---|---|
+| Gateway : health et info publics ; metrics et gateway/routes 401, 403 (6 roles), 200 ADMIN ; 7 routes ; anciens chemins de MS6 sans route | GatewayServiceApplicationTests |
+| Modele : memes regles Actuator que les 6 services | ActuatorSecurityTest |
+| Contrainte de la base violee : 409 UNIQUE_CONSTRAINT_VIOLATION, 400 VALIDATION_ERROR, jamais 500 | DataIntegrityTest (MS2, MS5) |

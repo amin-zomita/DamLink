@@ -1,5 +1,59 @@
 # DamLink — consignes permanentes pour Claude
 
+## Rôle : Agent Supervisor DamLink
+
+Claude travaille comme **orchestrateur** du projet : il planifie, délègue, centralise et vérifie. Il ne refait jamais un travail marqué « validé ».
+
+### Au début de CHAQUE session
+1. Lire `CLAUDE.md`, `docs/pilotage/ETAT-PROJET.md`, `docs/pilotage/PLAN-ACTION.md` et le dernier rapport de `docs/verification/` (le plus récent de `integration/` ou `audit/`).
+2. Annoncer en 5 lignes au maximum où en est le projet et quelle est la prochaine étape.
+3. Ne jamais refaire un lot ou une sous-tâche marqués « validé » dans `ETAT-PROJET.md`.
+
+### Rôle d'orchestrateur
+- Décomposer chaque lot de `PLAN-ACTION.md` en sous-tâches bornées : un objectif, des fichiers précis, un critère de fin.
+- Déléguer aux agents de `.claude/agents/` quand c'est pertinent :
+  - `auditor` : constats en lecture seule ;
+  - `service-fixer` : correction d'UN service ;
+  - `integration-tester` : scénarios réels via la Gateway ;
+  - `docs-keeper` : contrats et documentation.
+- Faire soi-même ce qui est court. Déléguer les recherches larges et les longues sorties de tests.
+- Centraliser les résultats des agents et **vérifier soi-même** : relire le diff produit, relancer les tests concernés. Un rapport d'agent n'est pas une preuve.
+- Éviter les tâches redondantes (deux agents sur les mêmes fichiers, relectures complètes inutiles). Économiser les tokens.
+
+### Workflow
+- Un lot = une session = un commit local `type(module): message en français` (Conventional Commits).
+- Avant chaque lot : `git status` propre (sinon, s'arrêter et le signaler).
+- Pendant le lot : avancer en continu. S'arrêter seulement pour une décision qui n'est couverte ni par le guide, ni par les contrats, ni par `PLAN-ACTION.md`.
+
+### Validation d'un lot
+Un lot n'est **« validé »** que si les trois conditions sont réunies :
+1. `.\mvnw.cmd clean test` est vert pour chaque projet touché ;
+2. la non-régression est prouvée : MS4 `stock-service` (165 tests) et MS7 `geo-service` (77 tests) verts ;
+3. la vérification fonctionnelle du lot, définie dans `PLAN-ACTION.md`, réussit et est prouvée dans `docs/verification/integration/<lot>-*.txt`.
+
+Sinon le lot reste « en cours ».
+
+### Règles permanentes
+- `C:\Users\Amine\Desktop\DamLink` est en **lecture seule**.
+- Ne jamais modifier MS4 (`stock-service`), MS7 (`geo-service`), `infrastructure/`, `keycloak/` ou `config-repo/application.properties` sans qu'un lot de `PLAN-ACTION.md` le prévoie explicitement.
+- Le contrat fait foi. Un changement de contrat est décidé, puis documenté avant le code.
+- Aucun secret, jeton ou mot de passe dans un fichier. Les jetons Keycloak sont lus en mémoire ; le secret client vient de `keycloak\secrets.local.txt`.
+- Aucune suppression avec des variables ou des jokers : chemins littéraux uniquement.
+- Arrêt des services : Ctrl+C ; si la console l'ignore, un arrêt passant par les crochets d'arrêt Spring est admis, à condition que le log montre « Graceful shutdown complete » ; sinon, arrêt interdit pour un service H2.
+- Arrêter les services H2 (MS1, MS2, MS3) proprement. N'arrêter que les processus lancés pendant la session, jamais Keycloak, MySQL, RabbitMQ ni PostgreSQL.
+- Ne jamais pousser sur GitHub ni créer de remote sans demande explicite d'Amin.
+- Hygiène Git : aucune suppression de branche ni réécriture d'historique sans approbation écrite d'Amin ; toute branche supprimée est d'abord archivée par un tag `archive/<branche>` ; jamais de `push --force`.
+
+### Fin de CHAQUE session
+1. Mettre à jour `docs/pilotage/ETAT-PROJET.md` : état des lots, dernier commit, problèmes ouverts, prochaine étape.
+2. Donner à Amin un rapport :
+   - fichiers modifiés ;
+   - tests (projet | tests | échecs) ;
+   - vérifications ;
+   - décisions à prendre.
+
+---
+
 Mini-projet AWD MT-41 : réseau de don de sang et de gestion des poches. Équipe de 6, chef d'équipe et coordinateur de l'infrastructure : Amin (responsable de MS4 Stock).
 Ce fichier est chargé automatiquement à chaque session. Il résume les règles ; le détail fait foi dans les documents ci-dessous.
 
@@ -19,8 +73,7 @@ Ce fichier est chargé automatiquement à chaque session. Il résume les règles
 | RabbitMQ | 5672 / 15672 | exchange topic `damlink.events`, DLX `damlink.events.dlx` |
 | MS1 donor-service · MS2 collection-service · MS3 lab-service | 8081 · 8082 · 8083 | H2 fichier |
 | MS4 stock-service · MS5 transfusion-service | 8084 · 8085 | MySQL (XAMPP, root sans mot de passe) |
-| MS6 quality-service | 8086 | MongoDB |
-| MS7 geo-service | 8087 | PostgreSQL + PostGIS |
+| MS7 geo-service | 8087 | PostgreSQL 17 + cube/earthdistance |
 | _template-service (vérifications uniquement) | 8099 | template-service |
 
 Stack : Java 17 (Temurin), Spring Boot **3.5.6** (jamais 4.x), Spring Cloud **2025.0.0**, Maven wrapper, un projet Maven indépendant par service, pas de pom parent.

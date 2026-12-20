@@ -2,14 +2,14 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 20/12/2026, lot C en cours (étape C2 terminée : branche `integration/v1` publiée, PR à fusionner)
-- **Dossier de publication** : `C:\Users\Amine\Desktop\DamLink`, clone de `amin-zomita/DamLink`, branche `integration/v1` (exception à la lecture seule, prévue par le lot C)
-- **Version intégrée d'origine** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, branche `develop` à `bbed300`, à ne plus modifier
-- **Derniers commits** : `1b62415` (publication de la v1), `c288564` (historique des coéquipiers), puis `docs(pilotage): lot C - publication`
+- **Dernière mise à jour** : 20/12/2026, lot C validé (publication, tag `v1.0`, nouveau dossier)
+- **Dossier de travail** : `C:\Users\Amine\Desktop\DamLink-Platform`, clone de `amin-zomita/DamLink`, branche `develop`
+- **Anciens dossiers, en lecture seule jusqu'à G2** : `Desktop\DamLink`, `Desktop\DamLink-ms7`, `Downloads\DamLink-integrated-MS1`
+- **Version publiée** : tag `v1.0` sur `456a876` (`main`) ; dernier commit : `docs(pilotage): lot C validé`
 
 ## Où on en est
 
-**Partie technique terminée** : lots A à B8 validés, 921 tests verts, scénario final OK. Restent la publication (C) et le nettoyage Git (G2).
+**Partie technique terminée** : lots A à B8 validés, 921 tests verts, scénario final OK. Version publiée : tag `v1.0`. Reste le nettoyage Git (G2).
 
 L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AUDIT-PHASE-A.md).
 
@@ -39,7 +39,7 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | B7b | Documentation, retrait de MS6, actuator Gateway et modèle | **validé** | `f0ba1dc` | `docs/verification/integration/B7b-*.txt`, `SYNTHESE-B.md` |
 | B8 | Scénario §19.3 complet et non-régression | **validé** | `d7c7b41` | `docs/verification/integration/B8-*.txt`, `docs/DEMO-FINALE.md` |
 | G1 | Analyse des branches Git (lecture seule) | **validé** | commit « docs(git): analyse des branches (G1) » | `docs/verification/git/RAPPORT-BRANCHES.md` |
-| C | Publication `integration/v1` et déplacement vers `Desktop\DamLink-Platform` | **en cours** (C2 fait, restent les fusions sur GitHub et C3) | `1b62415`, `c288564` | `docs/verification/integration/C-publication.txt` |
+| C | Publication `integration/v1` et déplacement vers `Desktop\DamLink-Platform` | **validé** | `1b62415`, `c288564`, PR 15 (`bd992aa`), PR 16 (`456a876`), tag `v1.0` | `docs/verification/integration/C-publication.txt`, `C-deplacement.txt` |
 | G2 | Nettoyage Git (après approbation écrite d'Amin) | à faire | — | — |
 
 ## Décisions prises
@@ -81,10 +81,13 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 20/12 | Responsables : MS1 Ismail Hajali, MS2 Nidhal Gouader, MS3 Mohamed Nasri, MS5 Anis Bouattay | Amin |
 | 20/12 | `Co-authored-by` confirmés pour MS1, MS2, MS3 et MS5 ; le commit `7007b58` (`ahmedyassin00009-creator`) est bien de Mohamed Nasri | Amin |
 | 20/12 | Push de `integration/v1` autorisé, après contrôles | Amin |
+| 20/12 | PR 15 et 16 fusionnées avec un commit de fusion ; `integration/v1` ajoutée à la liste G2 | Amin |
+| 20/12 | `develop` est protégée sur GitHub : toute modification passe par une PR | Amin |
+| 20/12 | Les anciens dossiers (`DamLink`, `DamLink-ms7`, `DamLink-integrated-MS1`) sont en lecture seule et gardés jusqu'à G2 ; leurs chemins sont retirés des fichiers utiles (`CLAUDE.md`, agents, terminal de démo) | Amin |
 
 ## Décisions ouvertes
 
-1. G2 : approbation écrite de la liste de branches ([RAPPORT-BRANCHES.md](../verification/git/RAPPORT-BRANCHES.md) §7).
+1. G2 : approbation écrite de la liste de branches, `integration/v1` comprise ([RAPPORT-BRANCHES.md](../verification/git/RAPPORT-BRANCHES.md) §7).
 2. MS2 : `CollectionSite.type` et `Donation.collectedBy`, proposés par Nidhal dans `feature/ms2-contrat` et jamais codés : abandon à confirmer (non bloquant).
 
 ## Problèmes ouverts
@@ -97,7 +100,10 @@ Constats du lot B7b encore ouverts (détail : [SYNTHESE-B.md](../verification/in
 
 Données de démo : remises à zéro en B8, puis **à chaque répétition** par `docs/demo/remise-a-zero.ps1` (sauvegarde hors du dépôt, dans `..\DamLink-sauvegardes\`, puis réinitialisation de MS1 à MS5 et MS7 ensemble). Première sauvegarde, avant B8 : `C:\Users\Amine\Downloads\DamLink-sauvegardes\B8-2026-12-19`.
 
+Corrigé au lot C : `remise-a-zero.ps1` échouait si `damlink_stock` ou `damlink_transfusion` n'existait pas. Une base absente est maintenant créée vide ; testé dans les deux cas.
+
 Limites connues :
+- **MySQL (XAMPP, MariaDB 10.4.32) s'est figé une fois le 20/12** pendant le premier démarrage (verrou interne InnoDB, sans lien établi avec le code) : MS4 et MS5 restent `UP` mais ne répondent plus. Remède : arrêter les services, redémarrer MySQL dans XAMPP, remettre à zéro. Non reproduit ensuite. Avant la démo, vérifier que `Stock` répond.
 - Désactivation : pas de réactivation en v1, rendez-vous existants non annulés, pas de réinscription avec le même compte.
 - `ignore-exceptions` ne couvre que 400, 401, 403, 404 et 409 : un autre 4xx est relayé, mais compte comme un échec du circuit.
 - Sans Config Server, les réglages RabbitMQ de nouvelle tentative et de DLQ sont absents (comme dans le modèle, MS4 et MS7) : toujours le démarrer.
@@ -107,10 +113,6 @@ Limites connues :
 
 ## Prochaine étape
 
-**Lot C, suite** :
-1. `integration/v1` publiée (push autorisé le 20/12).
-2. Amin, sur GitHub : PR `integration/v1` → `develop`, puis `develop` → `main`, par **« Create a merge commit »** (jamais squash ni rebase, qui perdraient les historiques).
-3. Fermer sans fusionner les PR 2, 4, 13 et 14 encore ouvertes.
-4. C3 : tag `v1.0`, clone dans `Desktop\DamLink-Platform`, copie de `keycloak\secrets.local.txt`, tests et démarrage rapide.
+**Lot G2** : nettoyage Git, après approbation écrite d'Amin sur la liste du rapport G1 §7 (commandes au §6). Les tags `archive/<branche>` sont poussés avant toute suppression.
 
-G2 seulement après C. Garder tous les anciens dossiers jusqu'à G2. Remettre la démo à zéro le jour de la présentation (`docs/demo/remise-a-zero.ps1`).
+Garder tous les anciens dossiers jusqu'à G2. Remettre la démo à zéro le jour de la présentation (`docs/demo/remise-a-zero.ps1`).

@@ -1,0 +1,47 @@
+Lot C : étape C3, nouveau dossier C:\Users\Amine\Desktop\DamLink-Platform - 20/12/2026
+
+1. GitHub : PR 15 (bd992aa, develop) et PR 16 (456a876, main)
+   git diff --stat origin/main origin/develop : vide ; origin/develop et integration/v1 : vide
+   Tag annoté v1.0 poussé, sur 456a876
+
+2. Clone, branche develop (bd992aa) ; keycloak/secrets.local.txt copié, ignoré par Git (.gitignore:15)
+   Chemins vers les anciens dossiers : retirés de 6 fichiers (CLAUDE.md, 3 agents, terminal-demo.ps1, README config-server).
+   Conservés volontairement : docs/pilotage et les rapports et preuves datés de docs/verification (historique).
+
+3. mvnw clean package (tous les tests compris), 10 projets, code de bd992aa
+projet | tests | échecs et erreurs | ignorés | build
+eureka-server | 1 | 0 | 0 | BUILD SUCCESS
+config-server | 2 | 0 | 0 | BUILD SUCCESS
+gateway-service | 43 | 0 | 0 | BUILD SUCCESS
+_template-service | 24 | 0 | 0 | BUILD SUCCESS
+donor-service | 188 | 0 | 0 | BUILD SUCCESS
+collection-service | 137 | 0 | 0 | BUILD SUCCESS
+lab-service | 110 | 0 | 0 | BUILD SUCCESS
+stock-service | 247 | 0 | 0 | BUILD SUCCESS
+transfusion-service | 82 | 0 | 0 | BUILD SUCCESS
+geo-service | 87 | 0 | 0 | BUILD SUCCESS
+TOTAL | 921
+
+4. Premier démarrage : MySQL (MariaDB 10.4.32, XAMPP) figé, étape 1 non jouée
+   SHOW FULL PROCESSLIST : "select count(*) from storage_center" en état Statistics pendant plus de 4 min
+   SHOW ENGINE INNODB STATUS : DICT_SYS tenu par le thread 2404 (dict0stats.cc), lui-même en attente
+   d'une page (buf0flu.cc) depuis 137 s ; tous les autres threads attendent DICT_SYS.
+   MySQL redémarré par Amin ; blocage non reproduit ensuite.
+
+5. remise-a-zero.ps1 corrigé (une base MySQL absente est créée vide)
+   Cas 1, bases présentes : sauvegarde et remise à zéro OK
+   Cas 2, bases absentes : "damlink_stock absente : creee vide", "damlink_transfusion absente : creee vide", OK
+
+6. Second démarrage : 8 applications UP dans Eureka
+   Config Server (DAMLINK_CONFIG_REPO) : propertySources lus dans DamLink-Platform/config-repo
+   10 files avec 1 consommateur chacune, 10 DLQ vides
+
+7. DEMO-FINALE.md via la Gateway
+   Préparation : site 201, créneau 201, patient 201 ; O_NEG 11, seuil 10
+   Étape 1 : POST /orders 201 PENDING, hospitalId 1 ; RESERVED 200 (DL-2026-900004, DL-2026-900005)
+             O_NEG 9, critical True ; alerte OPEN en 0,9 s ; donor1 la voit à 3,01 km ; donor2 : []
+   Sécurité : GET /units sans jeton 401, avec donor1 403
+   Étape 7 : CLOSED 200, puis 409 INVALID_STATUS_TRANSITION ; 10 DLQ vides
+
+8. Arrêt : 9 composants, "Graceful shutdown complete" pour tous ; 0 ligne ERROR dans les journaux
+   Démo remise à zéro après la vérification.

@@ -16,6 +16,16 @@ $mysql = 'C:\xampp\mysql\bin\mysql.exe'; $mysqldump = 'C:\xampp\mysql\bin\mysqld
 $psql = 'C:\Program Files\PostgreSQL\17\bin\psql.exe'; $pgdump = 'C:\Program Files\PostgreSQL\17\bin\pg_dump.exe'
 
 # --- 1. Sauvegarde ---
+# Une base MySQL absente (remise a zero deja faite, premier lancement) est creee vide : le dump passe dans tous les cas
+foreach ($d in 'damlink_stock', 'damlink_transfusion') {
+    $existe = & $mysql -uroot -N -e "SHOW DATABASES LIKE '$d'"
+    if ($LASTEXITCODE -ne 0) { throw 'MySQL injoignable : rien n''a ete reinitialise' }
+    if (-not $existe) {
+        & $mysql -uroot -e "CREATE DATABASE IF NOT EXISTS $d"
+        if ($LASTEXITCODE -ne 0) { throw "Creation de $d en echec : rien n'a ete reinitialise" }
+        Write-Host "$d absente : creee vide"
+    }
+}
 $s = Join-Path (Split-Path $racine -Parent) ('DamLink-sauvegardes\demo-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Path $s | Out-Null
 & $mysqldump -uroot --single-transaction "--result-file=$s\damlink_stock.sql" damlink_stock
@@ -34,7 +44,7 @@ try {
     if (Test-Path -LiteralPath 'services\donor-service\data\donor-service.mv.db') { Move-Item -LiteralPath 'services\donor-service\data\donor-service.mv.db' -Destination $s }
     if (Test-Path -LiteralPath 'services\collection-service\data\collection-service.mv.db') { Move-Item -LiteralPath 'services\collection-service\data\collection-service.mv.db' -Destination $s }
     if (Test-Path -LiteralPath 'services\lab-service\data\lab-service.mv.db') { Move-Item -LiteralPath 'services\lab-service\data\lab-service.mv.db' -Destination $s }
-    & $mysql -uroot -e 'DROP DATABASE damlink_stock; DROP DATABASE damlink_transfusion;'
+    & $mysql -uroot -e 'DROP DATABASE IF EXISTS damlink_stock; DROP DATABASE IF EXISTS damlink_transfusion; CREATE DATABASE damlink_stock; CREATE DATABASE damlink_transfusion;'
     if ($LASTEXITCODE -ne 0) { throw 'Reinitialisation MySQL en echec' }
     & $psql -h localhost -U postgres -d damlink_geo -q -v ON_ERROR_STOP=1 -c 'TRUNCATE TABLE alert_recipients, emergency_alerts, donor_locations RESTART IDENTITY;'
     if ($LASTEXITCODE -ne 0) { throw 'Reinitialisation PostgreSQL en echec' }

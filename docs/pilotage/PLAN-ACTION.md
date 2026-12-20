@@ -23,7 +23,7 @@
 | B7b | Documentation, retrait de MS6, actuator Gateway et modèle, cosmétiques | M9, m7 (doc), m8..m10, c1..c4 | B7a | validé |
 | B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | validé |
 | G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | validé |
-| C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | en cours |
+| C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | validé |
 | G2 | Nettoyage Git | rapport G1 | C, approbation écrite d'Amin | à faire |
 
 **Ordre d'exécution : B1 → … → B8 → G1 → C → G2.** Les lots B1, B2, B3 et B5 sont indépendants.
@@ -235,7 +235,7 @@ Dans `C:\Users\Amine\Desktop\DamLink` :
 
 ## G2 : Nettoyage Git
 
-Uniquement après **approbation écrite d'Amin** sur la liste de G1.
+Uniquement après **approbation écrite d'Amin** sur la liste de G1, complétée par `integration/v1` (rapport G1 §7).
 1. Pour chaque branche supprimée : tag `archive/<branche>` créé et **poussé AVANT** la suppression.
 2. Suppression locale, puis distante.
 3. Vérification finale : chaque commit d'une branche supprimée reste atteignable par un tag (`git tag --contains <commit>`).

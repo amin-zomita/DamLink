@@ -1,0 +1,33 @@
+Lot B8 - resultats des tests (19/12/2026)
+Commande : ./mvnw -B clean package (tests compris) dans chaque projet, 2 a 4 projets a la fois, aucun composant DamLink demarre.
+
+| Projet | Avant B8 | Apres B8 | Echecs / erreurs | Duree |
+|---|---:|---:|---:|---:|
+| eureka-server | 1 | 1 | 0 | 117 s |
+| config-server | 2 | 2 | 0 | 137 s |
+| gateway-service | 43 | 43 | 0 | 143 s |
+| _template-service | 24 | 24 | 0 | 147 s |
+| donor-service (MS1) | 150 | 188 | 0 | 75 s |
+| collection-service (MS2) | 137 | 137 | 0 | 245 s |
+| lab-service (MS3) | 86 | 110 | 0 | 174 s |
+| stock-service (MS4) | 202 | 247 | 0 | 214 s |
+| transfusion-service (MS5) | 82 | 82 | 0 | 277 s |
+| geo-service (MS7) | 87 | 87 | 0 | 182 s |
+| Total | 814 | 921 | 0 | |
+
+Comptage de MS4 : l'attribut tests de Surefire vaut 0 pour OrderServiceTest et UnitServiceTest (classes @Nested) ; leurs 19 + 19 cas
+sont comptes par les elements testcase (209 + 38 = 247).
+
+Nouveaux tests
+| Sujet | Classes |
+|---|---|
+| Tri inconnu (ou option ignorecase) : 400 VALIDATION_ERROR sur sort ; chaque tri admis : 200 | DonorInputValidationTest (MS1), AnalysisControllerTest (MS3), UnitControllerTest et OrderControllerTest (MS4) |
+| Filet PropertyReferenceException -> meme 400 | GlobalExceptionHandlerTest (MS3, MS4) |
+| MS1 : 256 caracteres -> 400 sur le champ, 255 accepte (creation, modification, ajournement) | DonorInputValidationTest |
+
+Defaut d'origine, reproduit avant correction
+- MS3 : PropertyReferenceException (findAll, findByStatus). MS1 et MS4 : InvalidDataAccessApiUsageException, cause UnknownPathException
+  (requetes @Query). Non gerees, donc 500. Les tris sur des champs internes (version, keycloakUserId...) repondaient 200.
+- sort=id,asc,ignorecase : 500 aussi dans MS1 et MS4 (lower() sur une colonne non textuelle), trouve pendant le lot et corrige.
+- MS1 : 256 caracteres donnaient 409 UNIQUE_CONSTRAINT_VIOLATION.
+MS2, MS5 et MS7 : aucun endpoint ne recoit de Pageable, un parametre sort est ignore (200, verifie en reel : B8-scenario.txt). Aucun changement.

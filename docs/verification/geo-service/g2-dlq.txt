@@ -1,0 +1,11 @@
+# G-2 verification 6 - files geo-service et DLQ (API de gestion RabbitMQ) - 2026-12-10T06:43:49Z
+| File | Messages | Consommateurs |
+|---|---|---|
+| geo-service.donor.eligibility.changed | 0 | 1 |
+| geo-service.donor.eligibility.changed.dlq | 0 | 0 |
+| geo-service.donor.registered | 0 | 1 |
+| geo-service.donor.registered.dlq | 0 | 0 |
+| geo-service.donor.updated | 0 | 1 |
+| geo-service.donor.updated.dlq | 0 | 0 |
+| geo-service.stock.level.critical | 0 | 1 |
+| geo-service.stock.level.critical.dlq | 0 | 0 |

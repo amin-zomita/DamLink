@@ -1,0 +1,21 @@
+Lot B5 - extraits des journaux (14/12/2026)
+
+== MS2 collection-service
+2026-12-14T01:14:44.807+01:00  INFO 13400 --- [collection-service] [nio-8082-exec-3] c.d.c.m.CollectionEventPublisher         : Événement RabbitMQ publié: donation.collected (donationId=1)
+2026-12-14T01:15:02.859+01:00  INFO 13400 --- [collection-service] [nio-8082-exec-7] c.d.c.m.CollectionEventPublisher         : Événement RabbitMQ publié: donation.collected (donationId=2)
+
+== MS3 lab-service
+2026-12-14T01:14:44.995+01:00  INFO 18400 --- [lab-service] [ntContainer#0-1] c.damlink.lab.service.AnalysisService    : Analyse créée depuis donation.collected pour la poche DL-2026-001000
+2026-12-14T01:14:47.646+01:00  INFO 18400 --- [lab-service] [nio-8083-exec-4] c.damlink.lab.service.AnalysisService    : Poche DL-2026-001000 : décision QUALIFIED
+2026-12-14T01:14:47.661+01:00  INFO 18400 --- [lab-service] [nio-8083-exec-4] c.d.lab.messaging.RabbitEventRelay       : Événement publié bag.qualified 28cb95b9-bd20-41b3-938c-c9bdabaa1f4d
+2026-12-14T01:14:50.611+01:00  INFO 18400 --- [lab-service] [ntContainer#0-1] c.d.l.m.c.DonationCollectedConsumer      : Événement 245d5b40-266e-4618-b929-dd57b005387d déjà traité, ignoré
+2026-12-14T01:15:02.869+01:00  INFO 18400 --- [lab-service] [ntContainer#0-1] c.damlink.lab.service.AnalysisService    : Analyse créée depuis donation.collected pour la poche DL-2026-001001
+2026-12-14T01:15:02.915+01:00  INFO 18400 --- [lab-service] [nio-8083-exec-9] c.damlink.lab.service.AnalysisService    : Poche DL-2026-000002 : décision QUALIFIED
+2026-12-14T01:15:02.918+01:00  INFO 18400 --- [lab-service] [nio-8083-exec-9] c.d.lab.messaging.RabbitEventRelay       : Événement publié bag.qualified 65f42c37-6e4e-46a7-b88a-453713ce6b78
+2026-12-14T01:16:31.212+01:00  INFO 18400 --- [lab-service] [ntContainer#0-1] c.damlink.lab.service.AnalysisService    : Analyse créée depuis donation.collected pour la poche DL-2026-001002
+
+== MS4 stock-service (la republication de bag.qualified 28cb95b9 est ignoree en DEBUG : aucun second mouvement)
+2026-12-14T01:14:47.771+01:00  INFO 19256 --- [stock-service] [ntContainer#0-1] com.damlink.stock.service.UnitService    : Unite DL-2026-001000 entree en stock (O_NEG RED_CELLS, centre CNTS-TUNIS, peremption 2027-01-25)
+2026-12-14T01:14:47.789+01:00  INFO 19256 --- [stock-service] [ntContainer#0-1] c.d.s.m.consumer.BagQualifiedConsumer    : Evenement bag.qualified 28cb95b9-bd20-41b3-938c-c9bdabaa1f4d traite (poche DL-2026-001000)
+2026-12-14T01:15:02.939+01:00  INFO 19256 --- [stock-service] [ntContainer#0-1] com.damlink.stock.service.UnitService    : Unite DL-2026-000002 entree en stock (A_POS RED_CELLS, centre CNTS-TUNIS, peremption 2027-01-23)
+2026-12-14T01:15:02.941+01:00  INFO 19256 --- [stock-service] [ntContainer#0-1] c.d.s.m.consumer.BagQualifiedConsumer    : Evenement bag.qualified 65f42c37-6e4e-46a7-b88a-453713ce6b78 traite (poche DL-2026-000002)

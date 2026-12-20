@@ -12,6 +12,7 @@ dist/
 # Secrets et surcharges locales (jamais dans Git)
 *.local.*
 secrets.local.txt
+secrets*.txt
 .env
 
 # Fichiers H2

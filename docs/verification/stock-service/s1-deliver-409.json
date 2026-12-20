@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Règle métier violée","status":409,"detail":"Unités non délivrables (périmées, en quarantaine ou plus réservées) : DL-2026-900034","instance":"/api/v1/orders/3/status","code":"UNIT_NOT_DELIVERABLE"}

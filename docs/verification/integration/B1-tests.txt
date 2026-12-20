@@ -1,0 +1,19 @@
+Lot B1 - resultats des tests (13/12/2026)
+Commande : ./mvnw.cmd -B clean test depuis chaque dossier, aucun service DamLink demarre.
+Relance par le supervisor apres les corrections des agents.
+
+| Projet | Avant (audit A) | Apres B1 | Echecs / erreurs | Resultat |
+|---|---:|---:|---:|---|
+| donor-service (MS1) | 25 | 42 | 0 | BUILD SUCCESS |
+| collection-service (MS2) | 5 | 16 | 0 | BUILD SUCCESS |
+| stock-service (MS4, non modifie) | 165 | 165 | 0 | BUILD SUCCESS |
+| geo-service (MS7, non modifie) | 77 | 77 | 0 | BUILD SUCCESS |
+
+Nouveaux tests MS1 : rattachement par preferred_username + enregistrement du sub, second appel sans reecriture,
+sub different -> 409 DONOR_IDENTITY_MISMATCH (Problem Details), repli par sub, DONOR_NOT_FOUND,
+proprietaire /{id}/eligibility (200 / 403 DONOR_NOT_OWNED), create refuse username ou sub deja rattache,
+/me/eligibility 401 / 403 / 200 (non capture par /{id}/eligibility).
+Nouveaux tests MS2 : donorId reel (1) enregistre dans le rendez-vous, la donation et l'evenement,
+CONFIRMED, refus 409 DONOR_NOT_ELIGIBLE sans creation, repli PENDING_VERIFICATION (donorId null),
+401 relaye (pas 503), 404 DONOR_NOT_FOUND, propriete par sub (403 / liste filtree), 409 DONOR_ID_UNRESOLVED,
+DonorClientFallbackFactory : 401, 403, 404, 409, 500, RetryableException, CallNotPermittedException.

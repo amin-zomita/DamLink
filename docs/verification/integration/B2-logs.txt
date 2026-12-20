@@ -1,0 +1,106 @@
+Lot B2 - contrat MS5 <-> MS4 - extraits de logs
+Date : 2026-12-13 - Agent : integration-tester
+Sources : services/transfusion-service/target/run.log (MS5, PID JVM 16256), services/stock-service/target/run.log
+(MS4 : 4 demarrages successifs, PID JVM 20124, 18672, 14448, puis dernier demarrage).
+Les logs Windows sont en CP1252 : convertis en UTF-8 pour cet extrait. Prefixe (PID, nom d'application) raccourci.
+En-tete Authorization : present dans le log Feign de MS5 (logger-level=headers), valeur remplacee par 'Bearer ***'.
+Les en-tetes de reponse sans interet (cache-control, date, ...) sont omis.
+Lancement de MS5 : .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--spring.cloud.openfeign.client.config.stock-service.logger-level=headers --logging.level.com.damlink.transfusion.feign=DEBUG"
+Lancement de MS4 (etape d seulement, verification active) : "-Dspring-boot.run.arguments=--spring.cloud.openfeign.client.config.transfusion-service.logger-level=basic --logging.level.com.damlink.stock.client=DEBUG"
+
+== Demarrage : donnees de demo ==
+2026-12-13T14:06:19.715 INFO [main] c.damlink.stock.StockServiceApplication  : No active profile set, falling back to 1 default profile: "dev"
+2026-12-13T14:06:35.245 INFO [main] c.damlink.stock.config.DataInitializer   : Donnees de demonstration inserees : 2 centres, 39 unites, 1 commande
+2026-12-13T14:06:35.381 INFO [main] c.d.stock.service.StockLevelMonitor      : Etat initial des seuils calcule : 16 couples (centre, groupe), 11 sous le seuil, aucune notification
+2026-12-13T14:06:51.342 INFO [main] c.d.t.TransfusionServiceApplication      : No active profile set, falling back to 1 default profile: "default"
+2026-12-13T14:07:06.737 INFO [main] c.d.transfusion.config.DataInitializer   : Hôpitaux de démo créés : 1 = CHU démo Tunis, 2 = Hôpital démo Sfax
+(aucune ligne de niveau ERROR dans le log MS5 ; la seule occurrence du mot 'ERROR' est la ligne DEBUG Feign '<--- ERROR UnknownHostException' de l'etape c)
+
+== Etape a : commande A_POS, reservation, delivrance (MS4, verification hopital desactivee) ==
+2026-12-13T14:07:31.352 WARN [nio-8084-exec-3] c.d.stock.service.HospitalVerifier       : Verification de l'hopital 1 desactivee (damlink.stock.hospital-verification.enabled=false) : commande acceptee sans appel a transfusion-service
+2026-12-13T14:07:31.399 INFO [nio-8084-exec-3] com.damlink.stock.service.OrderService   : Commande 2 creee : hopital 1, 1 x A_POS RED_CELLS, NORMAL
+2026-12-13T14:07:36.582 INFO [nio-8084-exec-2] com.damlink.stock.service.OrderService   : Commande 2 : PENDING -> RESERVED
+2026-12-13T14:07:37.473 INFO [nio-8084-exec-4] com.damlink.stock.service.OrderService   : Commande 2 : RESERVED -> DELIVERED
+
+== Etape a : POST /transfusions DL-2026-900034 (MS5 : appel Feign, publication) ==
+2026-12-13T14:07:44.715 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> GET http://stock-service/api/v1/units/DL-2026-900034 HTTP/1.1
+2026-12-13T14:07:44.730 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] Authorization: Bearer ***
+2026-12-13T14:07:44.730 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> END HTTP (0-byte body)
+2026-12-13T14:07:44.953 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] <--- HTTP/1.1 200 (235ms)
+2026-12-13T14:07:44.953 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] <--- END HTTP (335-byte body)
+2026-12-13T14:07:45.048 INFO [nio-8085-exec-5] c.d.t.m.TransfusionEventPublisher        : Événement RabbitMQ publié [transfusion.recorded] (id=840b1892-ea25-497b-ac40-689933f9dae7)
+
+== Etape a : consommation transfusion.recorded (MS4) ==
+2026-12-13T14:07:45.128 INFO [ntContainer#1-1] com.damlink.stock.service.UnitService    : Unite DL-2026-900034 transfusee (transfusion 1, hopital 1)
+2026-12-13T14:07:45.130 INFO [ntContainer#1-1] c.d.s.m.c.TransfusionRecordedConsumer    : Evenement transfusion.recorded 840b1892-ea25-497b-ac40-689933f9dae7 traite (unite DL-2026-900034)
+
+== Etape b : hospital2 / DL-2026-900003 -> 403 relaye ; hospital1 / DL-2026-999999 -> 404 (MS5) ==
+2026-12-13T14:08:03.690 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> GET http://stock-service/api/v1/units/DL-2026-900003 HTTP/1.1
+2026-12-13T14:08:03.690 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] Authorization: Bearer ***
+2026-12-13T14:08:03.690 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> END HTTP (0-byte body)
+2026-12-13T14:08:03.713 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] <--- HTTP/1.1 403 (22ms)
+2026-12-13T14:08:03.713 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] <--- END HTTP (199-byte body)
+2026-12-13T14:08:03.720 WARN [nio-8085-exec-3] c.d.t.feign.StockClientFallbackFactory   : stock-service a refusé l'accès à l'unité DL-2026-900003 (HTTP 403)
+2026-12-13T14:08:04.482 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> GET http://stock-service/api/v1/units/DL-2026-999999 HTTP/1.1
+2026-12-13T14:08:04.482 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] Authorization: Bearer ***
+2026-12-13T14:08:04.482 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> END HTTP (0-byte body)
+2026-12-13T14:08:04.496 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] <--- HTTP/1.1 404 (13ms)
+2026-12-13T14:08:04.514 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] <--- END HTTP (173-byte body)
+
+== Etape c : arret propre de MS4 (System.exit par agent d'attachement JVM) ==
+2026-12-13T14:08:13.668 INFO [ionShutdownHook] o.s.c.n.e.s.EurekaServiceRegistry        : Unregistering application STOCK-SERVICE with eureka with status DOWN
+2026-12-13T14:08:14.661 INFO [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-13T14:08:14.914 INFO [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-13T14:08:14.938 INFO [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2026-12-13T14:08:17.963 INFO [ionShutdownHook] com.netflix.discovery.DiscoveryClient    : DiscoveryClient_STOCK-SERVICE/localhost:stock-service:8084 - deregister  status: 200
+
+== Etape c : POST /transfusions DL-2026-900003, MS4 arrete (MS5 : repli -> 503) ==
+2026-12-13T14:09:03.128 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> GET http://stock-service/api/v1/units/DL-2026-900003 HTTP/1.1
+2026-12-13T14:09:03.129 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] Authorization: Bearer ***
+2026-12-13T14:09:03.129 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> END HTTP (0-byte body)
+2026-12-13T14:09:03.130 WARN [pool-2-thread-1] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: stock-service
+2026-12-13T14:09:03.131 WARN [pool-2-thread-1] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-13T14:09:07.134 WARN [io-8085-exec-10] c.d.t.feign.StockClientFallbackFactory   : stock-service indisponible pour l'unité DL-2026-900003 : TimeoutException (HTTP -1)
+2026-12-13T14:09:10.395 WARN [pool-2-thread-1] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: stock-service
+2026-12-13T14:09:10.396 WARN [pool-2-thread-1] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-13T14:09:10.397 DEBUG [pool-2-thread-1] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] <--- ERROR UnknownHostException: stock-service (7267ms)
+
+== Etape c : MS4 relance, meme requete -> 201 ==
+2026-12-13T14:09:38.772 INFO [main] c.damlink.stock.StockServiceApplication  : Started StockServiceApplication in 16.722 seconds (process running for 17.249)
+2026-12-13T14:09:38.908 INFO [main] c.damlink.stock.config.DataInitializer   : Donnees de demonstration deja presentes : aucune insertion
+2026-12-13T14:09:39.054 INFO [main] c.d.stock.service.StockLevelMonitor      : Etat initial des seuils calcule : 16 couples (centre, groupe), 11 sous le seuil, aucune notification
+2026-12-13T14:10:11.336 DEBUG [pool-2-thread-2] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> GET http://stock-service/api/v1/units/DL-2026-900003 HTTP/1.1
+2026-12-13T14:10:11.336 DEBUG [pool-2-thread-2] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] Authorization: Bearer ***
+2026-12-13T14:10:11.336 DEBUG [pool-2-thread-2] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] ---> END HTTP (0-byte body)
+2026-12-13T14:10:11.486 DEBUG [pool-2-thread-2] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] <--- HTTP/1.1 200 (151ms)
+2026-12-13T14:10:11.488 DEBUG [pool-2-thread-2] c.damlink.transfusion.feign.StockClient  : [StockClient#getUnitByCode] <--- END HTTP (334-byte body)
+2026-12-13T14:10:11.497 INFO [nio-8085-exec-9] c.d.t.m.TransfusionEventPublisher        : Événement RabbitMQ publié [transfusion.recorded] (id=768aa8de-f755-4185-a200-7149932c24f1)
+2026-12-13T14:10:11.564 INFO [ntContainer#1-1] com.damlink.stock.service.UnitService    : Unite DL-2026-900003 transfusee (transfusion 2, hopital 1)
+2026-12-13T14:10:11.576 INFO [ntContainer#1-1] c.d.s.m.c.TransfusionRecordedConsumer    : Evenement transfusion.recorded 768aa8de-f755-4185-a200-7149932c24f1 traite (unite DL-2026-900003)
+
+== Etape d : verification hopital activee (MS4 relance, Feign basic) : POST /orders O_NEG -> 201 ==
+2026-12-13T14:11:42.160 DEBUG [pool-2-thread-1] c.d.stock.client.TransfusionClient       : [TransfusionClient#getHospital] ---> GET http://transfusion-service/api/v1/hospitals/1 HTTP/1.1
+2026-12-13T14:11:42.254 DEBUG [pool-2-thread-1] c.d.stock.client.TransfusionClient       : [TransfusionClient#getHospital] <--- HTTP/1.1 200 (94ms)
+2026-12-13T14:11:42.320 INFO [nio-8084-exec-3] com.damlink.stock.service.OrderService   : Commande 3 creee : hopital 1, 1 x O_NEG RED_CELLS, NORMAL
+MS5 : pas de journal des requetes entrantes ; preuve par metriques Actuator (voir B2-transfusion-stock.txt, diagnostic direct sur 8085).
+
+== Etape d : arret propre de MS5 ==
+2026-12-13T14:12:03.351 INFO [ionShutdownHook] o.s.c.n.e.s.EurekaServiceRegistry        : Unregistering application TRANSFUSION-SERVICE with eureka with status DOWN
+2026-12-13T14:12:03.354 INFO [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-13T14:12:03.536 INFO [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-13T14:12:03.562 INFO [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2026-12-13T14:12:06.592 INFO [ionShutdownHook] com.netflix.discovery.DiscoveryClient    : DiscoveryClient_TRANSFUSION-SERVICE/localhost:transfusion-service:8085 - deregister  status: 200
+
+== Etape d : MS5 arrete, POST /orders -> repli MS4 -> 503 REMOTE_UNAVAILABLE ==
+2026-12-13T14:12:42.285 DEBUG [pool-2-thread-2] c.d.stock.client.TransfusionClient       : [TransfusionClient#getHospital] ---> GET http://transfusion-service/api/v1/hospitals/1 HTTP/1.1
+2026-12-13T14:12:42.286 WARN [pool-2-thread-2] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: transfusion-service
+2026-12-13T14:12:42.287 WARN [pool-2-thread-2] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-13T14:12:43.315 WARN [pool-2-thread-2] o.s.c.l.core.RoundRobinLoadBalancer      : No servers available for service: transfusion-service
+2026-12-13T14:12:43.315 WARN [pool-2-thread-2] RetryableFeignBlockingLoadBalancerClient : Service instance was not resolved, executing the original request
+2026-12-13T14:12:43.316 DEBUG [pool-2-thread-2] c.d.stock.client.TransfusionClient       : [TransfusionClient#getHospital] <--- ERROR UnknownHostException: transfusion-service (1030ms)
+2026-12-13T14:12:43.324 WARN [nio-8084-exec-2] c.d.s.c.TransfusionClientFallbackFactory : Repli transfusion-service pour l'hopital 1 : RetryableException (statut HTTP -1)
+2026-12-13T14:12:43.328 WARN [nio-8084-exec-2] c.d.s.exception.GlobalExceptionHandler   : Service distant indisponible : transfusion-service indisponible : vérification de l'hôpital impossible, commande refusée
+
+== Etape d : retour a enabled=false, MS4 relance ==
+2026-12-13T14:13:30.626 INFO [main] c.damlink.stock.StockServiceApplication  : Started StockServiceApplication in 20.091 seconds (process running for 20.643)
+2026-12-13T14:13:30.890 INFO [main] c.damlink.stock.config.DataInitializer   : Donnees de demonstration deja presentes : aucune insertion

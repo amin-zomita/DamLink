@@ -1,0 +1,273 @@
+Lot B8 - scénario final de bout en bout, 19/12/2026 (aucun jeton ni secret dans ce fichier)
+Tous les appels passent par la Gateway (http://localhost:8090/api/v1), sauf les relevés Actuator de la partie C, signalés comme diagnostic.
+Composants (java -jar, profil dev) : Eureka 8761, Config 8888, Gateway 8090, MS1 à MS5 (8081 à 8085), MS7 8087. Interrupteur
+damlink.stock.hospital-verification.enabled=true, lu dans config-repo. Jetons Keycloak réels, gardés en mémoire. Réponses tronquées à 420 caractères ;
+quand la valeur contrôlée dépasse la coupure (niveau O_NEG par exemple), elle est donnée dans le libellé et vérifiée par le script.
+
+SAUVEGARDES (hors du dépôt)
+- avant le lot : C:\Users\Amine\Downloads\DamLink-sauvegardes\B8-2026-12-19 (copies H2 de MS1, MS2, MS3 à l'empreinte identique ; mysqldump de
+  damlink_stock et damlink_transfusion ; pg_dump de damlink_geo), services arrêtés ;
+- avant chaque remise à zéro : C:\Users\Amine\Downloads\DamLink-sauvegardes\demo-AAAAMMJJ-HHMMSS.
+RÉINITIALISATION : docs/demo/remise-a-zero.ps1 (MS1 à MS5, donor_locations et alertes de MS7 ensemble ; Keycloak intact).
+
+ESSAI 1, ÉCARTÉ : étapes 1 à 5, 6a, 6b, 6d et 7 OK, mais transfusion-service ne s'était pas arrêté (Ctrl+C ignoré par les processus lancés depuis un
+script), donc le 503 n'était pas prouvé (2 KO, outil de démo en cause et non un service). Corrigé dans docs/demo/terminal-demo.ps1. Les 9 composants ont
+été arrêtés par les crochets d'arrêt Spring (« Graceful shutdown complete » dans les 9 journaux), puis TOUT a été rejoué sur des données neuves.
+ESSAI 2, CI-DESSOUS : 0 KO. Démarrage complet : 93 s.
+
+PARTIE A : donnees recreees et recit (etapes 1 a 5) ; debut 2026-12-19 11:29:23, base http://localhost:8090/api/v1
+
+--- 0. Donnees recreees = demo-data.md  [11:29:23] ---
+[OK] GET /centers [stock1] -> 200 (attendu 200 ; centres 1 et 2)
+     [{"id":1,"code":"CNTS-TUNIS","name":"CNTS Tunis","city":"Tunis","latitude":36.8065,"longitude":10.1815,"active":true},{"id":2,"code":"CRTS-SFAX","name":"CRTS Sfax","city":"Sfax","latitude":34.7406,"longitude":10.7603,"active":true}]
+[OK] GET /units?size=1 [stock1] -> 200 (attendu 200 ; 39 unites)
+     {"content":[{"id":2,"code":"DL-2026-900002","donationId":9002,"bloodGroup":"A_POS","productType":"RED_CELLS","collectedAt":"2026-11-05T07:30:00Z","qualifiedAt":"2026-11-06T08:30:00Z","expiryDate":"2026-12-17","expired":true,"status":"EXPIRED","centerId":1,"centerCode":"CNTS-TUNIS","deliveredToHospitalId":null,"updatedAt":"2026-12-19T10:29:04Z"}],"page":{"size":1,"number":0,"totalElements":39,"totalPages":39}}
+[OK] GET /units/summary?centerId=1 [stock1] -> 200 (attendu 200 ; O_NEG 11 = seuil 10 + 1)
+     [{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"A_POS","available":2,"threshold":15,"critical":true},{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"A_NEG","available":6,"threshold":5,"critical":false},{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"B_POS","available":2,"threshold":10,"critical":true},{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"B_NEG","available":4,"threshold":3,"critical...
+[OK] GET /hospitals/1 [hospital1] -> 200 (attendu 200)
+     {"id":1,"name":"CHU démo Tunis","city":"Tunis","address":"Boulevard du 9 Avril, Tunis","phone":"+21671000001","active":true,"createdAt":"2026-12-19T10:29:01Z"}
+[OK] GET /hospitals/2 [hospital2] -> 200 (attendu 200)
+     {"id":2,"name":"Hôpital démo Sfax","city":"Sfax","address":"Route El Ain, Sfax","phone":"+21674000002","active":true,"createdAt":"2026-12-19T10:29:01Z"}
+[OK] GET /donors/me [donor1] -> 200 (attendu 200)
+     {"id":1,"fullName":"Youssef Ben Ali","email":"donor1@damlink.local","cin":"87654321","bloodGroup":"O_NEG","city":"Tunis","latitude":36.8335,"longitude":10.1815,"lastDonationDate":null,"nextEligibleDate":null,"status":"ELIGIBLE"}
+[OK] GET /donors/me/eligibility [donor1] -> 200 (attendu 200)
+     {"donorId":1,"eligible":true,"reason":"OK","nextEligibleDate":null}
+[OK] GET /donors/me [donor2] -> 200 (attendu 200)
+     {"id":2,"fullName":"Salma Trabelsi","email":"donor2@damlink.local","cin":"11223344","bloodGroup":"A_POS","city":"Tunis","latitude":36.8065,"longitude":10.2488,"lastDonationDate":null,"nextEligibleDate":null,"status":"DEFERRED"}
+[OK] GET /donors/me/eligibility [donor2] -> 200 (attendu 200 ; ajourne, J+15)
+     {"donorId":2,"eligible":false,"reason":"ACTIVE_DEFERRAL","nextEligibleDate":"2027-01-03"}
+[OK] GET /analyses?sort=bagCode [lab1] -> 200 (attendu 200 ; 4 analyses)
+     {"content":[{"id":1,"bagCode":"DL-2026-000001","donationId":1,"donorId":1,"declaredBloodGroup":"O_NEG","confirmedBloodGroup":null,"status":"PENDING","rejectionReason":null,"rejectionCategory":null,"results":null,"collectedAt":"2026-12-17T10:28:46.500186Z","reviewRequested":false,"reviewReason":null,"createdAt":"2026-12-19T10:28:46.500186Z","decidedAt":null},{"id":2,"bagCode":"DL-2026-000002","donationId":2,"donorId":...
+[OK] GET /geo/donors/nearby?lat=36.8065&lon=10.1815&radiusKm=10&bloodGroup=O_NEG [stock1] -> 200 (attendu 200 ; donor1 seul)
+     [{"donorId":1,"keycloakUsername":"donor1","bloodGroup":"O_NEG","distanceKm":3.01,"nextEligibleDate":null}]
+[OK] GET /geo/donors/nearby?lat=34.7406&lon=10.7603&radiusKm=10&bloodGroup=O_NEG [stock1] -> 200 (attendu 200 ; donneur de test 9001 a Sfax)
+     [{"donorId":9001,"keycloakUsername":null,"bloodGroup":"O_NEG","distanceKm":0.0,"nextEligibleDate":null}]
+[OK] GET /geo/alerts [stock1] -> 200 (attendu 200 ; aucune alerte)
+     {"content":[],"page":{"size":20,"number":0,"totalElements":0,"totalPages":0}}
+[OK] GET /campaigns [agent1] -> 200 (attendu 200 ; MS2 vide)
+     []
+     duree : 9.7 s
+
+--- 0 bis. Corrections B8 : tri inconnu et texte trop long  [11:29:33] ---
+[OK] GET /donors?sort=foo [agent1] -> 400 (attendu 400)
+     {"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/donors","code":"VALIDATION_ERROR","errors":[{"field":"sort","message":"propriété ou option de tri non autorisée"}]}
+[OK] GET /donors?sort=id,asc,ignorecase [agent1] -> 400 (attendu 400)
+     {"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/donors","code":"VALIDATION_ERROR","errors":[{"field":"sort","message":"propriété ou option de tri non autorisée"}]}
+[OK] GET /analyses?sort=foo [lab1] -> 400 (attendu 400)
+     {"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/analyses","code":"VALIDATION_ERROR","errors":[{"field":"sort","message":"tri impossible sur la propriété « foo »"}]}
+[OK] GET /units?sort=foo [stock1] -> 400 (attendu 400)
+     {"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/units","code":"VALIDATION_ERROR","errors":[{"message":"tri non pris en charge : foo (propriétés admises : id, code, donationId, bloodGroup, productType, collectedAt, qualifiedAt, expiryDate, status, deliveredToHospitalId, updatedAt)","field":"sort"}]}
+[OK] GET /units?sort=id,asc,ignorecase [stock1] -> 400 (attendu 400)
+     {"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/units","code":"VALIDATION_ERROR","errors":[{"message":"option ignorecase non prise en charge","field":"sort"}]}
+[OK] GET /orders?sort=foo [stock1] -> 400 (attendu 400)
+     {"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/orders","code":"VALIDATION_ERROR","errors":[{"message":"tri non pris en charge : foo (propriétés admises : id, hospitalId, centerId, bloodGroup, productType, quantity, urgency, status, statusReason, note, createdAt, reservedAt, deliveredAt, updatedAt)","field":"sort"}]}
+[OK] GET /orders?sort=id,asc,ignorecase [stock1] -> 400 (attendu 400)
+     {"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/orders","code":"VALIDATION_ERROR","errors":[{"message":"option ignorecase non prise en charge","field":"sort"}]}
+[OK] GET /campaigns?sort=foo [agent1] -> 200 (attendu 200 ; MS2, MS5, MS7 : parametre sort ignore)
+     []
+[OK] GET /sites?sort=foo [agent1] -> 200 (attendu 200 ; MS2, MS5, MS7 : parametre sort ignore)
+     []
+[OK] GET /appointments/me?sort=foo [donor1] -> 200 (attendu 200 ; MS2, MS5, MS7 : parametre sort ignore)
+     []
+[OK] GET /hospitals/1?sort=foo [admin1] -> 200 (attendu 200 ; MS2, MS5, MS7 : parametre sort ignore)
+     {"id":1,"name":"CHU démo Tunis","city":"Tunis","address":"Boulevard du 9 Avril, Tunis","phone":"+21671000001","active":true,"createdAt":"2026-12-19T10:29:01Z"}
+[OK] GET /geo/alerts?sort=foo [stock1] -> 200 (attendu 200 ; MS2, MS5, MS7 : parametre sort ignore)
+     {"content":[],"page":{"size":20,"number":0,"totalElements":0,"totalPages":0}}
+[OK] POST /donors/2/deferrals [agent1] {"permanent":false,"reason":"x...(256 caractères)","endDate":"2099-01-01"} -> 400 (attendu 400 ; MS1, 256 caracteres)
+     {"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/donors/2/deferrals","code":"VALIDATION_ERROR","errors":[{"field":"reason","message":"la taille doit être comprise entre 0 et 255"}]}
+     duree : 1.1 s
+
+--- Preparation (Preparer-Demo) : site, creneau, patient  [11:29:34] ---
+[OK] creneau 1, patient 1
+     duree : 0.7 s
+
+--- 1. Penurie  [11:29:35] ---
+[OK] POST /orders [hospital1] {"urgency":"URGENT","centerId":1,"quantity":2,"bloodGroup":"O_NEG","productType":"RED_CELLS"} -> 201 (attendu 201)
+     {"id":2,"hospitalId":1,"centerId":1,"bloodGroup":"O_NEG","productType":"RED_CELLS","quantity":2,"urgency":"URGENT","status":"PENDING","statusReason":null,"note":null,"lines":[],"createdAt":"2026-12-19T10:29:35.732258300Z","reservedAt":null,"deliveredAt":null,"updatedAt":"2026-12-19T10:29:35.732258300Z"}
+[OK] PATCH /orders/2/status [stock1] {"status":"RESERVED"} -> 200 (attendu 200 ; FEFO : les deux plus proches de la peremption)
+     {"id":2,"hospitalId":1,"centerId":1,"bloodGroup":"O_NEG","productType":"RED_CELLS","quantity":2,"urgency":"URGENT","status":"RESERVED","statusReason":null,"note":null,"lines":[{"unitCode":"DL-2026-900004","expiryDate":"2026-12-24"},{"unitCode":"DL-2026-900005","expiryDate":"2026-12-27"}],"createdAt":"2026-12-19T10:29:35Z","reservedAt":"2026-12-19T10:29:35.850788500Z","deliveredAt":null,"updatedAt":"2026-12-19T10:29:3...
+[OK] GET /units/summary?centerId=1 [stock1] -> 200 (attendu 200 ; O_NEG 9 sous le seuil 10)
+     [{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"A_POS","available":2,"threshold":15,"critical":true},{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"A_NEG","available":6,"threshold":5,"critical":false},{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"B_POS","available":2,"threshold":10,"critical":true},{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"B_NEG","available":4,"threshold":3,"critical...
+[OK] evenement : stock.level.critical -> MS7 cree l'alerte (0.5 s)
+[OK] GET /geo/alerts?status=OPEN [stock1] -> 200 (attendu 200)
+     {"content":[{"id":1,"centerId":1,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"O_NEG","compatibleGroups":["O_NEG"],"radiusKm":10.0,"availableUnits":9,"threshold":10,"status":"OPEN","recipientCount":1,"createdAt":"2026-12-19T10:29:36.065584Z","closedAt":null}],"page":{"size":20,"number":0,"totalElements":1,"totalPages":1}}
+[OK] GET /geo/alerts/me [donor1] -> 200 (attendu 200 ; 3 km)
+     [{"alertId":1,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"O_NEG","distanceKm":3.01,"createdAt":"2026-12-19T10:29:36.065584Z"}]
+[OK] GET /geo/alerts/me [donor2] -> 200 (attendu 200 ; donor2 ne voit rien)
+     []
+     duree : 1.6 s
+
+--- 2. Rendez-vous de donor1  [11:29:36] ---
+[OK] POST /appointments [donor1] {"slotId":1} -> 201 (attendu 201 ; MS2 -> MS1 /donors/me/eligibility)
+     {"id":1,"donorId":1,"slotId":1,"siteId":1,"siteName":"CNTS Tunis","slotDate":"2026-12-19","startTime":"09:00:00","endTime":"17:00:00","status":"CONFIRMED","statusReason":null,"createdAt":"2026-12-19T10:29:37.288717300Z","updatedAt":"2026-12-19T10:29:37.288717300Z"}
+     duree : 0.6 s
+
+--- 3. Prelevement  [11:29:37] ---
+[OK] POST /donations [agent1] {"appointmentId":1,"bloodGroup":"O_NEG","volumeMl":450} -> 201 (attendu 201)
+     {"id":1,"bagCode":"DL-2026-001000","appointmentId":1,"donorId":1,"siteId":1,"campaignId":null,"bloodGroup":"O_NEG","volumeMl":450,"collectedAt":"2026-12-19T10:29:37.438601200Z"}
+[OK] evenement : donation.collected -> MS3 cree l'analyse de DL-2026-001000 (0.7 s)
+[OK] evenement : donation.collected -> MS1 rend donor1 ineligible (0.0 s)
+[OK] GET /donors/me/eligibility [donor1] -> 200 (attendu 200 ; +56 jours)
+     {"donorId":1,"eligible":false,"reason":"MIN_DELAY_NOT_ELAPSED","nextEligibleDate":"2027-02-13"}
+[OK] evenement : donor.eligibility.changed -> MS7 : donor1 absent de nearby (0.0 s)
+[OK] GET /geo/donors/nearby?lat=36.8065&lon=10.1815&radiusKm=10&bloodGroup=O_NEG [stock1] -> 200 (attendu 200)
+     []
+     duree : 1.0 s
+
+--- 4. Analyse et qualification  [11:29:38] ---
+[OK] PUT /analyses/5/results [lab1] {"hcv":"NEGATIVE","confirmedBloodGroup":"O_NEG","hbv":"NEGATIVE","syphilis":"NEGATIVE","hiv":"NEGATIVE","hemoglobin":14.5} -> 200 (attendu 200)
+     {"id":5,"bagCode":"DL-2026-001000","donationId":1,"donorId":1,"declaredBloodGroup":"O_NEG","confirmedBloodGroup":"O_NEG","status":"PENDING","rejectionReason":null,"rejectionCategory":null,"results":{"hiv":"NEGATIVE","hbv":"NEGATIVE","hcv":"NEGATIVE","syphilis":"NEGATIVE","hemoglobin":14.5,"enteredAt":"2026-12-19T10:29:38.496977500Z"},"collectedAt":"2026-12-19T10:29:37.438601Z","reviewRequested":false,"reviewReason":n...
+[OK] PATCH /analyses/5/decision [lab1] {"decision":"QUALIFIED"} -> 200 (attendu 200)
+     {"id":5,"bagCode":"DL-2026-001000","donationId":1,"donorId":1,"declaredBloodGroup":"O_NEG","confirmedBloodGroup":"O_NEG","status":"QUALIFIED","rejectionReason":null,"rejectionCategory":null,"results":{"hiv":"NEGATIVE","hbv":"NEGATIVE","hcv":"NEGATIVE","syphilis":"NEGATIVE","hemoglobin":14.5,"enteredAt":"2026-12-19T10:29:38.496978Z"},"collectedAt":"2026-12-19T10:29:37.438601Z","reviewRequested":false,"reviewReason":nu...
+[OK] evenement : bag.qualified -> MS4 cree l'unite DL-2026-001000 (0.4 s)
+[OK] GET /units/DL-2026-001000 [stock1] -> 200 (attendu 200)
+     {"id":40,"code":"DL-2026-001000","donationId":1,"bloodGroup":"O_NEG","productType":"RED_CELLS","collectedAt":"2026-12-19T10:29:37Z","qualifiedAt":"2026-12-19T10:29:38Z","expiryDate":"2027-01-30","expired":false,"status":"AVAILABLE","centerId":1,"centerCode":"CNTS-TUNIS","deliveredToHospitalId":null,"updatedAt":"2026-12-19T10:29:38Z"}
+[OK] GET /units/summary?centerId=1 [stock1] -> 200 (attendu 200 ; O_NEG remonte a 10, seuil rearme)
+     [{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"A_POS","available":2,"threshold":15,"critical":true},{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"A_NEG","available":6,"threshold":5,"critical":false},{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"B_POS","available":2,"threshold":10,"critical":true},{"centerId":1,"centerCode":"CNTS-TUNIS","bloodGroup":"B_NEG","available":4,"threshold":3,"critical...
+     duree : 0.7 s
+
+--- 5. Delivrance et transfusion  [11:29:39] ---
+[OK] PATCH /orders/2/status [stock1] {"status":"DELIVERED"} -> 200 (attendu 200)
+     {"id":2,"hospitalId":1,"centerId":1,"bloodGroup":"O_NEG","productType":"RED_CELLS","quantity":2,"urgency":"URGENT","status":"DELIVERED","statusReason":null,"note":null,"lines":[{"unitCode":"DL-2026-900004","expiryDate":"2026-12-24"},{"unitCode":"DL-2026-900005","expiryDate":"2026-12-27"}],"createdAt":"2026-12-19T10:29:35Z","reservedAt":"2026-12-19T10:29:35Z","deliveredAt":"2026-12-19T10:29:39.206714300Z","updatedAt":...
+[OK] GET /units/DL-2026-900004 [hospital1] -> 200 (attendu 200)
+     {"id":4,"code":"DL-2026-900004","donationId":9004,"bloodGroup":"O_NEG","productType":"RED_CELLS","collectedAt":"2026-11-12T07:30:00Z","qualifiedAt":"2026-11-13T08:30:00Z","expiryDate":"2026-12-24","expired":false,"status":"DELIVERED","centerId":1,"centerCode":"CNTS-TUNIS","deliveredToHospitalId":1,"updatedAt":"2026-12-19T10:29:39Z"}
+[OK] POST /transfusions [hospital1] {"patientId":1,"unitCode":"DL-2026-900004","nurseName":"Infirmiere demo"} -> 201 (attendu 201 ; MS5 -> MS4 /units/{code})
+     {"id":1,"patientId":1,"patientAnonymousCode":"PAT-DEMO-1","patientBloodGroup":"O_NEG","unitCode":"DL-2026-900004","hospitalId":1,"nurseName":"Infirmiere demo","notes":null,"transfusedAt":"2026-12-19T10:29:39.827972900Z","reactions":[]}
+[OK] evenement : transfusion.recorded -> MS4 : DL-2026-900004 TRANSFUSED (0.0 s)
+[OK] GET /units/DL-2026-900004/movements [stock1] -> 200 (attendu 200 ; journal complet)
+     [{"id":8,"unitCode":"DL-2026-900004","type":"ENTRY","fromStatus":null,"toStatus":"AVAILABLE","orderId":null,"reason":null,"actor":"system","occurredAt":"2026-12-19T10:29:04Z"},{"id":44,"unitCode":"DL-2026-900004","type":"RESERVATION","fromStatus":"AVAILABLE","toStatus":"RESERVED","orderId":2,"reason":null,"actor":"97037f8c-b5a5-45d6-a61c-f8d96510578d","occurredAt":"2026-12-19T10:29:35Z"},{"id":47,"unitCode":"DL-2026-...
+     duree : 0.9 s
+PARTIE A : 0 KO
+
+PARTIE B : robustesse et securite (etapes 6 et 7) ; debut 2026-12-19 11:29:47
+
+--- 6a. Securite  [11:29:47] ---
+[OK] GET /units [sans jeton] -> 401 (attendu 401)
+     (sans corps)
+[OK] GET /units [donor1] -> 403 (attendu 403)
+     (sans corps)
+[OK] GET /orders/2 [hospital2] -> 403 (attendu 403)
+     {"type":"about:blank","title":"Accès refusé","status":403,"detail":"La commande 2 appartient à un autre hôpital","instance":"/api/v1/orders/2","code":"FORBIDDEN"}
+     duree : 2.5 s
+
+--- 6b. Unite en quarantaine : delivrance refusee (A_NEG, 6 unites pour un seuil de 5)  [11:29:49] ---
+[OK] POST /orders [hospital1] {"urgency":"NORMAL","centerId":1,"quantity":1,"bloodGroup":"A_NEG","productType":"RED_CELLS"} -> 201 (attendu 201)
+     {"id":3,"hospitalId":1,"centerId":1,"bloodGroup":"A_NEG","productType":"RED_CELLS","quantity":1,"urgency":"NORMAL","status":"PENDING","statusReason":null,"note":null,"lines":[],"createdAt":"2026-12-19T10:29:49.830715800Z","reservedAt":null,"deliveredAt":null,"updatedAt":"2026-12-19T10:29:49.830715800Z"}
+[OK] PATCH /orders/3/status [stock1] {"status":"RESERVED"} -> 200 (attendu 200)
+     {"id":3,"hospitalId":1,"centerId":1,"bloodGroup":"A_NEG","productType":"RED_CELLS","quantity":1,"urgency":"NORMAL","status":"RESERVED","statusReason":null,"note":null,"lines":[{"unitCode":"DL-2026-900015","expiryDate":"2026-12-29"}],"createdAt":"2026-12-19T10:29:49Z","reservedAt":"2026-12-19T10:29:50.015884400Z","deliveredAt":null,"updatedAt":"2026-12-19T10:29:50.032338300Z"}
+[OK] PATCH /units/DL-2026-900015/status [stock1] {"status":"QUARANTINED","reason":"Poche suspecte (demo)"} -> 200 (attendu 200)
+     {"id":15,"code":"DL-2026-900015","donationId":9015,"bloodGroup":"A_NEG","productType":"RED_CELLS","collectedAt":"2026-11-17T07:30:00Z","qualifiedAt":"2026-11-18T08:30:00Z","expiryDate":"2026-12-29","expired":false,"status":"QUARANTINED","centerId":1,"centerCode":"CNTS-TUNIS","deliveredToHospitalId":null,"updatedAt":"2026-12-19T10:29:50.093052700Z"}
+[OK] PATCH /orders/3/status [stock1] {"status":"DELIVERED"} -> 409 (attendu 409)
+     {"type":"about:blank","title":"Règle métier violée","status":409,"detail":"Unités non délivrables (périmées, en quarantaine ou plus réservées) : DL-2026-900015","instance":"/api/v1/orders/3/status","code":"UNIT_NOT_DELIVERABLE"}
+[OK] PATCH /units/DL-2026-900015/status [stock1] {"status":"AVAILABLE","reason":"Controle conforme (demo)"} -> 200 (attendu 200 ; levee : retour a RESERVED pour sa commande)
+     {"id":15,"code":"DL-2026-900015","donationId":9015,"bloodGroup":"A_NEG","productType":"RED_CELLS","collectedAt":"2026-11-17T07:30:00Z","qualifiedAt":"2026-11-18T08:30:00Z","expiryDate":"2026-12-29","expired":false,"status":"RESERVED","centerId":1,"centerCode":"CNTS-TUNIS","deliveredToHospitalId":null,"updatedAt":"2026-12-19T10:29:50.180577900Z"}
+[OK] PATCH /orders/3/status [stock1] {"status":"DELIVERED"} -> 200 (attendu 200)
+     {"id":3,"hospitalId":1,"centerId":1,"bloodGroup":"A_NEG","productType":"RED_CELLS","quantity":1,"urgency":"NORMAL","status":"DELIVERED","statusReason":null,"note":null,"lines":[{"unitCode":"DL-2026-900015","expiryDate":"2026-12-29"}],"createdAt":"2026-12-19T10:29:49Z","reservedAt":"2026-12-19T10:29:50Z","deliveredAt":"2026-12-19T10:29:50.236331800Z","updatedAt":"2026-12-19T10:29:50.236331800Z"}
+     duree : 0.7 s
+
+--- 6c. MS5 arrete puis relance  [11:29:50] ---
+     transfusion-service arrete (Ctrl+C), port 8085 libre : True
+[OK] POST /orders [hospital1] {"urgency":"NORMAL","centerId":1,"quantity":1,"bloodGroup":"A_NEG","productType":"RED_CELLS"} -> 503 (attendu 503)
+     {"type":"about:blank","title":"Service indisponible","status":503,"detail":"transfusion-service indisponible : vérification de l'hôpital impossible, commande refusée","instance":"/api/v1/orders","code":"REMOTE_UNAVAILABLE"}
+     commandes en base : 3 (commande 1 de demo + les 2 du scenario : rien n'a ete cree)
+[OK] POST /orders [hospital1] apres relance -> 201 (attendu 201), 1.5 s apres health UP (Eureka + circuit)
+[OK] PATCH /orders/4/status [hospital1] {"status":"CANCELLED","reason":"Fin du controle (demo)"} -> 200 (attendu 200)
+     {"id":4,"hospitalId":1,"centerId":1,"bloodGroup":"A_NEG","productType":"RED_CELLS","quantity":1,"urgency":"NORMAL","status":"CANCELLED","statusReason":"Fin du controle (demo)","note":null,"lines":[],"createdAt":"2026-12-19T10:30:24Z","reservedAt":null,"deliveredAt":null,"updatedAt":"2026-12-19T10:30:24.212774400Z"}
+     duree : 34.0 s
+
+--- 6d. Cloture de l'alerte  [11:30:24] ---
+[OK] PATCH /geo/alerts/1/status [stock1] {"status":"CLOSED","reason":"Stock reconstitue"} -> 200 (attendu 200)
+     {"id":1,"centerId":1,"centerName":"CNTS Tunis","centerLatitude":36.8065,"centerLongitude":10.1815,"bloodGroup":"O_NEG","compatibleGroups":["O_NEG"],"radiusKm":10.0,"availableUnits":9,"threshold":10,"status":"CLOSED","recipientCount":1,"createdAt":"2026-12-19T10:29:36.065584Z","closedAt":"2026-12-19T10:30:24.394062400Z"}
+[OK] PATCH /geo/alerts/1/status [stock1] {"status":"CLOSED"} -> 409 (attendu 409)
+     {"type":"about:blank","title":"Règle métier violée","status":409,"detail":"L'alerte 1 est deja CLOSED","instance":"/api/v1/geo/alerts/1/status","code":"INVALID_STATUS_TRANSITION"}
+[OK] GET /geo/alerts/me [donor1] -> 200 (attendu 200 ; plus d'alerte pour donor1)
+     []
+     duree : 0.3 s
+
+--- 7. Etat final  [11:30:24] ---
+     donor-service.bag.rejected : 0 message(s), 1 consommateur(s)
+     donor-service.donation.collected : 0 message(s), 1 consommateur(s)
+     geo-service.donor.eligibility.changed : 0 message(s), 1 consommateur(s)
+     geo-service.donor.registered : 0 message(s), 1 consommateur(s)
+     geo-service.donor.updated : 0 message(s), 1 consommateur(s)
+     geo-service.stock.level.critical : 0 message(s), 1 consommateur(s)
+     lab-service.donation.collected : 0 message(s), 1 consommateur(s)
+     lab-service.transfusion.reaction.reported : 0 message(s), 1 consommateur(s)
+     stock-service.bag.qualified : 0 message(s), 1 consommateur(s)
+     stock-service.transfusion.recorded : 0 message(s), 1 consommateur(s)
+[OK] 10 files, 1 consommateur chacune, aucun message en attente
+[OK] 10 DLQ, toutes vides
+[OK] Eureka : 8 applications UP : COLLECTION-SERVICE:8082, CONFIG-SERVER:8888, DONOR-SERVICE:8081, GATEWAY-SERVICE:8090, GEO-SERVICE:8087, LAB-SERVICE:8083, STOCK-SERVICE:8084, TRANSFUSION-SERVICE:8085
+     duree : 5.2 s
+PARTIE B : 0 KO
+
+PARTIE C : journaux et réponses 5xx (journaux du 2026-12-19 depuis 11:27:42, démarrage de cette répétition ; relevé fait après 11:30:29)
+
+1. Niveau ERROR et exceptions non gérées (target/run.log des 9 composants)
+   ERROR : 0 partout. "Servlet.service() ... threw exception" : 0 partout. Traces de pile : 0 partout.
+
+2. WARN distincts
+   Au démarrage, bénins :
+   - 10 x "Spring Cloud LoadBalancer is currently working with the default cache" : 1 par composant, 2 pour transfusion-service (relancé)
+   -  9 x "Ignoring onDemand update due to rate limiter" : tous sauf eureka-server, 2 pour transfusion-service
+   -  3 x "HHH000511: The 5.5.5 version for MySQLDialect is no longer supported" : stock-service 1, transfusion-service 2
+   -  1 x "The replica size seems to be empty" : eureka-server (instance unique)
+   Pendant le scénario, tous dans stock-service et attendus :
+   - 1 x "Stock critique : centre 1 (CNTS Tunis) groupe O_NEG : 9 unites, seuil 10" (étape 1)
+   - 1 x "No instances found after removing previously used service instance" (transfusion-service arrêté)
+   - 1 x "Repli transfusion-service pour l'hopital 1 : RetryableException (statut HTTP -1)" (arrêté)
+   - 1 x "Service distant indisponible : ... commande refusée" (le 503 voulu)
+   - 1 x "No servers available for service: transfusion-service" et 1 x "Service instance was not resolved, executing the original request"
+     (11:30:22.69, juste après la relance : instance pas encore visible de stock-service ; la commande a ensuite répondu 201)
+
+3. Vérification des hôpitaux
+   WARN "Verification de l'hopital ... desactivee" dans stock-service : 0
+
+4. Réponses 5xx (métrique Actuator http.server.requests, outcome:SERVER_ERROR, admin1 ; DIAGNOSTIC en appel direct sur chaque port)
+   stock-service   : 1 (status 503, POST /api/v1/orders) : le 503 voulu de l'étape 6c
+   gateway-service : 1 (status 503, POST) : le même, relayé
+   donor, collection, lab, geo : aucune (404 sur le filtre)
+   transfusion-service : aucune avant l'arrêt (relevé de 11:29:45), aucune depuis la relance (compteurs remis à zéro) ;
+                         la courte période entre ce relevé et l'arrêt n'est couverte que par le journal (aucun ERROR)
+   eureka-server, config-server : métrique non exploitable (404 même sans filtre, réponse sans mesure) ; journaux sans ERROR
+   Aucun 500.
+
+5. Arrêt et relance de transfusion-service (étape 6c)
+   11:29:54.788 "Commencing graceful shutdown" ; 11:29:55.230 "Graceful shutdown complete" ; 11:29:58.333 retiré d'Eureka
+   11:29:59.802 commande refusée en 503 REMOTE_UNAVAILABLE
+   vers 11:30:00.4 nouveau processus (déduit de "process running for 23.057") ; 11:30:22.565 inscrit dans Eureka ; 11:30:23.469 Started
+   11:30:24.174 commande créée (201) : environ 24 s après la relance, 1,5 s après health UP
+
+PARTIE D : événements publiés et consommés (target/run.log, 2026-12-19, lignes tronquées à 250 caractères ; nom de paquet du fil RabbitMQ abrégé en [...])
+
+1. stock.level.critical (MS4 -> MS7)
+2026-12-19T11:29:35.939+01:00 INFO 18748 --- [stock-service] [http-nio-8084-exec-1] c.d.stock.messaging.RabbitEventRelay : Evenement publie stock.level.critical d16e24ca-fa02-4e9c-9b44-ba94fbefa47c
+2026-12-19T11:29:36.008+01:00 INFO 19768 --- [geo-service] [...#3-1] c.d.g.m.c.StockLevelCriticalConsumer : Evenement recu stock.level.critical d16e24ca-fa02-4e9c-9b44-ba94fbefa47c
+2026-12-19T11:29:36.134+01:00 INFO 19768 --- [geo-service] [...#3-1] com.damlink.geo.service.AlertService : Alerte 1 creee : centre 1 groupe O_NEG (9 unites, seuil 10, detecte 2026-12-19T10:29:35.882719500Z), 1 destinataire(s)
+
+2. donation.collected (MS2 -> MS3 et MS1)
+2026-12-19T11:29:37.499+01:00 INFO 9836 --- [collection-service] [http-nio-8082-exec-10] c.d.c.m.CollectionEventPublisher : Événement RabbitMQ publié: donation.collected (donationId=1)
+2026-12-19T11:29:37.958+01:00 INFO 5644 --- [lab-service] [...#0-1] c.damlink.lab.service.AnalysisService : Analyse créée depuis donation.collected pour la poche DL-2026-001000
+2026-12-19T11:29:37.662+01:00 INFO 14192 --- [donor-service] [...#1-1] c.d.d.m.c.DonationCollectedConsumer : Evenement donation.collected 55412d20-512e-455e-84eb-cb133c60eb00 traite (donneur 1, poche DL-2026-001000)
+
+3. donor.eligibility.changed (MS1 -> MS7)
+2026-12-19T11:29:37.690+01:00 INFO 14192 --- [donor-service] [...#1-1] c.d.donor.messaging.RabbitEventRelay : Evenement publie donor.eligibility.changed fff9ae06-505f-4f3f-9697-97ff367ca549
+2026-12-19T11:29:37.714+01:00 INFO 19768 --- [geo-service] [...#0-1] c.d.geo.service.DonorLocationService : donor.eligibility.changed donneur 1 mis a jour (eligible=false, position=true)
+
+4. bag.qualified (MS3 -> MS4)
+2026-12-19T11:29:38.642+01:00 INFO 5644 --- [lab-service] [http-nio-8083-exec-6] c.d.lab.messaging.RabbitEventRelay : Événement publié bag.qualified 4efc409c-e929-434c-8400-02f39ea43a2e
+2026-12-19T11:29:38.770+01:00 INFO 18748 --- [stock-service] [...#0-1] c.d.s.m.consumer.BagQualifiedConsumer : Evenement bag.qualified 4efc409c-e929-434c-8400-02f39ea43a2e traite (poche DL-2026-001000)
+2026-12-19T11:29:38.753+01:00 INFO 18748 --- [stock-service] [...#0-1] c.d.stock.service.StockLevelMonitor : Seuil rearme : centre 1 groupe O_NEG (10 >= 10)
+
+5. transfusion.recorded (MS5 -> MS4)
+2026-12-19T11:29:39.921+01:00 INFO 13596 --- [transfusion-service] [http-nio-8085-exec-4] c.d.t.m.TransfusionEventPublisher : Événement RabbitMQ publié [transfusion.recorded] (id=2f2c9e42-e436-4c5f-8091-29ce75105ea1)
+2026-12-19T11:29:39.953+01:00 INFO 18748 --- [stock-service] [...#1-1] c.d.s.m.c.TransfusionRecordedConsumer : Evenement transfusion.recorded 2f2c9e42-e436-4c5f-8091-29ce75105ea1 traite (unite DL-2026-900004)
+
+PARTIE E : commandes de docs/DEMO-FINALE.md
+Les blocs PowerShell du document ont été extraits et joués tels quels, dans l'ordre, après sa procédure « remettre la démo à zéro » :
+- remise à zéro complète (arrêt des 9 composants, sauvegarde, réinitialisation, démarrage, préparation) : 141 s ;
+- étapes 0 à 7 : codes attendus obtenus partout (201, 200, 401, 403, 409, 503 puis 201 après la relance de transfusion-service), 10 DLQ vides ; 52 s sans parole ;
+  juste après la relance (UP en 34 s), un 503 de plus avant le 201, 3 s plus tard ;
+- restauration d'une sauvegarde : 40 unités, 4 commandes, 1 transfusion, 4 donneurs et 1 alerte retrouvés ; 3 fichiers H2 identiques.
+Arrêt final : 9 composants arrêtés par Ctrl+C, « Graceful shutdown complete » dans chaque journal. Keycloak, MySQL, PostgreSQL et RabbitMQ jamais arrêtés.
+ETAT LAISSE : données remises à zéro, services arrêtés. Les bases MySQL seront recréées au prochain démarrage de MS4 et MS5.

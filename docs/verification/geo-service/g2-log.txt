@@ -1,0 +1,16 @@
+# G-2 extraits du log geo-service (profil dev) - aucun jeton ni secret
+ 2026-12-10T07:40:12.116+01:00  INFO 6532 --- [geo-service] [           main] com.damlink.geo.GeoServiceApplication    : The following 1 profile is active: "dev"
+ 2026-12-10T07:40:25.845+01:00  WARN 6532 --- [geo-service] [           main] iguration$LoadBalancerCaffeineWarnLogger : Spring Cloud LoadBalancer is currently working with the default cache. While this cache implementation is useful for development and tests, it's recommended to use Caffeine cache in production.You can switch to using Caffeine cache, by adding it and org.springframework.cache.caffeine.CaffeineCacheManager to the classpath.
+ 2026-12-10T07:40:26.604+01:00  WARN 6532 --- [geo-service] [           main] c.n.discovery.InstanceInfoReplicator     : Ignoring onDemand update due to rate limiter
+ 2026-12-10T07:40:26.805+01:00  INFO 6532 --- [geo-service] [           main] com.damlink.geo.GeoServiceApplication    : Started GeoServiceApplication in 16.11 seconds (process running for 16.842)
+ 2026-12-10T07:41:21.311+01:00  INFO 6532 --- [geo-service] [nio-8087-exec-4] com.damlink.geo.service.AlertService     : Alerte 4 cloturee
+ 2026-12-10T07:41:21.570+01:00  INFO 6532 --- [geo-service] [nio-8087-exec-6] com.damlink.geo.service.AlertService     : Alerte 5 cloturee
+ 2026-12-10T07:41:33.950+01:00  INFO 6532 --- [geo-service] [ntContainer#3-1] c.d.g.m.c.StockLevelCriticalConsumer     : Evenement recu stock.level.critical 6a1f0c2e-1b7d-4c3e-9a10-000000000201
+ 2026-12-10T07:41:34.286+01:00  INFO 6532 --- [geo-service] [ntContainer#3-1] com.damlink.geo.service.AlertService     : Alerte 12 creee : centre 1 groupe B_NEG (3 unites, seuil 10, detecte 2026-12-10T06:45:00Z), 1 destinataire(s)
+ 2026-12-10T07:41:34.332+01:00  INFO 6532 --- [geo-service] [ntContainer#3-1] c.d.g.m.c.StockLevelCriticalConsumer     : Evenement recu stock.level.critical 6a1f0c2e-1b7d-4c3e-9a10-000000000202
+ 2026-12-10T07:41:34.367+01:00  INFO 6532 --- [geo-service] [ntContainer#3-1] com.damlink.geo.service.AlertService     : Alerte 13 creee : centre 1 groupe AB_NEG (2 unites, seuil 10, detecte 2026-12-10T06:45:00Z), 1 destinataire(s)
+ 2026-12-10T07:41:57.092+01:00  INFO 6532 --- [geo-service] [nio-8087-exec-7] com.damlink.geo.service.AlertService     : Alerte 12 cloturee
+ 2026-12-10T07:41:57.311+01:00  INFO 6532 --- [geo-service] [nio-8087-exec-1] com.damlink.geo.service.AlertService     : Alerte 13 cloturee
+ 2026-12-10T07:42:20.544+01:00  INFO 6532 --- [geo-service] [ntContainer#3-1] c.d.g.m.c.StockLevelCriticalConsumer     : Evenement recu stock.level.critical 6a1f0c2e-1b7d-4c3e-9a10-000000000301
+ 2026-12-10T07:42:20.605+01:00  INFO 6532 --- [geo-service] [ntContainer#3-1] com.damlink.geo.service.AlertService     : Alerte 14 creee : centre 1 groupe O_NEG (4 unites, seuil 10, detecte 2026-12-10T07:00:00Z), 1 destinataire(s)
+ 2026-12-10T07:43:37.681+01:00  INFO 6532 --- [geo-service] [nio-8087-exec-4] com.damlink.geo.service.AlertService     : Alerte 14 cloturee

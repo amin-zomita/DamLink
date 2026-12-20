@@ -1,0 +1,35 @@
+Phase I-5 - tests Maven depuis un clone neuf (09/12/2026)
+Clone : git clone --branch feature/infra-release C:\Users\Amine\Desktop\DamLink
+        C:\Users\Amine\AppData\Local\Temp\damlink-clone-test
+HEAD du clone : af8abab docs(infra): livraison de l'infrastructure v1
+Avant les tests : aucun dossier target/ ni data/ dans le clone ; aucun port en écoute parmi
+8761, 8888, 8090, 8099, 8081-8087 (aucun service démarré).
+Commande dans chaque projet : .\mvnw.cmd test (journal dans test.local.log, ignoré par git).
+Remarque : un premier lancement avec « cmd /c mvnw.cmd » a échoué AVANT Maven (« 'mvnw.cmd' n'est pas
+reconnu ») car cmd ne cherche pas dans le dossier courant sur ce poste ; relancé avec .\mvnw.cmd dans le
+même clone, toujours sans target/ (aucune compilation n'avait eu lieu). Ce n'est pas un échec de test.
+
+| Projet                          | Tests | Échecs | Durée | Résultat      | Connexions (8888, 8761, 5672, 8089, refused) |
+|---------------------------------|-------|--------|-------|---------------|-----------------------------------------------|
+| infrastructure\eureka-server    |     1 |      0 |  21 s | BUILD SUCCESS | 0 ligne |
+| infrastructure\config-server    |     2 |      0 |  19 s | BUILD SUCCESS | 0 ligne |
+| infrastructure\gateway-service  |     4 |      0 |  25 s | BUILD SUCCESS | 0 ligne |
+| services\_template-service      |    14 |      0 |  32 s | BUILD SUCCESS | 0 ligne |
+Total : 21 tests, 0 échec, environ 97 s (dépendances déjà dans le dépôt Maven local ~/.m2).
+
+Détail :
+  EurekaServerApplicationTests        1
+  ConfigServerApplicationTests        2
+  GatewayServiceApplicationTests      4
+  SampleControllerTest                7
+  RabbitEventRelayTest                2
+  TemplatePingedConsumerTest          3
+  TemplateServiceApplicationTests     2
+
+Contrôles faits avant le commit testé (dépôt de travail) :
+  grep -nP '[^\x00-\x7F]' sur tous les .properties suivis -> aucun résultat
+  git grep -n -i -E "client_secret=[A-Za-z0-9]{8,}|eyJ[A-Za-z0-9_-]{20,}" -> aucun résultat
+  Get-Content <fichier> -Raw | ConvertFrom-Json -> OK pour les 2 fichiers Postman
+
+Nettoyage : Remove-Item -Recurse -Force 'C:\Users\Amine\AppData\Local\Temp\damlink-clone-test'
+  Test-Path -> False (le clone n'existe plus).

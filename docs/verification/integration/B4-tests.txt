@@ -1,0 +1,17 @@
+Lot B4 - resultats des tests (14/12/2026)
+Commande : ./mvnw.cmd -B clean test (clean package pour donor-service), aucun service metier demarre.
+
+| Projet | Avant | Apres B4 | Echecs / erreurs | Resultat |
+|---|---:|---:|---:|---|
+| donor-service (MS1) | 42 | 92 | 0 | BUILD SUCCESS |
+| geo-service (MS7, non modifie) | 77 | 77 | 0 | BUILD SUCCESS |
+| stock-service (MS4, non modifie) | 188 | 188 | 0 | BUILD SUCCESS |
+| transfusion-service (MS5, non modifie) | 35 | 35 | 0 | BUILD SUCCESS |
+| collection-service (MS2, non modifie) | 22 | 22 | 0 | BUILD SUCCESS |
+| lab-service (MS3, non modifie) | 53 | 53 | 0 | BUILD SUCCESS |
+| gateway-service (non modifie) | 25 | 25 | 0 | BUILD SUCCESS |
+
+Nouveaux tests MS1 : publication apres commit des 3 evenements, rien si rollback ou echec ; payload relu strictement avec une
+copie du record DonorSnapshotPayload de MS7 ; consommateurs (normal, idempotence, champ absent -> refus, donneur inconnu,
+don ancien) ; delai lu dans la configuration (90 -> date + 90) ; controle periodique ; topologie ; PUT /donors/me et bornes.
+Non couvert par un test : concurrence reelle entre deux transactions (verrou PESSIMISTIC_WRITE).

@@ -1,0 +1,12 @@
+{
+    "sub":  "21a023c9-eeb5-4036-b585-576f36706679",
+    "username":  "admin1",
+    "roles":  [
+                  "ADMIN",
+                  "default-roles-damlink",
+                  "offline_access",
+                  "uma_authorization"
+              ],
+    "hospitalId":  null,
+    "message":  "Configuration lue depuis le Config Server"
+}

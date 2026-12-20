@@ -27,13 +27,11 @@ $script:Composants = @(
 )
 
 function Get-SecretClient {
-    # Fichier ignore par git, cree par keycloak\setup-realm.cmd ; a defaut, celui du dossier de reference (lecture seule)
-    foreach ($f in (Join-Path $script:Racine 'keycloak\secrets.local.txt'),
-                   (Join-Path $env:USERPROFILE 'Desktop\DamLink\keycloak\secrets.local.txt')) {
-        if (Test-Path -LiteralPath $f) {
-            foreach ($l in Get-Content -LiteralPath $f) {
-                if ($l -match '^damlink-postman\.client_secret=(.+)$') { return $Matches[1].Trim() }
-            }
+    # Fichier ignore par git, cree par keycloak\setup-realm.cmd
+    $f = Join-Path $script:Racine 'keycloak\secrets.local.txt'
+    if (Test-Path -LiteralPath $f) {
+        foreach ($l in Get-Content -LiteralPath $f) {
+            if ($l -match '^damlink-postman\.client_secret=(.+)$') { return $Matches[1].Trim() }
         }
     }
     throw 'keycloak\secrets.local.txt introuvable : lancer keycloak\setup-realm.cmd'

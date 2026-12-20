@@ -34,7 +34,7 @@ Un lot n'est **« validé »** que si les trois conditions sont réunies :
 Sinon le lot reste « en cours ».
 
 ### Règles permanentes
-- `C:\Users\Amine\Desktop\DamLink` est en **lecture seule**.
+- Le dossier de travail est ce dépôt (`DamLink-Platform`). Les anciens dossiers `DamLink` et `DamLink-ms7` (Bureau) et `DamLink-integrated-MS1` (Téléchargements) sont en **lecture seule** jusqu'au lot G2.
 - Ne jamais modifier MS4 (`stock-service`), MS7 (`geo-service`), `infrastructure/`, `keycloak/` ou `config-repo/application.properties` sans qu'un lot de `PLAN-ACTION.md` le prévoie explicitement.
 - Le contrat fait foi. Un changement de contrat est décidé, puis documenté avant le code.
 - Aucun secret, jeton ou mot de passe dans un fichier. Les jetons Keycloak sont lus en mémoire ; le secret client vient de `keycloak\secrets.local.txt`.

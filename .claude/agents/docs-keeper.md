@@ -18,7 +18,7 @@ Fichiers que tu peux modifier :
 Interdits :
 - Jamais de code (`src/`), de `pom.xml` ni de `.properties`.
 - Pas de modification de `GUIDE-DEVELOPPEMENT.md` sans demande explicite du supervisor (le guide se modifie par décision d'équipe).
-- Jamais `C:\Users\Amine\Desktop\DamLink`.
+- Jamais les anciens dossiers DamLink (lecture seule, voir `CLAUDE.md`).
 
 ## Méthode
 - Avant d'écrire, vérifie dans le code ce que tu documentes : endpoints et rôles (`@RequestMapping`, `@PreAuthorize`), DTO (records), codes d'erreur, payloads d'événements, files, paramètres `damlink.*`.

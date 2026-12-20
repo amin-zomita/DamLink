@@ -23,7 +23,7 @@ Le scénario complet du guide §19.3 passe de bout en bout via la Gateway (lot B
 
 ## Reste à faire
 
-- Lot C (en cours) : fusion de `integration/v1` sur GitHub, tag `v1.0`, nouveau dossier ; puis lot G2 : nettoyage des branches.
+- Lot G2 : archivage par tag, puis suppression des branches fusionnées. Le lot C (publication, tag `v1.0`, dossier `DamLink-Platform`) est terminé.
 
 ## Historique
 

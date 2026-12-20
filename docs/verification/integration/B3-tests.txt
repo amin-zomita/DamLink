@@ -1,0 +1,18 @@
+Lot B3 - resultats des tests (14/12/2026)
+Commande : ./mvnw.cmd -B clean test depuis chaque dossier, aucun service metier demarre.
+
+| Projet | Avant | Apres B3 | Echecs / erreurs | Resultat |
+|---|---:|---:|---:|---|
+| gateway-service | 4 | 25 | 0 | BUILD SUCCESS |
+| transfusion-service (MS5) | 31 | 35 | 0 | BUILD SUCCESS |
+| stock-service (MS4, non modifie) | 188 | 188 | 0 | BUILD SUCCESS |
+| geo-service (MS7, non modifie) | 77 | 77 | 0 | BUILD SUCCESS |
+
+Nouveaux tests Gateway : chaque chemin d'API (20 cas, dont /slots et /transfusions/units/{code}/trace) est pris par
+la route de son service et par elle seule ; un prefixe inconnu n'a aucune route.
+Nouveaux tests MS5 (UnitTraceControllerTest) : trace 200 pour ADMIN et QUALITY_AGENT, 404 UNIT_TRACE_NOT_FOUND,
+401 sans jeton, 403 pour HOSPITAL, 404 sur l'ancien chemin /api/v1/units/{code}/trace.
+
+Inventaire (agent auditor, lecture statique, recompte par le supervisor) : 46 endpoints metier
+(MS1 8, MS2 11, MS3 5, MS4 10, MS5 7, MS7 5) ; avant correction 44 routes, 1 non route (M2 POST /slots),
+1 mauvais service (M3 trace). Aucun autre ecart. Verification reelle des 46 endpoints : B3-routage.txt.

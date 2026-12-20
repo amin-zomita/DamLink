@@ -2,7 +2,7 @@
 
 Responsable : Amin · Port : 8087 · Base : PostgreSQL 17 `damlink_geo` + extensions `cube` / `earthdistance` · Nom Eureka : GEO-SERVICE · Route Gateway : `/api/v1/geo/**`
 
-Contrat (fait foi) : [docs/contracts/geo-service.md](../../docs/contracts/geo-service.md) v1.3 (relu).
+Contrat (fait foi) : [docs/contracts/geo-service.md](../../docs/contracts/geo-service.md).
 
 ## Rôle
 Tient une copie locale de la position et de l'éligibilité des donneurs (événements `donor.*` de MS1), crée une **alerte d'urgence** quand le stock d'un groupe passe sous le seuil critique dans un centre (`stock.level.critical` de MS4), avec les donneurs éligibles et compatibles dans le rayon, et offre la recherche de ces donneurs autour d'un point.
@@ -19,17 +19,19 @@ Démarrage (profil **`dev`**) :
 - `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"` depuis ce dossier ;
 - ou configuration IntelliJ « geo-service :8087 » (`.run/geo-service 8087.run.xml`) : `DAMLINK_GEO_DB_PASSWORD` doit alors être définie au niveau de l'utilisateur Windows (IntelliJ redémarré).
 
-Profil `dev` : `DataInitializer` insère les 4 donneurs du contrat §10 si `donor_locations` est vide (1 `donor1` O_NEG ≈ 3 km du centre 1, 2 `donor2` A_POS ≈ 6 km, 9001 à Sfax hors rayon, 9002 non éligible). Aucune alerte initiale.
+Arrêt : Ctrl+C dans la fenêtre, ou Stop dans IntelliJ.
+
+Profil `dev` : `DataInitializer` insère les 4 donneurs du contrat §10 si `donor_locations` est vide (1 `donor1` O_NEG ≈ 3 km du centre 1, 2 `donor2` A_POS ≈ 6 km, non éligible pendant 15 jours car ajourné dans MS1, 9001 à Sfax hors rayon, 9002 non éligible). Aucune alerte initiale.
 
 Tests :
-- `.\mvnw.cmd clean test` : **77 tests**, sans aucun autre composant (ni PostgreSQL, ni RabbitMQ, ni Keycloak) ;
-- test IT (profil `it`, base locale, transactions annulées) : `.\mvnw.cmd test "-Dtest=DonorLocationRepositoryIT" "-Dsurefire.failIfNoSpecifiedTests=false"` → **5 tests** (exige `DAMLINK_GEO_DB_PASSWORD`).
+- `.\mvnw.cmd clean test`, sans aucun autre composant (ni PostgreSQL, ni RabbitMQ, ni Keycloak) ;
+- test IT (profil `it`, base locale, transactions annulées) : `.\mvnw.cmd test "-Dtest=DonorLocationRepositoryIT" "-Dsurefire.failIfNoSpecifiedTests=false"` (exige `DAMLINK_GEO_DB_PASSWORD`).
 
 Swagger UI : http://localhost:8087/swagger-ui.html (bouton **Authorize** : coller un jeton Keycloak).
 Collection Postman : [docs/postman/geo-service.postman_collection.json](../../docs/postman/geo-service.postman_collection.json) (prérequis : dossier « 0 · Jetons » de la collection d'infrastructure).
 
 ## API (via la Gateway : http://localhost:8090/api/v1)
-Tout endpoint : 401 sans jeton ou jeton invalide, 403 avec un rôle non listé (`@PreAuthorize` sur chaque méthode, vérifié avant tout accès aux données).
+Tout endpoint : 401 sans jeton ou jeton invalide, 403 sans corps avec un rôle non listé (`@PreAuthorize` sur chaque méthode, vérifié avant tout accès aux données).
 
 | Méthode | URI | Rôles | Codes |
 |---|---|---|---|
@@ -47,7 +49,7 @@ Tout endpoint : 401 sans jeton ou jeton invalide, 403 avec un rôle non listé (
 | consommé | `donor.updated` (MS1) | `geo-service.donor.updated` | upsert de `DonorLocation` |
 | consommé | `donor.eligibility.changed` (MS1) | `geo-service.donor.eligibility.changed` | upsert (`bloodGroup` toléré absent) |
 
-Idempotence : `eventId` dans `processed_events`, même transaction que l'effet. `occurredAt` antérieur au dernier appliqué → ignoré. Champ obligatoire absent → `INVALID_EVENT_PAYLOAD`, 3 tentatives (1 s, 2 s, 4 s) puis DLQ ; message non désérialisable → DLQ directement. **Aucun événement produit** : une alerte est une information consultée, pas un fait attendu par un autre service (contrat §6).
+Idempotence : `eventId` dans `processed_events`, même transaction que l'effet. `occurredAt` antérieur au dernier appliqué → ignoré. Champ obligatoire absent → `INVALID_EVENT_PAYLOAD`, 3 tentatives (attentes de 1 s puis 2 s) puis DLQ ; message non désérialisable → DLQ directement. **Aucun événement produit** : une alerte est une information consultée, pas un fait attendu par un autre service (contrat §6).
 
 ## Appels synchrones et repli
 **Aucun** (contrat §8) : MS7 ne réagit qu'à des faits accomplis, et tout ce dont il a besoin (position et nom du centre, état du donneur) est dans les payloads. Un consommateur RabbitMQ n'appelle donc jamais un autre service, et une panne de MS1 ou de MS4 n'empêche ni la recherche ni la consultation des alertes. Pas de client Feign ni de circuit breaker à prouver.
@@ -74,7 +76,8 @@ Idempotence : `eventId` dans `processed_events`, même transaction que l'effet. 
 | Idempotence (même `eventId` deux fois → un seul effet) | les 4 `*ConsumerTest` |
 | Enveloppe générique, champ inconnu ignoré | `EventDeserializationTest` |
 | Erreurs 400 `VALIDATION_ERROR` / `MALFORMED_JSON`, Problem Details §5 | `GeoControllerTest` |
-| Sécurité : 401 sans jeton, 403 mauvais rôle, 200 par rôle autorisé, sur les 5 endpoints | `GeoSecurityTest` (23 cas) |
+| Sécurité : 401 sans jeton, 403 mauvais rôle, 200 par rôle autorisé, sur les 5 endpoints | `GeoSecurityTest` |
+| Actuator : `health` et `info` publics, `metrics` réservé à ADMIN | `ActuatorSecurityTest` |
 | Configuration principale chargée en test | `GeoServiceApplicationTests` |
 
 ## Choix techniques et limites
@@ -90,13 +93,14 @@ Idempotence : `eventId` dans `processed_events`, même transaction que l'effet. 
 - Pas de console H2 ni d'`EventPublisher`/exemple Feign du modèle (base PostgreSQL, aucune publication, aucun appel synchrone). Messages de log sans accents (console Windows).
 
 **Limites (v1)**
-- Payloads `donor.*` : **proposition de MS7, à confirmer par MS1** (contrat §7.2, events.md §4.1–4.2).
+- Payloads `donor.*` : proposés par MS7, adoptés par MS1 au lot B4 ([events.md](../../docs/contracts/events.md) §4.1 et §4.2). Les données de démonstration de MS1 ne publient rien : réinitialiser ensemble MS1 et la table `donor_locations`, sinon les deux copies divergent.
 - Pas de notification push : le donneur doit consulter `/geo/alerts/me`.
 - Une alerte n'est **pas fermée automatiquement** quand le stock remonte : clôture manuelle (STOCK_MANAGER, ADMIN) ; un événement `stock.level.restored` de MS4 serait l'évolution.
 - Pas de recalcul des destinataires ; compatibilité globules rouges seulement ; pas de réponse du donneur ; pas de sites ni de carte des stocks (contrat §12).
 
 ## Définition de « terminé » (guide §18)
-- [x] Contrat `docs/contracts/geo-service.md` à jour et identique au code (v1.3, relu)
+État à la fin de la phase G-2 (10/12/2026).
+- [x] Contrat `docs/contracts/geo-service.md` à jour et identique au code
 - [x] Démarre seul ; visible et UP dans Eureka ; `/actuator/health` détaillé (`g1-infra.txt`, `g1-health.json`)
 - [x] Toutes les routes passent par la Gateway (`/api/v1/geo/...`)
 - [x] Toutes les règles métier du contrat sont implémentées et testées (tableau ci-dessus)
@@ -105,17 +109,19 @@ Idempotence : `eventId` dans `processed_events`, même transaction que l'effet. 
 - [ ] Événements produits conformes au catalogue — **non applicable** : MS7 ne produit aucun événement (contrat §6). Consommateurs idempotents et DLQ testée : [x] (`g1-events.txt`, `g1-dlq-401.txt`, `g2-dlq.txt`)
 - [ ] Appels Feign, jeton relayé, circuit breaker et repli — **non applicable** : aucun appel synchrone (contrat §8)
 - [x] Paramètres métier lus depuis le Config Server (`damlink.geo.*`, vérifiés en G-2)
-- [x] `mvn test` vert sans autre service démarré (77 tests)
+- [x] `mvn test` vert sans autre service démarré
 - [x] README, Swagger avec Authorize, collection Postman, preuves dans `docs/verification/`
 - [x] Aucun secret ni jeton dans Git
 
 ## Vérifications (docs/verification/geo-service/)
 - G-1 : `g1-tests.txt`, `g1-infra.txt`, `g1-health.json`, `g1-events.txt`, `g1-alert-*.json`, `g1-dlq-401.txt`, `g1-log.txt`, messages `g1-pub-*.json`.
-- G-2 : `g2-tests.txt` (77 + 5 IT), `g2-matrix.txt` (matrice réelle 401/403/200), `g2-closure.txt` (clôture 200 puis 409), `g2-demo-ms7.txt` (scénario côté MS7, publication manuelle `g2-pub-critical-oneg.json`), `g2-swagger.txt`, `g2-postman.txt` (Postman CLI, 27 requêtes, 42 assertions), `g2-dlq.txt`, `g2-log.txt`, messages `g2-pub-*.json` ; script de la démonstration de validation : `g2-demo.md`.
+- G-2 : `g2-tests.txt`, `g2-matrix.txt` (matrice réelle 401/403/200), `g2-closure.txt` (clôture 200 puis 409), `g2-demo-ms7.txt` (scénario côté MS7, publication manuelle `g2-pub-critical-oneg.json`), `g2-swagger.txt`, `g2-postman.txt` (Postman CLI, 27 requêtes, 42 assertions), `g2-dlq.txt`, `g2-log.txt`, messages `g2-pub-*.json` ; script de la démonstration de validation : [g2-demo.md](../../docs/verification/geo-service/g2-demo.md).
+- Intégration : événements réels de MS1 ([B4-evenements-donneur.txt](../../docs/verification/integration/B4-evenements-donneur.txt)), donneur désactivé ou ajourné et Actuator ([B7a-gateway.txt](../../docs/verification/integration/B7a-gateway.txt)). Résultats des tests à jour : [docs/verification/integration/](../../docs/verification/integration/).
 
 ## Historique
 | Phase | Changement |
 |---|---|
 | G-0 | contrat v1.0 / v1.1 |
-| G-1 | squelette, plan B earthdistance, domaine, API, consommateurs ; 53 tests + 5 IT |
-| G-2 | `@PreAuthorize` par rôle, `/me` filtré dans le service, Swagger (`@Operation`, `@ApiResponse`), README, collection Postman, preuves ; 77 tests + 5 IT ; contrat v1.3 |
+| G-1 | squelette, plan B earthdistance, domaine, API, consommateurs, tests |
+| G-2 | `@PreAuthorize` par rôle, `/me` filtré dans le service, Swagger (`@Operation`, `@ApiResponse`), README, collection Postman, preuves ; contrat v1.3 |
+| B7a | Actuator : `metrics` réservé à ADMIN ; `donor2` de démonstration aligné sur MS1 |

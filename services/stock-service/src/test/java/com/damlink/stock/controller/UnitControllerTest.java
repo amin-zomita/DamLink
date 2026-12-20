@@ -10,6 +10,8 @@ import com.damlink.stock.support.DbFixture;
 import com.damlink.stock.support.ServiceIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -89,6 +91,46 @@ class UnitControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors[0].field").value("status"));
+    }
+
+    /** Liste blanche des tris (contrat §4) : toute autre propriété, même portée par l'entité, donne 400 et jamais 500. */
+    @ParameterizedTest
+    @ValueSource(strings = {"foo", "foo.bar", "version", "createdAt", "center.id", "c.id", "centerId", "expired",
+            "id,asc,ignorecase"})
+    void search_withUnsupportedSort_returns400OnSort(String sort) throws Exception {
+        mvc.perform(get(UNITS).param("sort", sort).with(as("STOCK_MANAGER")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("sort"))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
+    }
+
+    @Test
+    void search_withOneUnsupportedSortAmongSeveral_returns400OnSort() throws Exception {
+        mvc.perform(get(UNITS).param("sort", "status,asc", "foo,desc").with(as("STOCK_MANAGER")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("sort"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"id", "code", "donationId", "bloodGroup", "productType", "collectedAt", "qualifiedAt",
+            "expiryDate", "status", "deliveredToHospitalId", "updatedAt"})
+    void search_withSupportedSort_returns200(String property) throws Exception {
+        mvc.perform(get(UNITS).param("sort", property + ",desc").with(as("STOCK_MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(4)));
+    }
+
+    @Test
+    void search_withSeveralSorts_appliesThemInOrder() throws Exception {
+        mvc.perform(get(UNITS).param("sort", "bloodGroup,asc", "expiryDate,desc").param("status", "AVAILABLE")
+                        .with(as("STOCK_MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].bloodGroup").value("A_POS"))
+                .andExpect(jsonPath("$.content[1].code").value(later.getCode()))
+                .andExpect(jsonPath("$.content[2].code").value(sooner.getCode()));
     }
 
     @Test

@@ -14,22 +14,22 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * MÃ©ta-annotation des tests d'intÃ©gration du service (guide Â§13.2). Ã€ poser sur chaque classe
- * de test qui dÃ©marre le contexte Spring ; tous les tests annotÃ©s partagent le mÃªme contexte.
+ * Méta-annotation des tests d'intégration du service (guide §13.2). À poser sur chaque classe
+ * de test qui démarre le contexte Spring ; tous les tests annotés partagent le même contexte.
  * <ul>
  *   <li>profil "test" : src/test/resources/application-test.properties SURCHARGE la configuration
  *       de src/main (pas d'application.properties dans src/test) ;</li>
- *   <li>properties : Config Server et Eureka dÃ©sactivÃ©s dÃ¨s l'amorÃ§age (voir ci-dessous) ;</li>
- *   <li>JwtDecoder simulÃ© : aucun appel Ã  Keycloak, les jetons sont fournis par jwt() de
+ *   <li>properties : Config Server et Eureka désactivés dès l'amorçage (voir ci-dessous) ;</li>
+ *   <li>JwtDecoder simulé : aucun appel à Keycloak, les jetons sont fournis par jwt() de
  *       spring-security-test ;</li>
- *   <li>RabbitTemplate simulÃ© : aucune connexion Ã  RabbitMQ ; un test peut l'injecter
- *       (@Autowired RabbitTemplate) pour vÃ©rifier une publication. Les mocks sont remis Ã  zÃ©ro
- *       aprÃ¨s chaque test.</li>
+ *   <li>RabbitTemplate simulé : aucune connexion à RabbitMQ ; un test peut l'injecter
+ *       (@Autowired RabbitTemplate) pour vérifier une publication. Les mocks sont remis à zéro
+ *       après chaque test.</li>
  * </ul>
- * Pourquoi aussi properties ici : spring.config.import de src/main est rÃ©solu pendant
- * l'amorÃ§age, avant la lecture des fichiers de profil ; seules les propriÃ©tÃ©s en ligne du test
- * sont visibles Ã  ce moment-lÃ . spring.cloud.config.enabled=false y garantit qu'aucune
- * connexion au port 8888 n'est tentÃ©e.
+ * Pourquoi aussi properties ici : spring.config.import de src/main est résolu pendant
+ * l'amorçage, avant la lecture des fichiers de profil ; seules les propriétés en ligne du test
+ * sont visibles à ce moment-là. spring.cloud.config.enabled=false y garantit qu'aucune
+ * connexion au port 8888 n'est tentée.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

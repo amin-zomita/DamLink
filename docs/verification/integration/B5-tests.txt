@@ -1,0 +1,20 @@
+Lot B5 - resultats des tests (14/12/2026)
+Commande : ./mvnw.cmd -B clean test depuis chaque dossier, aucun service metier demarre.
+
+| Projet | Avant | Apres B5 | Echecs / erreurs | Resultat |
+|---|---:|---:|---:|---|
+| collection-service (MS2) | 16 | 22 | 0 | BUILD SUCCESS |
+| lab-service (MS3) | 46 | 53 | 0 | BUILD SUCCESS |
+| donor-service (MS1, non modifie) | 42 | 42 | 0 | BUILD SUCCESS |
+| stock-service (MS4, non modifie) | 188 | 188 | 0 | BUILD SUCCESS (*) |
+| transfusion-service (MS5) | 35 | 35 | 0 | BUILD SUCCESS (*) (31 + 4 du lot B3) |
+| geo-service (MS7, non modifie) | 77 | 77 | 0 | BUILD SUCCESS (*) |
+
+(*) Execute pendant cette session, lors du lot B3 ; aucun fichier de ces projets n'a change depuis.
+
+Nouveaux tests MS2 (BagCodeGeneratorTest) : format DL-AAAA-NNNNNN, annee a Tunis, plage 001000-899999, jamais 9000xx ;
+40 attributions simultanees sans doublon ; contrainte d'unicite presente en base ; JSON reel de donation.collected.
+Nouveaux tests MS3 : POST /analyses sans collectedAt, avec date future ou bagCode hors format -> 400 ;
+donation.collected incomplet -> DLQ sans effet ; qualification sans collectedAt -> 409 COLLECTED_AT_MISSING (rejet possible) ;
+peremption calculee a la date de Tunis ; BagQualifiedContractTest : le JSON publie est relu avec les records recopies
+du contrat MS4, champs inconnus interdits ; analyses de demo toutes avec collectedAt.

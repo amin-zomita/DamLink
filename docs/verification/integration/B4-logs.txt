@@ -1,0 +1,30 @@
+Lot B4 - extraits de target/run.log (MS1 et MS7), 2026-12-14
+
+== MS1 donor-service
+99:2026-12-14T01:44:18.280+01:00  INFO 18700 --- [donor-service] [           main] c.damlink.donor.DonorServiceApplication  : Started DonorServiceApplication in 31.396 seconds (process running for 33.028)
+103:2026-12-14T01:46:18.194+01:00  INFO 18700 --- [donor-service] [nio-8081-exec-3] c.d.donor.messaging.RabbitEventRelay     : Evenement publie donor.registered 33b0c4a9-d7d4-4c6a-b7f6-696226a85646
+104:2026-12-14T01:46:48.480+01:00  INFO 18700 --- [donor-service] [nio-8081-exec-4] c.d.donor.messaging.RabbitEventRelay     : Evenement publie donor.updated ae6010da-cad9-4b6a-80b2-a0487aa1a910
+105:2026-12-14T01:47:29.339+01:00  INFO 18700 --- [donor-service] [nio-8081-exec-5] com.damlink.donor.service.DonorService   : Identifiant Keycloak enregistr pour le donneur 1 (login donor1)
+106:2026-12-14T01:47:34.438+01:00  INFO 18700 --- [donor-service] [ntContainer#1-1] c.d.d.m.c.DonationCollectedConsumer      : Evenement donation.collected 688bd567-84bd-45ee-af72-bf97bac40d49 traite (donneur 1, poche DL-2026-001000)
+107:2026-12-14T01:47:34.444+01:00  INFO 18700 --- [donor-service] [ntContainer#1-1] c.d.donor.messaging.RabbitEventRelay     : Evenement publie donor.eligibility.changed b27883c9-13b6-45c1-9e66-3a53fba91485
+109:2026-12-14T01:49:39.460+01:00  INFO 18700 --- [donor-service] [ntContainer#0-1] c.d.d.m.consumer.BagRejectedConsumer     : Evenement bag.rejected 6eb68b31-e642-4aa5-beba-589632c343d8 traite (donneur 1, poche DL-2026-001000)
+110:2026-12-14T01:49:39.471+01:00  INFO 18700 --- [donor-service] [ntContainer#0-1] c.d.donor.messaging.RabbitEventRelay     : Evenement publie donor.eligibility.changed ad6d9533-96bb-41ed-8998-519beba04106
+111:2026-12-14T01:49:39.811+01:00  INFO 18700 --- [donor-service] [ntContainer#1-1] c.d.d.m.c.DonationCollectedConsumer      : Evenement donation.collected 688bd567-84bd-45ee-af72-bf97bac40d49 deja traite : ignore
+112:2026-12-14T01:49:39.872+01:00  INFO 18700 --- [donor-service] [ntContainer#0-1] c.d.d.m.consumer.BagRejectedConsumer     : Evenement bag.rejected 6eb68b31-e642-4aa5-beba-589632c343d8 deja traite : ignore
+113:2026-12-14T01:49:48.707+01:00  WARN 18700 --- [donor-service] [ntContainer#1-1] o.s.a.r.r.RejectAndDontRequeueRecoverer  : Retries exhausted for message (Body:'[B@7c822e36(byte[271])' MessageProperties [headers={__TypeId__=com.damlink.collection.messaging.DonationCollectedEvent}, contentType=application/json, contentEncoding
+144:Caused by: org.springframework.amqp.AmqpRejectAndDontRequeueException: donation.collected e9b47bc4-54ec-48c2-9d1c-55af40d68643 refuse : champs obligatoires absents [collectedAt]
+210:Caused by: org.springframework.amqp.AmqpRejectAndDontRequeueException: donation.collected e9b47bc4-54ec-48c2-9d1c-55af40d68643 refuse : champs obligatoires absents [collectedAt]
+
+== MS7 geo-service
+99:2026-12-14T01:44:17.516+01:00  INFO 15028 --- [geo-service] [           main] com.damlink.geo.GeoServiceApplication    : Started GeoServiceApplication in 30.765 seconds (process running for 32.456)
+104:2026-12-14T01:45:58.243+01:00  INFO 15028 --- [geo-service] [nio-8087-exec-4] com.damlink.geo.service.AlertService     : Alerte 17 cloturee
+105:2026-12-14T01:46:18.223+01:00  INFO 15028 --- [geo-service] [ntContainer#1-1] c.d.g.m.c.DonorRegisteredConsumer        : Evenement recu donor.registered 33b0c4a9-d7d4-4c6a-b7f6-696226a85646
+106:2026-12-14T01:46:18.252+01:00  INFO 15028 --- [geo-service] [ntContainer#1-1] c.d.geo.service.DonorLocationService     : donor.registered donneur 3 cree (eligible=true, position=true)
+107:2026-12-14T01:46:48.489+01:00  INFO 15028 --- [geo-service] [ntContainer#2-1] c.d.g.m.consumer.DonorUpdatedConsumer    : Evenement recu donor.updated ae6010da-cad9-4b6a-80b2-a0487aa1a910
+108:2026-12-14T01:46:48.498+01:00  INFO 15028 --- [geo-service] [ntContainer#2-1] c.d.geo.service.DonorLocationService     : donor.updated donneur 3 mis a jour (eligible=true, position=true)
+109:2026-12-14T01:47:34.451+01:00  INFO 15028 --- [geo-service] [ntContainer#0-1] .d.g.m.c.DonorEligibilityChangedConsumer : Evenement recu donor.eligibility.changed b27883c9-13b6-45c1-9e66-3a53fba91485
+110:2026-12-14T01:47:34.455+01:00  INFO 15028 --- [geo-service] [ntContainer#0-1] c.d.geo.service.DonorLocationService     : donor.eligibility.changed donneur 1 mis a jour (eligible=false, position=true)
+112:2026-12-14T01:49:39.475+01:00  INFO 15028 --- [geo-service] [ntContainer#0-1] .d.g.m.c.DonorEligibilityChangedConsumer : Evenement recu donor.eligibility.changed ad6d9533-96bb-41ed-8998-519beba04106
+113:2026-12-14T01:49:39.484+01:00  INFO 15028 --- [geo-service] [ntContainer#0-1] c.d.geo.service.DonorLocationService     : donor.eligibility.changed donneur 1 mis a jour (eligible=false, position=true)
+114:2026-12-14T01:49:40.442+01:00  INFO 15028 --- [geo-service] [ntContainer#0-1] .d.g.m.c.DonorEligibilityChangedConsumer : Evenement recu donor.eligibility.changed ad6d9533-96bb-41ed-8998-519beba04106
+115:2026-12-14T01:49:40.444+01:00  INFO 15028 --- [geo-service] [ntContainer#0-1] .d.g.m.c.DonorEligibilityChangedConsumer : Evenement ad6d9533-96bb-41ed-8998-519beba04106 deja traite : ignore

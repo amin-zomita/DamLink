@@ -1,0 +1,47 @@
+Lot B7b - Gateway relancee, verification reelle du 19/12/2026 (aucun jeton ni secret dans ce fichier)
+Composants : eureka 8761, gateway 8090 (java -jar). Keycloak reel, deja demarre, jamais arrete. Jetons gardes en memoire.
+
+Demarrage (java -jar) : eureka-server [eureka-server-1.0.0-SNAPSHOT.jar] pret en 19 s, gateway-service [gateway-service-1.0.0-SNAPSHOT.jar] pret en 20 s
+
+--- 1. Actuator public ---
+[OK] GET /actuator/health [sans jeton] -> 200 (attendu 200)
+     status=UP
+[OK] GET /actuator/info [sans jeton] -> 200 (attendu 200)
+
+--- 2. Actuator reserve a ADMIN ---
+[OK] GET /actuator/gateway/routes [sans jeton] -> 401 (attendu 401)
+[OK] GET /actuator/gateway/routes [donor1] -> 403 (attendu 403)
+[OK] GET /actuator/gateway/routes [quality1] -> 403 (attendu 403)
+[OK] GET /actuator/gateway/routes [admin1] -> 200 (attendu 200)
+[OK] GET /actuator/metrics [sans jeton] -> 401 (attendu 401)
+[OK] GET /actuator/metrics [donor1] -> 403 (attendu 403)
+[OK] GET /actuator/metrics [quality1] -> 403 (attendu 403)
+[OK] GET /actuator/metrics [admin1] -> 200 (attendu 200)
+[OK] DELETE /actuator/gateway/routes/geo-service [sans jeton] -> 401 (attendu 401)
+[OK] DELETE /actuator/gateway/routes/geo-service [admin1] -> 405 (lecture seule : 404 ou 405 attendu)
+
+--- 3. Routes actives (reponse admin1) ---
+     donor-service        lb://donor-service         (Paths: [/api/v1/donors/**], match trailing slash: true)
+     collection-service   lb://collection-service    (Paths: [/api/v1/campaigns/**, /api/v1/sites/**, /api/v1/slots/**, /api/v1/appointments/**, /api/v1/donations/**], match trailing slash: true)
+     lab-service          lb://lab-service           (Paths: [/api/v1/analyses/**], match trailing slash: true)
+     stock-service        lb://stock-service         (Paths: [/api/v1/units/**, /api/v1/orders/**, /api/v1/centers/**], match trailing slash: true)
+     transfusion-service  lb://transfusion-service   (Paths: [/api/v1/hospitals/**, /api/v1/patients/**, /api/v1/transfusions/**], match trailing slash: true)
+     geo-service          lb://geo-service           (Paths: [/api/v1/geo/**], match trailing slash: true)
+     template-service     lb://template-service      (Paths: [/api/v1/template/**], match trailing slash: true)
+[OK] 7 routes (attendu 7), quality-service absente
+
+--- 4. Anciens chemins de MS6 ---
+[OK] GET /api/v1/complaints [sans jeton] -> 401 (attendu 401)
+[OK] GET /api/v1/complaints [quality1] -> 404 (attendu 404)
+[OK] GET /api/v1/feedbacks [sans jeton] -> 401 (attendu 401)
+[OK] GET /api/v1/feedbacks [quality1] -> 404 (attendu 404)
+
+--- 5. API toujours protegee, route conservee ---
+[OK] GET /api/v1/donors/me [sans jeton] -> 401 (attendu 401)
+[OK] GET /api/v1/donors/me [donor1] -> 503 (attendu 503) : route trouvee, MS1 volontairement non demarre
+
+--- 6. Arret ---
+eureka-server : Ctrl+C, termine, « Graceful shutdown complete » : oui
+gateway-service : Ctrl+C, termine, « Graceful shutdown complete » : oui
+
+TOTAL : 0 KO

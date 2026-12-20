@@ -12,6 +12,10 @@ public final class ErrorCodes {
     public static final String CENTER_INACTIVE = "CENTER_INACTIVE";
     /** Interne au consommateur de transfusion.recorded (jamais renvoyé en HTTP) : hôpital différent de deliveredToHospitalId. */
     public static final String HOSPITAL_MISMATCH = "HOSPITAL_MISMATCH";
+    /** 409 : l'hôpital du claim hospital_id est inconnu de transfusion-service (404 de MS5). */
+    public static final String HOSPITAL_NOT_FOUND = "HOSPITAL_NOT_FOUND";
+    /** 409 : l'hôpital existe dans transfusion-service mais il est inactif. */
+    public static final String HOSPITAL_INACTIVE = "HOSPITAL_INACTIVE";
 
     private ErrorCodes() {
     }

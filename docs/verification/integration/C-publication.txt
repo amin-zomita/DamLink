@@ -1,0 +1,33 @@
+Lot C : publication (étape C2, en local, avant push) - 20/12/2026
+
+1. Fusion de la version intégrée : commit 1b62415, parents ff674cb (origin/develop) et bbed300 (version intégrée)
+   Retirés (présents seulement dans develop) :
+   config-repo/quality-service.properties
+   services/{collection,donor,lab,quality,transfusion}-service/.gitkeep
+   Contrôle : git write-tree = arbre de integrated/develop
+
+2. Historique des coéquipiers : commit c288564 (-s ours, 5 branches)
+   git diff --stat integrated/develop c288564 : vide
+   Arbre des deux commits : 306e0daa2e81496eabb8e7438c69e8d341eef861
+   Les 5 branches sont ancêtres de HEAD (git merge-base --is-ancestor).
+
+3. mvnw clean test sur l'arbre 306e0da, 10 projets
+   (cas <testcase> des rapports Surefire ; MySQL, PostgreSQL, RabbitMQ et Keycloak étaient démarrés, aucun service DamLink)
+projet | tests | échecs et erreurs | ignorés | build
+eureka-server | 1 | 0 | 0 | BUILD SUCCESS
+config-server | 2 | 0 | 0 | BUILD SUCCESS
+gateway-service | 43 | 0 | 0 | BUILD SUCCESS
+_template-service | 24 | 0 | 0 | BUILD SUCCESS
+donor-service | 188 | 0 | 0 | BUILD SUCCESS
+collection-service | 137 | 0 | 0 | BUILD SUCCESS
+lab-service | 110 | 0 | 0 | BUILD SUCCESS
+stock-service | 247 | 0 | 0 | BUILD SUCCESS
+transfusion-service | 82 | 0 | 0 | BUILD SUCCESS
+geo-service | 87 | 0 | 0 | BUILD SUCCESS
+TOTAL | 921
+
+   Tests exécutés sur le commit local 70028c0, recréé ensuite en c288564 (et 0afcba6 en 1b62415)
+   pour ajouter la ligne Co-authored-by de MS3. Même arbre 306e0da, mêmes parents :
+   code identique au commit testé, tests non relancés.
+
+4. Fichiers suivis dans target/, data/, .idea/ ou secrets : aucun

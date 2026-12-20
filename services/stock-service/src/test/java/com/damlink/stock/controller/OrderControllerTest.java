@@ -9,6 +9,8 @@ import com.damlink.stock.support.ServiceIntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -120,6 +122,52 @@ class OrderControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors[0].field").value("centerId"));
+    }
+
+    /** Liste blanche des tris (contrat §4) : toute autre propriété, même portée par l'entité, donne 400 et jamais 500. */
+    @ParameterizedTest
+    @ValueSource(strings = {"foo", "foo.bar", "version", "createdBy", "lines", "id,asc,ignorecase"})
+    void search_withUnsupportedSort_returns400OnSort(String sort) throws Exception {
+        mvc.perform(get(ORDERS).param("sort", sort).with(as("STOCK_MANAGER")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors", hasSize(1)))
+                .andExpect(jsonPath("$.errors[0].field").value("sort"))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
+    }
+
+    @Test
+    void search_withOneUnsupportedSortAmongSeveral_returns400OnSort() throws Exception {
+        mvc.perform(get(ORDERS).param("sort", "status,asc", "foo,desc").with(as("STOCK_MANAGER")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("sort"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"id", "hospitalId", "centerId", "bloodGroup", "productType", "quantity", "urgency", "status",
+            "statusReason", "note", "createdAt",
+            "reservedAt", "deliveredAt", "updatedAt"})
+    void search_withSupportedSort_returns200(String property) throws Exception {
+        db.pendingOrder(center, 1, BloodGroup.O_NEG, 1);
+        db.pendingOrder(center, 2, BloodGroup.A_POS, 2);
+
+        mvc.perform(get(ORDERS).param("sort", property + ",desc").with(as("STOCK_MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)));
+    }
+
+    @Test
+    void search_withoutSort_returnsMostRecentFirst() throws Exception {
+        HospitalOrder recent = db.pendingOrder(center, 1, BloodGroup.O_NEG, 1);
+        HospitalOrder old = db.pendingOrder(center, 1, BloodGroup.O_NEG, 1);
+        old.setCreatedAt(recent.getCreatedAt().minusSeconds(3600));
+        orderRepository.save(old);
+
+        mvc.perform(get(ORDERS).with(as("STOCK_MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(recent.getId()))
+                .andExpect(jsonPath("$.content[1].id").value(old.getId()));
     }
 
     @Test

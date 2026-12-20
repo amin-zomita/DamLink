@@ -1,0 +1,187 @@
+Lot B4 - evenements de MS1 donor-service, en reel via la Gateway
+Date : 2026-12-14T01:45:55
+Bases H2 MS1/MS2/MS3 et damlink_stock reinitialisees avant le test (supervisor).
+
+== Prealable
+[KO] demarrage : aucune publication de MS1 pour les donnees de demo, controle periodique passe
+      []
+GET /geo/alerts/17 [stock1] -> 200 status=OPEN
+[OK] PATCH /geo/alerts/17/status CLOSED -> 200
+      {"id": 17, "status": "CLOSED", "closedAt": "2026-12-14T00:45:58.190352700Z", "closedReason": null, "code": null}
+file temporaire b4-tap liee a damlink.events (capture des messages, supprimee a la fin)
+[OK] utilisateur temporaire donor-b4 cree, role DONOR
+
+== a. Topologie RabbitMQ
+-- files au debut (messages, consommateurs)
+    donor-service.bag.rejected (0, 1)
+    donor-service.bag.rejected.dlq (0, 0)
+    donor-service.donation.collected (0, 1)
+    donor-service.donation.collected.dlq (0, 0)
+    geo-service.donor.eligibility.changed (0, 1)
+    geo-service.donor.eligibility.changed.dlq (0, 0)
+    geo-service.donor.registered (0, 1)
+    geo-service.donor.registered.dlq (0, 0)
+    geo-service.donor.updated (0, 1)
+    geo-service.donor.updated.dlq (0, 0)
+[OK] donor-service.donation.collected : 1 consommateur ; .dlq presente, 0 consommateur
+[OK] donor-service.bag.rejected : 1 consommateur ; .dlq presente, 0 consommateur
+[OK] donor-service.transfusion.reaction.reported absente
+[OK] geo-service.donor.registered : 1 consommateur
+[OK] geo-service.donor.updated : 1 consommateur
+[OK] geo-service.donor.eligibility.changed : 1 consommateur
+[OK] bindings exactement ceux attendus
+      ["damlink.events -> bag.rejected -> donor-service.bag.rejected", "damlink.events -> donation.collected -> donor-service.donation.collected", "damlink.events -> donor.eligibility.changed -> geo-service.donor.eligibility.changed", "damlink.events -> donor.registered -> geo-service.donor.registered", "damlink.events -> donor.updated -> geo-service.donor.updated", "damlink.events.dlx -> donor-service.bag.rejected.dlq -> donor-service.bag.rejected.dlq", "damlink.events.dlx -> donor-service.donation.collected.dlq -> donor-service.donation.collected.dlq", "damlink.events.dlx -> geo-service.donor.eligibility.changed.dlq -> geo-service.donor.eligibility.changed.dlq", "damlink.events.dlx -> geo-service.donor.registered.dlq -> geo-service.donor.registered.dlq", "damlink.events.dlx -> geo-service.donor.updated.dlq -> geo-service.donor.updated.dlq"]
+
+== b. Inscription et proximite
+nearby avant inscription -> 200 [{"donorId": 1, "keycloakUsername": "donor1", "bloodGroup": "O_NEG", "distanceKm": 3.01, "nextEligibleDate": null}]
+[OK] POST /donors [donor-b4] -> 201 (attendu 201)
+      {"id": 3, "fullName": "Donneur Temporaire B4", "email": "donor-b4@damlink.local", "cin": "99000004", "bloodGroup": "O_NEG", "city": "Tunis", "latitude": 36.85, "longitude": 10.18, "lastDonationDate": null, "nextEligibleDate": null, "status": "ELIGIBLE"}
+[KO] donor.registered capture sur damlink.events
+[KO] donor.registered recu par MS7
+[OK] GET /geo/donors/nearby [stock1] -> 200, liste le donneur 3 et donor1 (1)
+      [{"donorId": 1, "keycloakUsername": "donor1", "bloodGroup": "O_NEG", "distanceKm": 3.01, "nextEligibleDate": null}, {"donorId": 3, "keycloakUsername": "donor-b4", "bloodGroup": "O_NEG", "distanceKm": 4.84, "nextEligibleDate": null}]
+[OK] GET /donors/me [donor-b4] -> 200, position 36.85/10.18
+      {"id": 3, "fullName": "Donneur Temporaire B4", "email": "donor-b4@damlink.local", "cin": "99000004", "bloodGroup": "O_NEG", "city": "Tunis", "latitude": 36.85, "longitude": 10.18, "lastDonationDate": null, "nextEligibleDate": null, "status": "ELIGIBLE"}
+
+== c. PUT /donors/me
+[OK] PUT /donors/me (Sfax) -> 200 (attendu 200)
+      {"id": 3, "fullName": "Donneur Temporaire B4", "email": "donor-b4@damlink.local", "cin": "99000004", "bloodGroup": "O_NEG", "city": "Tunis", "latitude": 34.7406, "longitude": 10.7603, "lastDonationDate": null, "nextEligibleDate": null, "status": "ELIGIBLE"}
+[OK] une seule publication, donor.updated (log MS1)
+      [["donor.updated", "ae6010da-cad9-4b6a-80b2-a0487aa1a910"]]
+      non capture
+[KO] donor.updated recu par MS7
+[OK] donneur absent de nearby (Tunis, 10 km)
+      [1]
+[OK] PUT ville seule -> 200, aucune publication apres 8 s (log 2 -> 2, bus 0 -> 0)
+      {"id": 3, "fullName": "Donneur Temporaire B4", "email": "donor-b4@damlink.local", "cin": "99000004", "bloodGroup": "O_NEG", "city": "Sfax", "latitude": 34.7406, "longitude": 10.7603, "lastDonationDate": null, "nextEligibleDate": null, "status": "ELIGIBLE"}
+[OK] PUT latitude 95 -> 400 VALIDATION_ERROR
+      {"type": "about:blank", "title": "Requête invalide", "status": 400, "detail": "Certains champs sont invalides", "instance": "/api/v1/donors/me", "code": "VALIDATION_ERROR", "errors": {"latitude": "doit être inférieur ou égal à 90.0"}}
+
+== d. Don de donor1
+[OK] donor1 (id 1) present dans nearby
+      [1]
+eligibilite avant don -> 200 {"donorId": 1, "eligible": true, "reason": "OK", "nextEligibleDate": null}
+[OK] POST /sites [admin1] -> 201
+[OK] POST /slots [agent1] -> 201
+[OK] POST /appointments [donor1] -> 201 CONFIRMED
+      {"id": 1, "donorId": 1, "slotId": 1, "siteId": 1, "siteName": "Site B4 Tunis", "slotDate": "2026-12-15", "startTime": "09:00:00", "endTime": "10:00:00", "status": "CONFIRMED", "statusReason": null, "createdAt": "2026-12-14T00:47:34.270788600Z", "updatedAt": "2026-12-14T00:47:34.270788600Z"}
+[OK] POST /donations [agent1] -> 201
+      {"id": 1, "bagCode": "DL-2026-001000", "appointmentId": 1, "donorId": 1, "siteId": 1, "campaignId": null, "bloodGroup": "O_NEG", "volumeMl": 450, "collectedAt": "2026-12-14T00:47:34.351815600Z"}
+[OK] eligibilite -> 200 false, MIN_DELAY_NOT_ELAPSED, 2027-02-08 (don 2026-12-14 + 56)
+      {"donorId": 1, "eligible": false, "reason": "MIN_DELAY_NOT_ELAPSED", "nextEligibleDate": "2027-02-08"}
+[OK] GET /donors/me [donor1] -> 200, lastDonationDate 2026-12-14, NOT_ELIGIBLE
+      {"id": 1, "fullName": "Youssef Ben Ali", "email": "donor1@damlink.test", "cin": "87654321", "bloodGroup": "O_NEG", "city": "Tunis", "latitude": 36.8335, "longitude": 10.1815, "lastDonationDate": "2026-12-14", "nextEligibleDate": "2027-02-08", "status": "NOT_ELIGIBLE"}
+[KO] interruption : TypeError 'NoneType' object is not subscriptable (ligne 147)
+
+== Nettoyage
+[OK] utilisateur donor-b4 supprime (204), recherche vide
+[OK] file temporaire b4-tap supprimee (404)
+
+RESULTAT GLOBAL : KO : demarrage : aucune publication de MS1 pour les donnees de demo, controle periodique passe ; donor.registered capture sur damlink.events ; donor.registered recu par MS7 ; donor.updated recu par MS7 ; interruption
+
+======================================================================
+REPRISE (2e passe), 2026-12-14T01:49:31
+Cause des KO de la 1re passe : le script de test, pas MS1.
+ - file de capture b4-tap refusee par RabbitMQ (400, file non durable non exclusive interdite) : aucun message capture,
+   donc "non capture", "recu par MS7" non evalue, puis interruption (TypeError) avant la fin de l'etape d ;
+ - "bus 0 -> 0" de l'etape c n'est donc pas une preuve ; seul le compteur du log MS1 (2 -> 2) l'est ;
+ - le message "Controle d'eligibilite termine" est en DEBUG, donc absent du log.
+La reprise recontrole ces points et continue sur les memes donnees (aucune base videe), avec une file de capture durable.
+donor-b4 n'est pas recree : b et c sont prouves par les codes HTTP de la 1re passe et par les logs ci-dessous.
+
+== Recontrole du prealable, de b, c et d
+[OK] controle periodique execute 1 fois sans erreur (metrique, appel direct 8081 : diagnostic) ; MS1 demarre 2026-12-14T01:44:18.280, 1re publication 2026-12-14T01:46:18.194 = inscription de donor-b4
+      [{"statistic": "COUNT", "value": 1.0}, {"statistic": "TOTAL_TIME", "value": 0.1244398}, {"statistic": "MAX", "value": 0.0}]
+[OK] donor.registered 33b0c4a9-d7d4-4c6a-b7f6-696226a85646 publie par MS1, recu par MS7
+      ["2026-12-14T01:46:18.223 Evenement recu donor.registered 33b0c4a9-d7d4-4c6a-b7f6-696226a85646"]
+[OK] donor.updated ae6010da-cad9-4b6a-80b2-a0487aa1a910 publie par MS1, recu par MS7
+      ["2026-12-14T01:46:48.489 Evenement recu donor.updated ae6010da-cad9-4b6a-80b2-a0487aa1a910"]
+[OK] donor.eligibility.changed b27883c9-13b6-45c1-9e66-3a53fba91485 publie par MS1, recu par MS7
+      ["2026-12-14T01:47:34.451 Evenement recu donor.eligibility.changed b27883c9-13b6-45c1-9e66-3a53fba91485"]
+      log MS7 : donor.registered donneur 3 cree (eligible=true, position=true) | donor.updated donneur 3 mis a jour (eligible=true, position=true) | donor.eligibility.changed donneur 1 mis a jour (eligible=false, position=true)
+[OK] publications de la 1re passe : registered, updated, eligibility.changed (donc rien pour la ville seule ni la latitude 95)
+[OK] donor1 absent de nearby apres le don
+      []
+[OK] nouveau rendez-vous donor1 -> 409 DONOR_NOT_ELIGIBLE (attendu 409 DONOR_NOT_ELIGIBLE)
+      {"type": "about:blank", "title": "Conflit métier", "status": 409, "detail": "MIN_DELAY_NOT_ELAPSED", "instance": "/api/v1/appointments", "code": "DONOR_NOT_ELIGIBLE"}
+      donation.collected non capture : message RECONSTITUE (eventId du log MS1, valeurs de la reponse 201 du don, occurredAt = collectedAt comme dans le code de MS2) : {"eventId":"688bd567-84bd-45ee-af72-bf97bac40d49","type":"donation.collected","version":1,"occurredAt":"2026-12-14T00:47:34.351815600Z","source":"collection-service","payload":{"donationId":1,"bagCode":"DL-2026-001000","donorId":1,"bloodGroup":"O_NEG","collectedAt":"2026-12-14T00:47:34.351815600Z"}}
+
+== e. Rejet de la poche
+[OK] analyse creee par MS3 pour DL-2026-001000
+      {"id": 5, "bagCode": "DL-2026-001000", "donationId": 1, "donorId": 1, "declaredBloodGroup": "O_NEG", "confirmedBloodGroup": null, "status": "PENDING", "rejectionReason": null, "results": null, "collectedAt": "2026-12-14T00:47:34.351816Z", "reviewRequested": false, "reviewReason": null, "createdAt": "2026-12-14T00:47:34.484983Z", "decidedAt": null}
+[OK] PUT /analyses/5/results [lab1] HBV POSITIVE -> 200
+[OK] PATCH decision REJECTED -> 200
+      {"id": 5, "bagCode": "DL-2026-001000", "donationId": 1, "donorId": 1, "declaredBloodGroup": "O_NEG", "confirmedBloodGroup": "O_NEG", "status": "REJECTED", "rejectionReason": "Test VHB positif", "results": {"hiv": "NEGATIVE", "hbv": "POSITIVE", "hcv": "NEGATIVE", "syphilis": "NEGATIVE", "hemoglobin": 14.2, "enteredAt": "2026-12-14T00:49:39.330577Z"}, "collectedAt": "2026-12-14T00:47:34.351816Z", "reviewRequested": false, "reviewReason": null, "createdAt": "2026-12-14T00:47:34.484983Z", "decidedAt": "2026-12-14T00:49:39.415229Z"}
+      bag.rejected : {"eventId":"6eb68b31-e642-4aa5-beba-589632c343d8","type":"bag.rejected","version":1,"occurredAt":"2026-12-14T00:49:39.420628400Z","source":"lab-service","payload":{"analysisId":5,"bagCode":"DL-2026-001000","donationId":1,"donorId":1,"reason":"Test VHB positif","rejectedAt":"2026-12-14T00:49:39.415229Z"}}
+[OK] eligibilite -> 200 false, ACTIVE_DEFERRAL, 2027-06-12 (rejet + 180)
+      {"donorId": 1, "eligible": false, "reason": "ACTIVE_DEFERRAL", "nextEligibleDate": "2027-06-12"}
+[OK] GET /donors/me -> 200, statut DEFERRED
+      {"id": 1, "fullName": "Youssef Ben Ali", "email": "donor1@damlink.test", "cin": "87654321", "bloodGroup": "O_NEG", "city": "Tunis", "latitude": 36.8335, "longitude": 10.1815, "lastDonationDate": "2026-12-14", "nextEligibleDate": "2027-02-08", "status": "DEFERRED"}
+[OK] donor.eligibility.changed publie (1 seul)
+      {"eventId":"ad6d9533-96bb-41ed-8998-519beba04106","type":"donor.eligibility.changed","version":1,"occurredAt":"2026-12-14T00:49:39.460Z","source":"donor-service","payload":{"donorId":1,"keycloakUsername":"donor1","bloodGroup":"O_NEG","latitude":36.8335,"longitude":10.1815,"eligible":false,"nextEligibleDate":"2027-06-12","occurredAt":"2026-12-14T00:49:39.460Z"}}
+[OK] donor.eligibility.changed consomme par MS7
+
+== f. Republication a l identique (exchange par defaut, files ciblees)
+[OK] eventId 688bd567-84bd-45ee-af72-bf97bac40d49 present dans le log de MS1
+[OK] donor-service.donation.collected republie (200, routed=True) : "deja traite" dans donor-service
+      2026-12-14T01:49:39.811+01:00  INFO 18700 --- [donor-service] [ntContainer#1-1] c.d.d.m.c.DonationCollectedConsumer      : Evenement donation.collected 688bd567-84bd-45ee-af72-bf97bac40d49 deja traite : ignore
+[OK] eventId 6eb68b31-e642-4aa5-beba-589632c343d8 present dans le log de MS1
+[OK] donor-service.bag.rejected republie (200, routed=True) : "deja traite" dans donor-service
+      2026-12-14T01:49:39.872+01:00  INFO 18700 --- [donor-service] [ntContainer#0-1] c.d.d.m.consumer.BagRejectedConsumer     : Evenement bag.rejected 6eb68b31-e642-4aa5-beba-589632c343d8 deja traite : ignore
+[OK] eventId ad6d9533-96bb-41ed-8998-519beba04106 present dans le log de MS1
+[OK] geo-service.donor.eligibility.changed republie (200, routed=True) : "deja traite" dans geo-service
+      2026-12-14T01:49:40.444+01:00  INFO 15028 --- [geo-service] [ntContainer#0-1] .d.g.m.c.DonorEligibilityChangedConsumer : Evenement ad6d9533-96bb-41ed-8998-519beba04106 deja traite : ignore
+[OK] aucune publication (log MS1 4 -> 4, bus 2 -> 2)
+[OK] eligibilite, profil et nearby inchanges
+      {"donorId": 1, "eligible": false, "reason": "ACTIVE_DEFERRAL", "nextEligibleDate": "2027-06-12"}
+
+== g. Message invalide
+publie sans collectedAt, eventId e9b47bc4-54ec-48c2-9d1c-55af40d68643 -> 200 {'routed': True}
+[OK] message arrive en DLQ, seul message, eventId verifie
+      {"payload": "{\"eventId\": \"e9b47bc4-54ec-48c2-9d1c-55af40d68643\", \"type\": \"donation.collected\", \"version\": 1, \"occurredAt\": \"2026-12-14T00:47:34.351815600Z\", \"source\": \"collection-service\", \"payload\": {\"donationId\": 1, \"bagCode\": \"DL-2026-001000\", \"donorId\": 1, \"bloodGroup\": \"O_NEG\"}}", "x-death": [{"queue": "donor-service.donation.collected", "reason": "rejected", "count": 1}]}
+[OK] sans effet : eligibilite, profil, publications inchanges
+[OK] message retire de la DLQ (get avec ack, 1 message)
+
+== h. Fin
+-- files a la fin (messages, consommateurs)
+    donor-service.bag.rejected (0, 1)
+    donor-service.bag.rejected.dlq (0, 0)
+    donor-service.donation.collected (0, 1)
+    donor-service.donation.collected.dlq (0, 0)
+    geo-service.donor.eligibility.changed (0, 1)
+    geo-service.donor.eligibility.changed.dlq (0, 0)
+    geo-service.donor.registered (0, 1)
+    geo-service.donor.registered.dlq (0, 0)
+    geo-service.donor.updated (0, 1)
+    geo-service.donor.updated.dlq (0, 0)
+    toutes les files : "toutes a 0"
+[OK] DLQ donor-service.* et geo-service.* a 0, files a 0
+alertes OPEN a la fin -> 200 None
+
+== Nettoyage
+[OK] file temporaire b4-tap supprimee (204)
+[OK] utilisateur Keycloak donor-b4 absent (supprime en fin de 1re passe)
+
+RESULTAT DE LA REPRISE : OK
+
+== Complement : base H2 de MS1 apres arret (requetes sur une COPIE, base d'origine non touchee)
+[OK] deferrals : 2 lignes ; un seul ajournement pour donor1 malgre la republication de bag.rejected
+      id 1 | donneur 2 | 2026-12-12 -> 2026-12-28 | donnee de demo
+      id 2 | donneur 1 | 2026-12-14 -> 2027-06-11 | Poche DL-2026-001000 rejetée : Test VHB positif
+[OK] processed_events : 2 lignes (688bd567... donation.collected, 6eb68b31... bag.rejected) ; l'eventId invalide e9b47bc4... est absent
+
+== Arret des services
+Ctrl+C envoye a chaque console lancee par ce test, dans l'ordre gateway, geo, stock, lab, collection, donor, config, eureka.
+[OK] ports 8761 8888 8081 8082 8083 8084 8087 8090 liberes ; Keycloak, MySQL, PostgreSQL, RabbitMQ toujours en marche.
+[KO] arret propre de MS1, MS2, MS3 : aucune trace de fermeture Spring/Hikari dans les logs, "Process terminated with exit code: 1"
+     (spring-boot:run). Arret a considerer comme brutal. Les copies des 3 bases s'ouvrent et les donnees de MS1 sont completes.
+
+== Donnees modifiees et conservees
+MS1 : donneur 3 "donor-b4" (compte Keycloak supprime), donor1 DEFERRED ; MS2 : site, creneau, rendez-vous, don 1 ; MS3 : analyse 5 REJECTED ;
+MS7 : alerte 17 CLOSED, copie du donneur 3 (Sfax), donor1 non eligible jusqu'au 2027-06-12.
+
+== Complement du supervisor : bases H2 apres l'arret brutal
+MS1, MS2 et MS3 relances un par un sur leur base (java -jar, sans Eureka ni ecoute RabbitMQ), puis Ctrl+C :
+[OK] les 3 services demarrent sans erreur et se ferment proprement ("Graceful shutdown complete", "HikariPool-1 - Shutdown completed").
+     L'arret brutal venait de spring-boot:run (Maven), pas des services. A utiliser pour les prochains lots : java -jar + Ctrl+C.
+[OK] controle direct PostgreSQL : donneur 1 eligible=false, 2027-06-12 ; donneur 3 a Sfax ; aucune alerte OPEN. Files toutes a 0.

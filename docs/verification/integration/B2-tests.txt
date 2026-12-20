@@ -1,0 +1,29 @@
+Lot B2 - resultats des tests (13/12/2026)
+Commande : ./mvnw.cmd -B clean test depuis chaque dossier, aucun service DamLink demarre.
+Relance par le supervisor apres les corrections des agents.
+
+| Projet | Avant | Apres B2 | Echecs / erreurs | Resultat |
+|---|---:|---:|---:|---|
+| transfusion-service (MS5) | 8 | 31 | 0 | BUILD SUCCESS |
+| stock-service (MS4) | 165 | 188 (165 anterieurs + 23) | 0 | BUILD SUCCESS |
+| geo-service (MS7, non modifie) | 77 | 77 | 0 | BUILD SUCCESS |
+| donor-service (MS1, non modifie) | 42 | 42 | 0 | BUILD SUCCESS |
+| collection-service (MS2, non modifie) | 16 | 16 | 0 | BUILD SUCCESS |
+
+Nouveaux tests MS5 :
+- StockClientIntegrationTest (faux MS4 HttpServer, circuit breaker OpenFeign actif) : en-tete Authorization
+  recu tel quel par MS4 ; 200 (JSON complet UnitResponse du contrat MS4) -> 201 + convertAndSend
+  damlink.events / transfusion.recorded apres commit ; 401 -> 401 ; 403 -> 403 REMOTE_ACCESS_DENIED ;
+  404 -> 404 UNIT_NOT_FOUND ; 500 -> 503 ; serveur arrete -> 503 ; autre hopital -> 409 ; expired -> 409 UNIT_EXPIRED ;
+  occurredAt / transfusedAt serialises en chaines ISO-8601.
+- HospitalControllerTest : 401 ; HOSPITAL 1 sur /1 -> 200 active=true, sur /2 -> 403, /999 -> 403 ;
+  STOCK_MANAGER -> 200 ; DONOR -> 403 ; ADMIN /999 -> 404 HOSPITAL_NOT_FOUND ; hopitaux de demo id 1 et 2.
+- TransfusionServiceTest : regle DELIVERED / deliveredToHospitalId / expiryDate, MS4 non appele si deja transfusee.
+Nouveaux tests MS4 :
+- TransfusionClientFallbackFactoryTest : 404 -> 409 HOSPITAL_NOT_FOUND ; 401/403 relayes ; 5xx, RetryableException,
+  CallNotPermittedException, TimeoutException -> 503 REMOTE_UNAVAILABLE.
+- HospitalVerifierTest : interrupteur false -> aucun appel (verifyNoInteractions) ; actif -> OK ; inactif -> 409
+  HOSPITAL_INACTIVE ; corps vide -> 503 ; exceptions du repli propagees.
+- TransfusionClientIntegrationTest (faux MS5 HttpServer, interrupteur true, circuit OpenFeign) : jeton recu par MS5 ;
+  200 actif -> 201 ; inactif -> 409 ; 404 -> 409 HOSPITAL_NOT_FOUND ; 403 -> 403 ; 401 -> 401 ; 500 -> 503 ;
+  serveur arrete -> 503 ; aucune commande enregistree en cas de refus.

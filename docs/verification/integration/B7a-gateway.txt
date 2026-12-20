@@ -1,0 +1,87 @@
+Lot B7a - verification reelle du 18/12/2026 (aucun jeton ni secret dans ce fichier)
+Composants : eureka 8761, config 8888, gateway 8090, MS1 8081, MS2 8082, MS3 8083, MS4 8084, MS5 8085, MS7 8087 (java -jar, profil dev).
+Keycloak, RabbitMQ, MySQL et PostgreSQL deja demarres, jamais arretes.
+
+A LIRE AVANT LES RESULTATS : deux substitutions dans la passe 1
+1. FAUX MS4. Le vrai GET /units/{code} ne repond jamais 400 ni 409. Un petit serveur HTTP local, enregistre dans Eureka sous
+   STOCK-SERVICE (8084), repond donc 409 ou 400 (Problem Details). MS5, la Gateway et Keycloak sont reels. Il est retire avant la passe 2.
+2. COPIE DE LA BASE DE MS1. La desactivation est irreversible en v1 : MS1 tourne sur une copie de sa base H2, pour ne pas perdre donor2
+   (donnee de demo). La vraie base n'est pas touchee (meme taille et meme date apres la passe 1). MS7 et RabbitMQ sont reels.
+Limite : MS1 annonce un donneur non eligible par 200 eligible=false, et c'est MS2 qui repond 409 DONOR_NOT_ELIGIBLE (contrat). Le relais
+d'un vrai statut 409 ou 400 de MS1 par MS2 est couvert par les tests (DonorClientFallbackFactoryTest, CollectionServiceIntegrationTest).
+
+=============== PASSE 1 : faux MS4, MS1 sur une copie de sa base ===============
+Debut 2026-12-18T17:08:48.850Z. URL de base http://localhost:8090/api/v1 (Gateway) ; utilisateurs de demo, jetons en memoire.
+
+--- 1. 4xx de MS4 vus par MS5 (faux MS4) ---
+[OK] GET /patients/1/transfusions [hospital1] -> 200
+[OK] 12 x POST /transfusions [hospital1] DL-2026-999409, MS4 repond 409 -> {"409 UNIT_NOT_AVAILABLE":12} (attendu 409 UNIT_NOT_AVAILABLE, jamais 503)
+     {"type":"about:blank","title":"Conflict","status":409,"detail":"Refus simule par le stub 409","instance":"/api/v1/transfusions","code":"UNIT_NOT_AVAILABLE"}
+[OK] 12 x POST /transfusions [hospital1] DL-2026-999400, MS4 repond 400 -> {"400 VALIDATION_ERROR":12} (attendu 400 VALIDATION_ERROR, jamais 503)
+     {"type":"about:blank","title":"Bad Request","status":400,"detail":"Refus simule par le stub 400","instance":"/api/v1/transfusions","code":"VALIDATION_ERROR"}
+     circuit MS5 -> MS4 [DIAGNOSTIC 8085, admin1] : {"etat":{"closed":1,"open":0,"half_open":0},"calls":{"successful":0,"failed":0,"ignored":24}}
+[OK] aucune transfusion creee (3 avant, 3 apres)
+
+--- 2. Donneur non eligible : 409 a travers MS2 ---
+[OK] GET /donors/me/eligibility [donor2] -> 200 {"donorId":2,"eligible":false,"reason":"ACTIVE_DEFERRAL","nextEligibleDate":"2026-12-29"}
+[OK] POST /appointments [donor2] -> 409 DONOR_NOT_ELIGIBLE
+     {"type":"about:blank","title":"Conflit métier","status":409,"detail":"ACTIVE_DEFERRAL","instance":"/api/v1/appointments","code":"DONOR_NOT_ELIGIBLE"}
+
+--- 3. Desactivation (MS1 sur une COPIE de sa base H2) ---
+[OK] nearby Sfax avant -> 200 [{"donorId":3,"keycloakUsername":"donor-b4","bloodGroup":"O_NEG","distanceKm":0.0,"nextEligibleDate":null},{"donorId":9001,"keycloakUsername":null,"bloodGroup":"O_NEG","distanceKm":0.0,"nextEligibleDate":null}]
+[OK] DELETE /donors/3 [agent1] -> 204
+[OK] GET /donors/3/eligibility [agent1] -> 200 {"donorId":3,"eligible":false,"reason":"INACTIVE","nextEligibleDate":null} (donneur conserve)
+[OK] nearby Sfax apres -> 200 [{"donorId":9001,"keycloakUsername":null,"bloodGroup":"O_NEG","distanceKm":0.0,"nextEligibleDate":null}]
+[OK] 2e DELETE /donors/3 -> 204 (idempotent)
+[OK] DELETE /donors/2 [donor2, deja ajourne] -> 204 (plus de 409 lie a l'ajournement)
+[OK] POST /appointments [donor2 INACTIVE] -> 409 DONOR_NOT_ELIGIBLE
+     {"type":"about:blank","title":"Conflit métier","status":409,"detail":"INACTIVE","instance":"/api/v1/appointments","code":"DONOR_NOT_ELIGIBLE"}
+
+--- 4. Erreurs ---
+[OK] POST /patients {} [hospital1] -> 400 {"type":"about:blank","title":"Requête invalide","status":400,"detail":"Un ou plusieurs champs sont invalides","instance":"/api/v1/patients","code":"VALIDATION_ERROR","errors":[{"field":"anonymousCode","message":"must not be blank"},{"field":"bloodGroup","message":"must not be null"},{"field":"birthYear","message":"must not be null"}]}
+[OK] GET /patients/1/transfusions [donor1] -> 403, corps vide (refus de role)
+[OK] DLQ non vides : 0
+Fin de passe 1 2026-12-18T17:08:57.151Z : 0 KO.
+
+=============== PASSE 2 : vrai MS4, MS1 sur sa vraie base ===============
+Debut 2026-12-18T17:10:18.886Z. MS1 sur sa vraie base H2 ; vrai MS4 sur 8084.
+
+--- 5. Donnees reelles intactes, migration H2 ---
+[OK] GET /donors/3/eligibility [agent1] -> 200 {"donorId":3,"eligible":true,"reason":"OK","nextEligibleDate":null}
+[OK] GET /donors/2/eligibility [agent1] -> 200 {"donorId":2,"eligible":false,"reason":"ACTIVE_DEFERRAL","nextEligibleDate":"2026-12-29"}
+
+--- 6. bag.rejected : reasonCategory ---
+[OK] POST /analyses [lab1] DL-2026-999001, donneur 3 -> 201 id=33
+[OK] PUT /analyses/33/results -> 200
+[OK] PATCH /analyses/33/decision TECHNICAL -> 200 {"id":33,"bagCode":"DL-2026-999001","donationId":999001,"donorId":3,"declaredBloodGroup":"O_NEG","confirmedBloodGroup":"O_NEG","status":"REJECTED","rejectionReason":"Poche percee au transport","rejectionCategory":"TECHNICAL","results":{"hiv":"NEGATIVE","hbv":"NEGATIVE","hcv":"NEGATIVE","syphilis":"NEGATIVE","hemoglobin":14.0,"enteredAt":"2026-12-18T17:10:20.861862Z"},"collectedAt":"2026-12-18T16:10:19.792Z","reviewRequested":false,"reviewReason":null,"createdAt":"2026-12-18T17:10:20.545553Z","decidedAt":"2026-12-18T17:10:20.976603100Z"}
+[OK] 4 s apres, GET /donors/3/eligibility -> 200 {"donorId":3,"eligible":true,"reason":"OK","nextEligibleDate":null} : non ajourne
+[OK] POST /analyses [lab1] DL-2026-999002, donneur 3 -> 201 id=34
+[OK] PUT /analyses/34/results -> 200
+[OK] TECHNICAL avec test VHB positif -> 409 MEDICAL_REASON_REQUIRED
+[OK] PATCH /analyses/34/decision MEDICAL -> 200
+[OK] GET /donors/3/eligibility -> 200 {"donorId":3,"eligible":false,"reason":"ACTIVE_DEFERRAL","nextEligibleDate":"2027-06-16"} (attendu aujourd'hui + 180 j = 2027-06-16)
+[OK] nearby Sfax : donneur 3 absent -> [{"donorId":9001,"keycloakUsername":null,"bloodGroup":"O_NEG","distanceKm":0.0,"nextEligibleDate":null}]
+
+--- 7. Actuator (appels directs : la Gateway ne route pas /actuator des services) ---
+[OK] MS1 metrics : sans jeton 401, donor1 403, admin1 200 ; sans jeton : health 200, info 200
+[OK] MS2 metrics : sans jeton 401, donor1 403, admin1 200 ; sans jeton : health 200, info 200
+[OK] MS3 metrics : sans jeton 401, donor1 403, admin1 200 ; sans jeton : health 200, info 200
+[OK] MS4 metrics : sans jeton 401, donor1 403, admin1 200 ; sans jeton : health 200, info 200
+[OK] MS5 metrics : sans jeton 401, donor1 403, admin1 200 ; sans jeton : health 200, info 200
+[OK] MS7 metrics : sans jeton 401, donor1 403, admin1 200 ; sans jeton : health 200, info 200
+
+--- 8. RabbitMQ ---
+[OK] 11 DLQ, toutes vides
+[OK] files principales vides : donor-service.bag.rejected=0 (1 cons.), donor-service.donation.collected=0 (1 cons.), geo-service.donor.eligibility.changed=0 (1 cons.), geo-service.donor.registered=0 (1 cons.), geo-service.donor.updated=0 (1 cons.), geo-service.stock.level.critical=0 (1 cons.), jobQueue=0 (0 cons.), lab-service.donation.collected=0 (1 cons.), lab-service.transfusion.reaction.reported=0 (1 cons.), stock-service.bag.qualified=0 (1 cons.), stock-service.transfusion.recorded=0 (1 cons.), template-service.template.pinged=0 (0 cons.)
+Fin de passe 2 2026-12-18T17:10:28.870Z : 0 KO.
+
+Journal MS1 (passe 2) :
+  BagRejectedConsumer : Poche DL-2026-999001 rejetee pour motif technique : donneur 3 non ajourne
+  BagRejectedConsumer : Evenement bag.rejected 1097d8f8-73d1-4242-8d38-82a93f4fb473 traite (donneur 3)
+Migration H2 : MS1 demarre sur la base existante avec db/donor-schema-updates.sql (colonne status en VARCHAR(20)), donnees conservees.
+
+Arret : Ctrl+C sur chaque composant lance, "Graceful shutdown complete" dans les journaux (9 sur 9, plus MS1 entre les deux passes).
+Ports 8081-8087, 8090, 8761 et 8888 libres ensuite.
+
+Donnees modifiees (reinitialisation prevue en B8) : MS3 analyses 33 et 34 (DL-2026-999001 et 999002) REJECTED ; MS1 donneur 3 (donor-b4)
+DEFERRED, de nouveau eligible le 16/06/2027 ; MS7 : donneurs 2 et 3 non eligibles.

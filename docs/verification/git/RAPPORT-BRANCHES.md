@@ -6,6 +6,8 @@
 > **Mise à jour du 20/12 (lot C)** : les 5 branches des coéquipiers (`feature/ms1-donor-service`, `feature/ms2-contrat`, `feature/ms2-collection-service`, `feature/ms5-transfusion-service`, `laboratoire`) sont **fusionnées** dans `integration/v1` par le commit `c288564` (`-s ours` : historique et auteurs repris, contenu inchangé). Elles restent **archivées par un tag avant suppression** (§6). Condition pour G2 : les PR du lot C sont fusionnées avec un commit de fusion ; à contrôler par `git branch -r --merged origin/develop`. Les autres sections décrivent l'état du 19/12.
 >
 > **Après C3 (20/12)** : PR 15 et 16 fusionnées avec un commit de fusion ; `git branch -r --merged origin/develop` contient les 5 branches. `integration/v1` (`20f4903`, fusionnée par la PR 15) est **ajoutée à la liste G2** (§6 et §7) : 15 tags au total. La branche `docs/lot-c-valide`, créée pour clore le lot C, suivra la même règle après sa fusion : l'ajouter alors avec son haché.
+>
+> **Exécuté le 21/12/2026 (lot G2)**, avec l'approbation écrite d'Amin : commandes et résultats dans [G2-EXECUTION.md](G2-EXECUTION.md). Différences avec le §6 : **16 tags** au lieu de 15 (`docs/lot-c-valide` ajoutée) ; tags **légers** au lieu d'annotés ; branches locales de l'ancien dépôt `Desktop\DamLink` **laissées en place** (§6.4 non exécuté dans ce dépôt), leurs commits étant tous archivés sur GitHub.
 
 ## 1. À INTÉGRER : aucune branche
 

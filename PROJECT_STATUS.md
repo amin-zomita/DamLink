@@ -1,6 +1,6 @@
 # PROJECT_STATUS — DamLink
 
-Mise à jour : 19/12/2026 (lot B8). Cette page résume l'état final ; le suivi lot par lot, les décisions et les problèmes ouverts sont dans [docs/pilotage/ETAT-PROJET.md](docs/pilotage/ETAT-PROJET.md), qui fait foi.
+Mise à jour : 21/12/2026 (lot G2). Cette page résume l'état final ; le suivi lot par lot, les décisions et les problèmes ouverts sont dans [docs/pilotage/ETAT-PROJET.md](docs/pilotage/ETAT-PROJET.md), qui fait foi.
 
 ## Contenu du dépôt
 
@@ -23,7 +23,10 @@ Le scénario complet du guide §19.3 passe de bout en bout via la Gateway (lot B
 
 ## Reste à faire
 
-- Lot G2 : archivage par tag, puis suppression des branches fusionnées. Le lot C (publication, tag `v1.0`, dossier `DamLink-Platform`) est terminé.
+Tous les lots sont terminés, y compris G2 (branches archivées par tag, puis supprimées : [G2-EXECUTION.md](docs/verification/git/G2-EXECUTION.md)). Restent :
+
+- la release v1.0.1 : tag posé sur `main` après la fusion de la PR de release ;
+- les actions manuelles d'Amin : archiver les anciens dossiers `Desktop\DamLink` et `Downloads\DamLink-integrated-MS1`, remettre les données à zéro le jour de la démo.
 
 ## Historique
 

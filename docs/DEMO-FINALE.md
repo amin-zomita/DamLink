@@ -5,9 +5,56 @@
 
 ## 1. Avant l'arrivée du jury (15 min avant)
 
+### Avant de démarrer — MySQL (XAMPP)
+
+**1. Démarrer MySQL avant les services**, puis vérifier qu'aucune requête n'est bloquée :
+
+```powershell
+C:\xampp\mysql\bin\mysql.exe -u root -e "SHOW FULL PROCESSLIST;"
+```
+
+Attendu : aucune ligne `damlink_*` en état `Query`. Quand les services tournent, des lignes `Sleep` sont normales.
+
+**2. Ordre de démarrage** : Eureka, Config Server, Gateway, puis MS1, MS2, MS3 et MS7, puis `stock-service` (attendre « Started »), et enfin `transfusion-service`. `Demarrer-Tout` ne suit pas cet ordre : après Eureka et Config Server, il lance tous les autres en parallèle, MS4 et MS5 compris, la Gateway en dernier. Pour le respecter, lancer les composants un par un ; sans `-SansAttendre`, `Demarrer` attend l'état `UP` (240 s au plus) avant de rendre la main :
+
+```powershell
+. .\docs\demo\terminal-demo.ps1
+Demarrer eureka-server
+Demarrer config-server
+Demarrer gateway-service
+Demarrer donor-service
+Demarrer collection-service
+Demarrer lab-service
+Demarrer geo-service
+Demarrer stock-service
+Demarrer transfusion-service
+Etat
+```
+
+Si un composant n'est « pas UP après 240 s », s'arrêter là et lire son journal avant de lancer le suivant.
+
+**3. Ordre d'arrêt** : toujours les services **avant** MySQL. Arrêter MySQL proprement, **jamais** en tuant `mysqld.exe` :
+
+```powershell
+Arreter-Tout
+C:\xampp\mysql\bin\mysqladmin.exe -u root shutdown
+```
+
+**4. Dépannage** : MySQL plante ou se fige au démarrage de MS4 ou MS5, et `C:\xampp\mysql\data\mysql_error.log` cite un fichier orphelin `#sql-*.ibd`. Arrêter les services, redémarrer MySQL, puis supprimer et recréer **uniquement** `damlink_stock` et `damlink_transfusion` :
+
+```powershell
+C:\xampp\mysql\bin\mysql.exe -u root -e "DROP DATABASE IF EXISTS damlink_stock; DROP DATABASE IF EXISTS damlink_transfusion; CREATE DATABASE damlink_stock; CREATE DATABASE damlink_transfusion;"
+```
+
+- **Attention : ces deux bases perdent toutes leurs données, sans sauvegarde.** Ne jamais toucher aux autres bases.
+- Les `DataInitializer` de MS4 et MS5 recréent les données de démo au démarrage suivant.
+- MS2 et MS3 gardent leurs anciennes données et ne correspondent plus à MS4 et MS5 : avant une démo, faire ensuite la remise à zéro complète (§5).
+
+**5. Java 17** : les configurations Run d'IntelliJ doivent utiliser Java 17. Contrôle : la ligne « Starting … using Java 17 » au début du journal de chaque service.
+
 ### 1.1 Prérequis
 
-MySQL (XAMPP), PostgreSQL 17, RabbitMQ et Keycloak (`keycloak\start-keycloak.cmd`) démarrés. Jars construits : dans chaque projet, `.\mvnw.cmd clean package` (à refaire seulement si le code a changé).
+MySQL (XAMPP, voir ci-dessus), PostgreSQL 17, RabbitMQ et Keycloak (`keycloak\start-keycloak.cmd`) démarrés. Jars construits : dans chaque projet, `.\mvnw.cmd clean package` (à refaire seulement si le code a changé).
 
 Le terminal lit le secret client dans `keycloak\secrets.local.txt` (créé par `keycloak\setup-realm.cmd`, ignoré par git), **en mémoire** : rien n'est affiché. Ne pas relancer `setup-realm.cmd` juste avant la démo.
 
@@ -21,7 +68,7 @@ Demarrer-Tout
 Etat
 ```
 
-Durée : 1 min 30 environ. Attendu : 9 composants `UP`, puis **8 applications UP** dans Eureka (Eureka ne s'inscrit pas lui-même). Neuf fenêtres réduites s'ouvrent : **ne pas les fermer**.
+Durée : 1 min 30 environ. Attendu : 9 composants `UP`, puis **8 applications UP** dans Eureka (Eureka ne s'inscrit pas lui-même). Neuf fenêtres réduites s'ouvrent : **ne pas les fermer**. Pour démarrer MS4 puis MS5 l'un après l'autre : « Avant de démarrer — MySQL (XAMPP) », point 2, à la place de `Demarrer-Tout`.
 
 ### 1.3 Préparer les données
 

@@ -23,10 +23,16 @@
 | B7b | Documentation, retrait de MS6, actuator Gateway et modèle, cosmétiques | M9, m7 (doc), m8..m10, c1..c4 | B7a | validé |
 | B8 | Scénario §19.3 complet et non-régression | contrôle final | B1 à B7 | validé |
 | G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | validé |
-| C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | en cours |
-| G2 | Nettoyage Git | rapport G1 | C, approbation écrite d'Amin | à faire |
+| C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | validé |
+| G2 | Nettoyage Git | rapport G1 | C, approbation écrite d'Amin | terminé (21/12) |
 
 **Ordre d'exécution : B1 → … → B8 → G1 → C → G2.** Les lots B1, B2, B3 et B5 sont indépendants.
+
+**Tous les lots sont terminés.** Restent :
+- la release v1.0.1 : tag posé sur `main` après la fusion de sa PR ;
+- les actions manuelles d'Amin : archiver les anciens dossiers (`Desktop\DamLink`, `Downloads\DamLink-integrated-MS1`) et remettre les données à zéro le jour de la démo.
+
+**Amélioration possible, après la démo** (décision d'Amin, 21/12) : `Demarrer-Tout` (`docs/demo/terminal-demo.ps1`) lance MS4 et MS5 en parallèle ; le faire démarrer `stock-service`, attendre `UP`, puis `transfusion-service`. Script inchangé d'ici là : le démarrage un par un documenté dans `docs/DEMO-FINALE.md` suffit.
 
 ---
 
@@ -235,9 +241,15 @@ Dans `C:\Users\Amine\Desktop\DamLink` :
 
 ## G2 : Nettoyage Git
 
-Uniquement après **approbation écrite d'Amin** sur la liste de G1.
+Uniquement après **approbation écrite d'Amin** sur la liste de G1, complétée par `integration/v1` (rapport G1 §7).
 1. Pour chaque branche supprimée : tag `archive/<branche>` créé et **poussé AVANT** la suppression.
 2. Suppression locale, puis distante.
 3. Vérification finale : chaque commit d'une branche supprimée reste atteignable par un tag (`git tag --contains <commit>`).
 
-**Preuve** : `docs/verification/git/G2-nettoyage.txt`.
+**Exécuté le 21/12/2026**, avec l'approbation écrite d'Amin (liste du §7, plus `integration/v1` et `docs/lot-c-valide`) :
+- 16 tags `archive/<branche>` poussés et contrôlés avant toute suppression ;
+- 15 branches distantes et 1 branche locale supprimées (`feature/infra-keycloak` n'existait déjà plus à distance) ;
+- worktree `Desktop\DamLink-ms7` supprimé ; les branches locales de `Desktop\DamLink` restent en place, en lecture seule ;
+- non-régression : 921 tests, 0 échec ; 8 applications UP.
+
+**Preuve** : `docs/verification/git/G2-EXECUTION.md`.

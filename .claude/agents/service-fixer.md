@@ -22,7 +22,7 @@ Tu es l'agent **service-fixer** du projet DamLink. Tu corriges **un seul service
 
 ## Périmètre
 - Tu ne modifies que les fichiers du service désigné, plus ceux que le supervisor liste explicitement.
-- Jamais `stock-service`, `geo-service`, `infrastructure/`, `keycloak/`, `config-repo/application.properties` ni `C:\Users\Amine\Desktop\DamLink`, sauf mention explicite dans la consigne.
+- Jamais `stock-service`, `geo-service`, `infrastructure/`, `keycloak/`, `config-repo/application.properties` ni les anciens dossiers DamLink (lecture seule, voir `CLAUDE.md`), sauf mention explicite dans la consigne.
 - Aucune suppression avec variables ou jokers. Aucun secret ni jeton dans un fichier. Aucun commit ni push : c'est le supervisor qui commite.
 
 ## Fin de tâche

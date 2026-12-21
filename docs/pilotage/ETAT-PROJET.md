@@ -2,22 +2,26 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 20/12/2026, lot C en cours (étape C2 terminée : branche `integration/v1` publiée, PR à fusionner)
-- **Dossier de publication** : `C:\Users\Amine\Desktop\DamLink`, clone de `amin-zomita/DamLink`, branche `integration/v1` (exception à la lecture seule, prévue par le lot C)
-- **Version intégrée d'origine** : `C:\Users\Amine\Downloads\DamLink-integrated-MS1`, branche `develop` à `bbed300`, à ne plus modifier
-- **Derniers commits** : `1b62415` (publication de la v1), `c288564` (historique des coéquipiers), puis `docs(pilotage): lot C - publication`
+- **Dernière mise à jour** : 21/12/2026, lot G2 terminé (nettoyage Git, clôture documentaire)
+- **Dossier de travail** : `C:\Users\Amine\Desktop\DamLink-Platform`, clone de `amin-zomita/DamLink`, branche `develop`
+- **Anciens dossiers, en lecture seule, à archiver par Amin** : `Desktop\DamLink`, `Downloads\DamLink-integrated-MS1`
+- **Version publiée** : tag `v1.0` sur `456a876` (`main`)
+- **Version suivante** : v1.0.1 : tag posé sur main après fusion de la PR de release
 
 ## Où on en est
 
-**Partie technique terminée** : lots A à B8 validés, 921 tests verts, scénario final OK. Restent la publication (C) et le nettoyage Git (G2).
+**Tous les lots sont terminés** (A à G2) : 921 tests verts, scénario final OK, version `v1.0` publiée, 8 UP vérifié le 21/12. Restent la release v1.0.1 et les actions manuelles d'Amin (« Prochaine étape »).
+
+Nettoyage Git (G2) : 16 branches archivées par un tag `archive/<branche>`, puis supprimées ; worktree `Desktop\DamLink-ms7` supprimé. Il ne reste que `main` et `develop` sur GitHub, plus `docs/g2-final` jusqu'à sa fusion. Preuve : [G2-EXECUTION.md](../verification/git/G2-EXECUTION.md).
 
 L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AUDIT-PHASE-A.md).
 
 | Indicateur | Valeur |
 |---|---|
 | Projets Maven | 10 (3 d'infrastructure, modèle, MS1, MS2, MS3, MS4, MS5, MS7) |
-| Tests | **921 verts**, 0 échec (Eureka 1, Config 2, Gateway 43, modèle 24, MS1 188, MS2 137, MS3 110, MS4 247, MS5 82, MS7 87) |
-| Exécution réelle | **8 applications UP** dans Eureka, health 200, 401 sans jeton partout |
+| Tests | **921 verts**, 0 échec (Eureka 1, Config 2, Gateway 43, modèle 24, MS1 188, MS2 137, MS3 110, MS4 247, MS5 82, MS7 87) ; relancés le 21/12 sur `83a2046` |
+| Exécution réelle | 8 UP vérifié le 21/12 : **8 applications UP** dans Eureka, health 200 sur les 9 ports, 401 sans jeton via la Gateway (3 chemins testés) ; aucun appel avec jeton rejoué : Keycloak ne répondait pas |
+| Branches GitHub | `main` et `develop` (plus `docs/g2-final` jusqu'à sa fusion) ; 16 tags `archive/*` |
 | Routage Gateway | **46 endpoints sur 46** joignables via la Gateway (B3) |
 | RabbitMQ | **10 files sur 10** avec leur consommateur : 8 à l'audit, plus les 2 de `donor-service` (B4) ; 10 DLQ vides après le scénario (B8) |
 | Scénario §19.3 | **Complet, de bout en bout via la Gateway** (B8) : [B8-scenario.txt](../verification/integration/B8-scenario.txt) ; déroulé pour le jury : [DEMO-FINALE.md](../DEMO-FINALE.md) |
@@ -39,8 +43,8 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | B7b | Documentation, retrait de MS6, actuator Gateway et modèle | **validé** | `f0ba1dc` | `docs/verification/integration/B7b-*.txt`, `SYNTHESE-B.md` |
 | B8 | Scénario §19.3 complet et non-régression | **validé** | `d7c7b41` | `docs/verification/integration/B8-*.txt`, `docs/DEMO-FINALE.md` |
 | G1 | Analyse des branches Git (lecture seule) | **validé** | commit « docs(git): analyse des branches (G1) » | `docs/verification/git/RAPPORT-BRANCHES.md` |
-| C | Publication `integration/v1` et déplacement vers `Desktop\DamLink-Platform` | **en cours** (C2 fait, restent les fusions sur GitHub et C3) | `1b62415`, `c288564` | `docs/verification/integration/C-publication.txt` |
-| G2 | Nettoyage Git (après approbation écrite d'Amin) | à faire | — | — |
+| C | Publication `integration/v1` et déplacement vers `Desktop\DamLink-Platform` | **validé** | `1b62415`, `c288564`, PR 15 (`bd992aa`), PR 16 (`456a876`), tag `v1.0` | `docs/verification/integration/C-publication.txt`, `C-deplacement.txt` |
+| G2 | Nettoyage Git (approbation écrite d'Amin le 21/12) | **terminé** | branche `docs/g2-final` | `docs/verification/git/G2-EXECUTION.md` |
 
 ## Décisions prises
 
@@ -81,11 +85,16 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 20/12 | Responsables : MS1 Ismail Hajali, MS2 Nidhal Gouader, MS3 Mohamed Nasri, MS5 Anis Bouattay | Amin |
 | 20/12 | `Co-authored-by` confirmés pour MS1, MS2, MS3 et MS5 ; le commit `7007b58` (`ahmedyassin00009-creator`) est bien de Mohamed Nasri | Amin |
 | 20/12 | Push de `integration/v1` autorisé, après contrôles | Amin |
+| 20/12 | PR 15 et 16 fusionnées avec un commit de fusion ; `integration/v1` ajoutée à la liste G2 | Amin |
+| 20/12 | `develop` est protégée sur GitHub : toute modification passe par une PR | Amin |
+| 20/12 | Les anciens dossiers (`DamLink`, `DamLink-ms7`, `DamLink-integrated-MS1`) sont en lecture seule et gardés jusqu'à G2 ; leurs chemins sont retirés des fichiers utiles (`CLAUDE.md`, agents, terminal de démo) | Amin |
+| 21/12 | G2 approuvé par écrit : liste du rapport G1 §7, plus `integration/v1` et `docs/lot-c-valide` | Amin |
+| 21/12 | Ordre de clôture : documentation finale fusionnée dans `develop`, puis PR de release `develop` → `main`, puis tag `v1.0.1` sur le commit de fusion | Amin |
 
 ## Décisions ouvertes
 
-1. G2 : approbation écrite de la liste de branches ([RAPPORT-BRANCHES.md](../verification/git/RAPPORT-BRANCHES.md) §7).
-2. MS2 : `CollectionSite.type` et `Donation.collectedBy`, proposés par Nidhal dans `feature/ms2-contrat` et jamais codés : abandon à confirmer (non bloquant).
+1. MS2 : `CollectionSite.type` et `Donation.collectedBy`, proposés par Nidhal dans `feature/ms2-contrat` et jamais codés : abandon à confirmer (non bloquant).
+2. XAMPP : que faire de `multi-master.info` (voir « Point à surveiller » ci-dessous ; non bloquant).
 
 ## Problèmes ouverts
 
@@ -97,7 +106,14 @@ Constats du lot B7b encore ouverts (détail : [SYNTHESE-B.md](../verification/in
 
 Données de démo : remises à zéro en B8, puis **à chaque répétition** par `docs/demo/remise-a-zero.ps1` (sauvegarde hors du dépôt, dans `..\DamLink-sauvegardes\`, puis réinitialisation de MS1 à MS5 et MS7 ensemble). Première sauvegarde, avant B8 : `C:\Users\Amine\Downloads\DamLink-sauvegardes\B8-2026-12-19`.
 
+Corrigé au lot C : `remise-a-zero.ps1` échouait si `damlink_stock` ou `damlink_transfusion` n'existait pas. Une base absente est maintenant créée vide ; testé dans les deux cas.
+
+**Incident du 21/12 (résolu)** : IntelliJ lançait les services avec Java 26 ; ensuite, après un arrêt forcé de MySQL, `damlink_stock` a été corrompue (InnoDB). Résolu en repassant à Java 17 et en recréant `damlink_stock` et `damlink_transfusion`. MySQL s'était déjà figé le 20/12 (limites ci-dessous) ; aucune cause commune n'est établie. Procédure de démarrage, d'arrêt et de dépannage : [DEMO-FINALE.md](../DEMO-FINALE.md), « Avant de démarrer — MySQL (XAMPP) ».
+
+**Point à surveiller (constaté le 21/12 en lecture seule, non corrigé)** : le fichier `C:\xampp\mysql\data\multi-master.info` de XAMPP contient des lignes de journal à la place de noms de connexion. MariaDB ouvre donc 4 canaux de réplication parasites (threads `Slave_SQL` inactifs dans `SHOW FULL PROCESSLIST`). Aucun lien établi avec les blocages. Fichier hors du dépôt : décision à Amin.
+
 Limites connues :
+- **MySQL (XAMPP, MariaDB 10.4.32) s'est figé une fois le 20/12** pendant le premier démarrage (verrou interne InnoDB, sans lien établi avec le code) : MS4 et MS5 restent `UP` mais ne répondent plus. Remède : arrêter les services, redémarrer MySQL dans XAMPP, remettre à zéro. Non reproduit ensuite. Avant la démo, vérifier que `Stock` répond.
 - Désactivation : pas de réactivation en v1, rendez-vous existants non annulés, pas de réinscription avec le même compte.
 - `ignore-exceptions` ne couvre que 400, 401, 403, 404 et 409 : un autre 4xx est relayé, mais compte comme un échec du circuit.
 - Sans Config Server, les réglages RabbitMQ de nouvelle tentative et de DLQ sont absents (comme dans le modèle, MS4 et MS7) : toujours le démarrer.
@@ -107,10 +123,8 @@ Limites connues :
 
 ## Prochaine étape
 
-**Lot C, suite** :
-1. `integration/v1` publiée (push autorisé le 20/12).
-2. Amin, sur GitHub : PR `integration/v1` → `develop`, puis `develop` → `main`, par **« Create a merge commit »** (jamais squash ni rebase, qui perdraient les historiques).
-3. Fermer sans fusionner les PR 2, 4, 13 et 14 encore ouvertes.
-4. C3 : tag `v1.0`, clone dans `Desktop\DamLink-Platform`, copie de `keycloak\secrets.local.txt`, tests et démarrage rapide.
-
-G2 seulement après C. Garder tous les anciens dossiers jusqu'à G2. Remettre la démo à zéro le jour de la présentation (`docs/demo/remise-a-zero.ps1`).
+Plus aucun lot à faire. Actions manuelles d'Amin, dans l'ordre :
+1. Fusionner la PR `docs/g2-final` → `develop`.
+2. Fusionner la PR de release `develop` → `main`. Le supervisor pose ensuite le tag `v1.0.1` sur le commit de fusion.
+3. Archiver les anciens dossiers `Desktop\DamLink` et `Downloads\DamLink-integrated-MS1`, en lecture seule d'ici là. `Desktop\DamLink` garde ses branches locales ; leurs commits sont archivés sur GitHub.
+4. Le jour de la démo, Keycloak démarré : remettre les données à zéro ([DEMO-FINALE.md](../DEMO-FINALE.md) §5).

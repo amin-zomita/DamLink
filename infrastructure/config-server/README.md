@@ -25,7 +25,7 @@ Contrôle : `curl.exe -s http://localhost:8888/stock-service/default` → deux `
 Le chemin relatif `../../config-repo/` est résolu **depuis le répertoire de travail** du processus :
 - il est correct avec `mvnw` lancé depuis `infrastructure/config-server` ;
 - dans IntelliJ, régler la configuration Run « config-server :8888 » sur **Working directory = `$MODULE_WORKING_DIR$`** (ou le dossier `infrastructure/config-server`) ;
-- ou définir la variable d'environnement `DAMLINK_CONFIG_REPO=file:///C:/Users/<toi>/Desktop/DamLink/config-repo/` — **le slash final est obligatoire**, sinon les fichiers ne sont pas trouvés.
+- ou définir la variable d'environnement `DAMLINK_CONFIG_REPO=file:///C:/Users/<toi>/Desktop/DamLink-Platform/config-repo/` — **le slash final est obligatoire**, sinon les fichiers ne sont pas trouvés.
 
 Symptôme d'un mauvais chemin : `/stock-service/default` répond, mais avec `"propertySources":[]`.
 

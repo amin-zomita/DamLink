@@ -18,7 +18,7 @@ Tu es l'agent **integration-tester** du projet DamLink. Tu prouves qu'un lot fon
 - Attendre que les ports écoutent, que `/actuator/health` réponde UP et que l'application soit visible dans Eureka.
 
 ## Jetons
-- Lis le secret client `damlink-postman` depuis `keycloak\secrets.local.txt` (à défaut : `C:\Users\Amine\Desktop\DamLink\keycloak\secrets.local.txt`, en lecture seule), **en mémoire uniquement**.
+- Lis le secret client `damlink-postman` depuis `keycloak\secrets.local.txt`, **en mémoire uniquement**.
 - Utilisateurs de démo et mot de passe : `keycloak/README.md`. Jeton par password grant, régénéré en cas de 401.
 - Ne jamais écrire, afficher ni journaliser un jeton, un secret ou un mot de passe.
 

@@ -4,6 +4,10 @@
 > Version intégrée comparée : `Downloads\DamLink-integrated-MS1`, commit `d7c7b41` (B8).
 
 > **Mise à jour du 20/12 (lot C)** : les 5 branches des coéquipiers (`feature/ms1-donor-service`, `feature/ms2-contrat`, `feature/ms2-collection-service`, `feature/ms5-transfusion-service`, `laboratoire`) sont **fusionnées** dans `integration/v1` par le commit `c288564` (`-s ours` : historique et auteurs repris, contenu inchangé). Elles restent **archivées par un tag avant suppression** (§6). Condition pour G2 : les PR du lot C sont fusionnées avec un commit de fusion ; à contrôler par `git branch -r --merged origin/develop`. Les autres sections décrivent l'état du 19/12.
+>
+> **Après C3 (20/12)** : PR 15 et 16 fusionnées avec un commit de fusion ; `git branch -r --merged origin/develop` contient les 5 branches. `integration/v1` (`20f4903`, fusionnée par la PR 15) est **ajoutée à la liste G2** (§6 et §7) : 15 tags au total. La branche `docs/lot-c-valide`, créée pour clore le lot C, suivra la même règle après sa fusion : l'ajouter alors avec son haché.
+>
+> **Exécuté le 21/12/2026 (lot G2)**, avec l'approbation écrite d'Amin : commandes et résultats dans [G2-EXECUTION.md](G2-EXECUTION.md). Différences avec le §6 : **16 tags** au lieu de 15 (`docs/lot-c-valide` ajoutée) ; tags **légers** au lieu d'annotés ; branches locales de l'ancien dépôt `Desktop\DamLink` **laissées en place** (§6.4 non exécuté dans ce dépôt), leurs commits étant tous archivés sur GitHub.
 
 ## 1. À INTÉGRER : aucune branche
 
@@ -121,7 +125,7 @@ Un commit unique attribuerait tout le travail à Amin sur GitHub. Recommandation
 
 Conditions : lot C terminé, PR d'intégration fusionnée, **approbation écrite d'Amin**, IntelliJ fermé sur `DamLink-ms7`. À lancer dans PowerShell, **bloc par bloc**, en s'arrêtant à la première erreur.
 
-Ces commandes ont été répétées avec succès le 19/12 dans un clone jetable et un faux remote local : 14 tags, worktree retiré, 9 branches locales et 13 distantes supprimées, 0 commit orphelin.
+Ces commandes ont été répétées avec succès le 19/12 dans un clone jetable et un faux remote local : 14 tags, worktree retiré, 9 branches locales et 13 distantes supprimées, 0 commit orphelin. Les lignes de `integration/v1`, ajoutées le 20/12, n'ont pas été répétées.
 
 À savoir :
 - **Toutes** les branches supprimées sont taguées, même fusionnées (règle d'hygiène de `CLAUDE.md`).
@@ -135,11 +139,13 @@ Ces commandes ont été répétées avec succès le 19/12 dans un clone jetable 
 Set-Location "C:\Users\Amine\Desktop\DamLink"
 git fetch --all --prune
 git status --short
+git switch develop
+git pull --ff-only
 git branch --show-current
 git ls-remote --heads origin
 ```
 
-Attendu : aucun changement, branche `develop`, et les mêmes hachés qu'au §2. **Si une branche a bougé depuis le 19/12, ne pas la supprimer : refaire son analyse.**
+Attendu : aucun changement, branche `develop`, et les mêmes hachés qu'au §2 (`20f4903` pour `integration/v1` ; `develop` et `main` ont avancé au lot C). **Si une branche a bougé depuis le 19/12, ne pas la supprimer : refaire son analyse.**
 
 ### 6.1 Tags d'archive, créés sur un commit explicite
 
@@ -158,9 +164,10 @@ git tag -a "archive/feature/ms2-contrat" 8498afbe5186c06f6865144d122453c3deedb5d
 git tag -a "archive/feature/ms2-collection-service" 5c3fdc6dba3cba3aee5083a4848c0e8673fd2c3a -m "Archive de feature/ms2-collection-service avant suppression (lot G2)"
 git tag -a "archive/feature/ms5-transfusion-service" 1c0fee55890e7b85d320bcd895b66a8a90d9d221 -m "Archive de feature/ms5-transfusion-service avant suppression (lot G2)"
 git tag -a "archive/laboratoire" 7007b58a2a9dbd64bbc3eaf482531ecff2d83d94 -m "Archive de laboratoire avant suppression (lot G2)"
+git tag -a "archive/integration/v1" 20f4903ce722086643ee2a88a44f9d12826ac2a5 -m "Archive de integration/v1 avant suppression (lot G2)"
 ```
 
-### 6.2 Push des tags AVANT toute suppression, puis contrôle (14 tags attendus, chacun sur 2 lignes : le tag et son commit `^{}`)
+### 6.2 Push des tags AVANT toute suppression, puis contrôle (15 tags attendus, chacun sur 2 lignes : le tag et son commit `^{}`)
 
 ```powershell
 git push origin "refs/tags/archive/feature/infra-keycloak"
@@ -177,6 +184,7 @@ git push origin "refs/tags/archive/feature/ms2-contrat"
 git push origin "refs/tags/archive/feature/ms2-collection-service"
 git push origin "refs/tags/archive/feature/ms5-transfusion-service"
 git push origin "refs/tags/archive/laboratoire"
+git push origin "refs/tags/archive/integration/v1"
 git ls-remote --tags origin "refs/tags/archive/*"
 ```
 
@@ -201,6 +209,7 @@ git branch --unset-upstream "feature/ms7-contrat"
 git branch -d "feature/ms7-contrat"
 git branch -d "feature/ms7-service"
 git branch -d "feature/ms7-securite-docs"
+git branch -d "integration/v1"
 ```
 
 ### 6.5 Suppression distante
@@ -219,6 +228,7 @@ git push origin --delete "feature/ms2-contrat"
 git push origin --delete "feature/ms2-collection-service"
 git push origin --delete "feature/ms5-transfusion-service"
 git push origin --delete "laboratoire"
+git push origin --delete "integration/v1"
 ```
 
 ### 6.6 Vérification : pour chaque branche, le nom de son tag, puis `0` (aucun commit hors des tags)
@@ -252,6 +262,8 @@ git tag --list "archive/feature/ms5-transfusion-service" --contains 1c0fee55890e
 git rev-list --count 1c0fee55890e7b85d320bcd895b66a8a90d9d221 --not --tags
 git tag --list "archive/laboratoire" --contains 7007b58a2a9dbd64bbc3eaf482531ecff2d83d94
 git rev-list --count 7007b58a2a9dbd64bbc3eaf482531ecff2d83d94 --not --tags
+git tag --list "archive/integration/v1" --contains 20f4903ce722086643ee2a88a44f9d12826ac2a5
+git rev-list --count 20f4903ce722086643ee2a88a44f9d12826ac2a5 --not --tags
 git fetch --all --prune
 git branch -a
 ```
@@ -261,6 +273,8 @@ git branch -a
 **SUPPRIMABLE (9 locales, 8 distantes)** : `feature/infra-keycloak` (locale seulement), `feature/infra-release`, `feature/infra-template`, `feature/ms4-contrat`, `feature/ms4-service`, `feature/ms4-securite-evenements`, `feature/ms7-contrat`, `feature/ms7-service`, `feature/ms7-securite-docs` (et le worktree `DamLink-ms7`).
 
 **FUSIONNÉES AU LOT C, À ARCHIVER PUIS SUPPRIMER (5 distantes)** : `feature/ms1-donor-service`, `feature/ms2-contrat`, `feature/ms2-collection-service`, `feature/ms5-transfusion-service`, `laboratoire`.
+
+**BRANCHE DE PUBLICATION, À ARCHIVER PUIS SUPPRIMER (1 locale, 1 distante)** : `integration/v1`.
 
 **À CONSERVER** : `main`, `develop`.
 

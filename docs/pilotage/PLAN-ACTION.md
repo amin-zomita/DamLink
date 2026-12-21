@@ -32,6 +32,8 @@
 - la release v1.0.1 : tag posé sur `main` après la fusion de sa PR ;
 - les actions manuelles d'Amin : archiver les anciens dossiers (`Desktop\DamLink`, `Downloads\DamLink-integrated-MS1`) et remettre les données à zéro le jour de la démo.
 
+**Amélioration possible, après la démo** (décision d'Amin, 21/12) : `Demarrer-Tout` (`docs/demo/terminal-demo.ps1`) lance MS4 et MS5 en parallèle ; le faire démarrer `stock-service`, attendre `UP`, puis `transfusion-service`. Script inchangé d'ici là : le démarrage un par un documenté dans `docs/DEMO-FINALE.md` suffit.
+
 ---
 
 ## B1 : Identité du donneur (B1, B2, B3)

@@ -28,7 +28,7 @@ Claude travaille comme **orchestrateur** du projet : il planifie, délègue, cen
 ### Validation d'un lot
 Un lot n'est **« validé »** que si les trois conditions sont réunies :
 1. `.\mvnw.cmd clean test` est vert pour chaque projet touché ;
-2. la non-régression est prouvée : MS4 `stock-service` (165 tests) et MS7 `geo-service` (77 tests) verts ;
+2. la non-régression est prouvée : MS4 `stock-service` (247 tests) et MS7 `geo-service` (87 tests) verts ;
 3. la vérification fonctionnelle du lot, définie dans `PLAN-ACTION.md`, réussit et est prouvée dans `docs/verification/integration/<lot>-*.txt`.
 
 Sinon le lot reste « en cours ».
@@ -77,7 +77,18 @@ Ce fichier est chargé automatiquement à chaque session. Il résume les règles
 | _template-service (vérifications uniquement) | 8099 | template-service |
 
 Stack : Java 17 (Temurin), Spring Boot **3.5.6** (jamais 4.x), Spring Cloud **2025.0.0**, Maven wrapper, un projet Maven indépendant par service, pas de pom parent.
-Poste : Windows 11, IntelliJ (Maven home = Bundled), pas de Docker. Ateliers d'Amin en **lecture seule** comme référence : `%USERPROFILE%\Desktop\workshopWEB\microservices\`.
+Poste : Windows 11, IntelliJ (Maven home = Bundled), Docker Desktop (WSL 2) depuis le lot D. Ateliers d'Amin en **lecture seule** comme référence : `%USERPROFILE%\Desktop\workshopWEB\microservices\` et `%USERPROFILE%\Desktop\atelier-docker\`.
+
+## Docker (lot D)
+Deux modes d'exécution, **jamais en même temps** (mêmes ports hôte 8089, 8761, 8090) : **natif** (IntelliJ, `java -jar`, `docs\demo\terminal-demo.ps1`, inchangé) ou **Docker** (`docker-compose.yml`). Guide complet : `docker/README.md`.
+- 13 conteneurs : `mariadb` (MS4, MS5), `postgres` (MS7, cube/earthdistance), `rabbitmq`, `keycloak` (realm importé depuis `docker/keycloak/damlink-realm.json`), `eureka-server`, `config-server`, `gateway-service`, MS1, MS2, MS3, MS4, MS5, MS7 ; `template-service` sous le profil Compose `template`.
+- Publié sur l'hôte, en 127.0.0.1 seulement : Gateway 8090, Eureka 8761, Keycloak 8089, console RabbitMQ **15673**. Bases sur le réseau interne `damlink-data`, sans port publié.
+- Images : un `Dockerfile` multi-étapes par projet (Maven 3.9 + JDK 17 → JRE 17 Alpine, non-root, `HEALTHCHECK`). Les tests restent `mvnw clean test`, hors Docker.
+- Configuration : adresses Docker dans le profil Spring `docker` de `config-repo/` (`application-docker.properties`, `<service>-docker.properties`) ; secrets dans `.env` (ignoré, créé par `docker\init-env.ps1`, modèle `.env.example`). Jamais de secret dans `docker-compose.yml`.
+- Jetons : `iss` = `http://localhost:8089/realms/damlink` comme en natif (`KC_HOSTNAME`) ; clés par `jwk-set-uri` interne `http://keycloak:8080/...`.
+- Commandes : `docker compose up -d --build` · `docker compose ps` · `docker compose logs -f <service>` · `docker compose down` (données conservées) · `docker compose down -v` (**efface toutes les données Docker** : accord d'Amin requis) · vérification : `docker\verifier-pile.ps1 [-Persistance]`.
+- Workflow : modifier le code → `mvnw clean test` du projet → `docker compose up -d --build <service>` → `docker\verifier-pile.ps1`. Ne jamais arrêter un conteneur H2 (MS1, MS2, MS3) par `docker kill` : `docker compose stop` ou `down` (arrêt propre par SIGTERM).
+- Changer le realm Docker : export du Keycloak natif arrêté (`kc.bat --profile=dev export`) **hors du dépôt**, puis `docker/keycloak/sanitize-realm.py` ; l'export brut contient des secrets.
 
 ## Règles à respecter dans chaque session
 1. Une base par service ; référence par identifiant, jamais de `@ManyToOne` vers une donnée d'un autre service.

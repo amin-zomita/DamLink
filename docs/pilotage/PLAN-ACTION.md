@@ -3,7 +3,7 @@
 > Source : `docs/verification/audit/AUDIT-PHASE-A.md` (13/12/2026). Identifiants des problèmes : B1..B5 (bloquants), M1..M9 (majeurs), m1..m12 (mineurs), c1..c4 (cosmétiques).
 > Règles de validation : `CLAUDE.md`, section « Rôle : Agent Supervisor DamLink ». Un lot est validé seulement si les trois conditions sont réunies :
 > 1. tests verts des projets touchés ;
-> 2. MS4 (165 tests) et MS7 (77 tests) verts ;
+> 2. MS4 (165 tests à l'audit, 247 depuis B8) et MS7 (77 tests à l'audit, 87 depuis B7a) verts ;
 > 3. vérification fonctionnelle prouvée dans `docs/verification/integration/<lot>-*.txt`.
 >
 > Un lot = une session = un commit local. Aucun push sans demande d'Amin.
@@ -25,6 +25,7 @@
 | G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | validé |
 | C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | validé |
 | G2 | Nettoyage Git | rapport G1 | C, approbation écrite d'Amin | terminé (21/12) |
+| D | Dockerisation complète (Docker Compose) | demande d'Amin du 26/12 | G2 | en cours |
 
 **Ordre d'exécution : B1 → … → B8 → G1 → C → G2.** Les lots B1, B2, B3 et B5 sont indépendants.
 
@@ -253,3 +254,43 @@ Uniquement après **approbation écrite d'Amin** sur la liste de G1, complétée
 - non-régression : 921 tests, 0 échec ; 8 applications UP.
 
 **Preuve** : `docs/verification/git/G2-EXECUTION.md`.
+
+---
+
+## D : Dockerisation complète (Docker Compose)
+
+> Demandé par Amin le 26/12/2026, branche `feature/docker` créée depuis `develop`. Référence : atelier `Desktop\atelier-docker` (Dockerfile par microservice, `docker build`/`run`, Docker Hub, Docker Compose avec Gateway, Eureka, Config Server, Keycloak et MySQL). Docker Desktop est installé par Amin pendant le lot.
+
+**Périmètre autorisé par ce lot** (dérogation explicite à la règle « ne pas modifier MS4, MS7, `infrastructure/`, `keycloak/` ») :
+- **ajout** d'un `Dockerfile` et d'un `.dockerignore` dans chacun des 10 projets Maven, dont MS4, MS7 et `infrastructure/*` ;
+- **ajout** dans `config-repo/` du profil Spring `docker` : `application-docker.properties`, `stock-service-docker.properties`, `transfusion-service-docker.properties`, `geo-service-docker.properties` (`config-repo/application.properties` **inchangé**) ;
+- **ajout** de `docker-compose.yml`, `.env.example` et du dossier `docker/` (import du realm, init MariaDB, scripts) ;
+- `keycloak/` : **inchangé** ; le realm importé dans le conteneur est un export nettoyé du realm natif, rangé dans `docker/keycloak/`.
+
+**Interdits** : aucun changement de code Java, de `pom.xml` ni d'`application*.properties` des services ; le lancement natif reste identique ; aucun secret dans un fichier suivi (fichier `.env` ignoré, modèle `.env.example`).
+
+**Décisions (Amin, 26/12)** : ports hôte minimaux (Gateway 8090, Eureka 8761, Keycloak 8089, console RabbitMQ 15673) et arrêt des services natifs avant `docker compose up` ; PostgreSQL avec cube/earthdistance (pas PostGIS) ; realm `damlink` importé dans le conteneur ; configuration Docker par variables d'environnement et profil `docker`.
+
+**Décisions techniques (supervisor)** :
+- image construite **dans** Docker (multi-étapes `maven:3.9-eclipse-temurin-17` → `eclipse-temurin:17-jre-alpine`), utilisateur non-root, `HEALTHCHECK` ; tests hors Docker (`mvnw clean test`) ;
+- jetons : `iss` = `http://localhost:8089/realms/damlink` (`KC_HOSTNAME`), clés lues par `jwk-set-uri` interne `http://keycloak:8080/...` ;
+- MariaDB 10.11 (comme XAMPP) pour MS4 et MS5, une base par service, utilisateur applicatif `damlink` ;
+- réseau `damlink-net` (applications) et réseau interne `damlink-data` (bases, sans port publié) ;
+- ordre de démarrage par `depends_on` + santé ; MS5 attend MS4 (`DEMO-FINALE.md`).
+
+| Sous-tâche | Fichiers | Agent |
+|---|---|---|
+| Dockerfiles, compose, profil `docker`, `.env`, import du realm | voir périmètre | supervisor |
+| Revue statique de la dockerisation | lecture seule | auditor |
+| Rapport complet du projet | `docs/rapports/RAPPORT-PROJET.md` | docs-keeper |
+| Construction des images, démarrage, vérifications, persistance | `docs/verification/integration/D-*.txt` | supervisor, integration-tester |
+| Documentation : `docker/README.md`, `CLAUDE.md`, rapport Docker, pilotage | docs | supervisor |
+
+**Validation** :
+1. `clean test` vert des 10 projets (921 tests), dont MS4 et MS7 ;
+2. `docker compose build` puis `docker compose up -d` depuis un environnement propre (`docker compose down -v`, images DamLink supprimées) : 13 conteneurs `healthy`, 8 applications UP dans Eureka ;
+3. via la Gateway : matrice 401/403/200 de B6 pour chaque service ; 10 files RabbitMQ avec consommateur, DLQ vides ;
+4. persistance : données de MS2 (H2), MS4 (MariaDB), MS7 (PostgreSQL) et realm Keycloak conservés après `docker compose down` puis `up` ;
+5. scénario de `DEMO-FINALE.md` rejoué contre la pile Docker ;
+6. preuves : `docs/verification/integration/D-*.txt` (sans jeton ni secret).
+

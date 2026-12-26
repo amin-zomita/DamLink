@@ -2,13 +2,14 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 21/12/2026, lot G2 terminé (nettoyage Git, clôture documentaire)
+- **Dernière mise à jour** : 26/12/2026, lot D (dockerisation) en cours sur `feature/docker` : fichiers prêts et validés statiquement, tests Docker après installation de Docker Desktop
 - **Dossier de travail** : `C:\Users\Amine\Desktop\DamLink-Platform`, clone de `amin-zomita/DamLink`, branche `develop`
 - **Anciens dossiers, en lecture seule, à archiver par Amin** : `Desktop\DamLink`, `Downloads\DamLink-integrated-MS1`
-- **Version publiée** : tag `v1.0` sur `456a876` (`main`)
-- **Version suivante** : v1.0.1 : tag posé sur main après fusion de la PR de release
+- **Versions publiées** : tag `v1.0` sur `456a876` ; tag `v1.0.1` sur `c2a9645` (`main`, fusion de la PR 19), constaté le 26/12
 
 ## Où on en est
+
+**Lot D (26/12) : dockerisation complète, en cours.** Dockerfiles des 10 projets, `docker-compose.yml` (13 conteneurs), profil `docker` dans `config-repo`, realm Keycloak importé sans secret, `.env` ignoré. Validation statique faite ; non-régression Maven relancée ; construction et tests de la pile après l'installation de Docker Desktop par Amin. Guide : [docker/README.md](../../docker/README.md) ; rapport : [RAPPORT-DOCKER.md](../rapports/RAPPORT-DOCKER.md).
 
 **Tous les lots sont terminés** (A à G2) : 921 tests verts, scénario final OK, version `v1.0` publiée, 8 UP vérifié le 21/12. Restent la release v1.0.1 et les actions manuelles d'Amin (« Prochaine étape »).
 
@@ -45,6 +46,7 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | G1 | Analyse des branches Git (lecture seule) | **validé** | commit « docs(git): analyse des branches (G1) » | `docs/verification/git/RAPPORT-BRANCHES.md` |
 | C | Publication `integration/v1` et déplacement vers `Desktop\DamLink-Platform` | **validé** | `1b62415`, `c288564`, PR 15 (`bd992aa`), PR 16 (`456a876`), tag `v1.0` | `docs/verification/integration/C-publication.txt`, `C-deplacement.txt` |
 | G2 | Nettoyage Git (approbation écrite d'Amin le 21/12) | **terminé** | branche `docs/g2-final` | `docs/verification/git/G2-EXECUTION.md` |
+| D | Dockerisation complète (Docker Compose) | **en cours** | branche `feature/docker` | `docs/verification/integration/D-*.txt` (à venir) |
 
 ## Décisions prises
 
@@ -90,6 +92,8 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 20/12 | Les anciens dossiers (`DamLink`, `DamLink-ms7`, `DamLink-integrated-MS1`) sont en lecture seule et gardés jusqu'à G2 ; leurs chemins sont retirés des fichiers utiles (`CLAUDE.md`, agents, terminal de démo) | Amin |
 | 21/12 | G2 approuvé par écrit : liste du rapport G1 §7, plus `integration/v1` et `docs/lot-c-valide` | Amin |
 | 21/12 | Ordre de clôture : documentation finale fusionnée dans `develop`, puis PR de release `develop` → `main`, puis tag `v1.0.1` sur le commit de fusion | Amin |
+| 26/12 | Lot D : dockerisation sur `feature/docker`, sans push ; configuration par variables d'environnement et profil `docker` (config-repo), aucun code modifié ; ports hôte minimaux et arrêt des services natifs avant `docker compose up` ; cube/earthdistance conservés ; realm importé, secrets dans `.env` ignoré | Amin |
+| 26/12 | Lot D : images multi-étapes construites dans Docker, MariaDB 10.11 (comme XAMPP) avec utilisateur `damlink`, `iss` = `localhost:8089` via `KC_HOSTNAME` et clés par `jwk-set-uri` interne, réseau de données interne, console RabbitMQ sur 15673, MS5 démarre après MS4 | supervisor |
 
 ## Décisions ouvertes
 
@@ -123,8 +127,10 @@ Limites connues :
 
 ## Prochaine étape
 
-Plus aucun lot à faire. Actions manuelles d'Amin, dans l'ordre :
-1. Fusionner la PR `docs/g2-final` → `develop`.
-2. Fusionner la PR de release `develop` → `main`. Le supervisor pose ensuite le tag `v1.0.1` sur le commit de fusion.
-3. Archiver les anciens dossiers `Desktop\DamLink` et `Downloads\DamLink-integrated-MS1`, en lecture seule d'ici là. `Desktop\DamLink` garde ses branches locales ; leurs commits sont archivés sur GitHub.
-4. Le jour de la démo, Keycloak démarré : remettre les données à zéro ([DEMO-FINALE.md](../DEMO-FINALE.md) §5).
+**Lot D** : Amin installe Docker Desktop (WSL 2), redémarre, puis relance la session (`claude --continue`). Le supervisor construit les images, démarre la pile depuis un état propre, lance `docker\verifier-pile.ps1 -Persistance`, rejoue le scénario de `DEMO-FINALE.md` contre Docker, écrit `D-*.txt`, puis commit sur `feature/docker` (aucun push sans accord).
+
+Avant le lot D :
+
+Faits (constatés le 26/12) : PR 18 `docs/g2-final` → `develop`, PR 19 de release `develop` → `main`, tag `v1.0.1`. Restent pour Amin :
+1. Archiver les anciens dossiers `Desktop\DamLink` et `Downloads\DamLink-integrated-MS1`, en lecture seule d'ici là. `Desktop\DamLink` garde ses branches locales ; leurs commits sont archivés sur GitHub.
+2. Le jour de la démo, Keycloak démarré : remettre les données à zéro ([DEMO-FINALE.md](../DEMO-FINALE.md) §5).

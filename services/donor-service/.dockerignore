@@ -1,0 +1,16 @@
+# Seuls pom.xml et src/ sont utiles a la construction de l'image.
+target/
+data/
+logs/
+*.log
+.idea/
+*.iml
+.mvn/
+mvnw
+mvnw.cmd
+.gitattributes
+.gitignore
+Dockerfile
+.dockerignore
+README.md
+*.local.*

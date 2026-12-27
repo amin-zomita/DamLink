@@ -1,0 +1,80 @@
+DamLink - verification de la pile Docker - 2026-12-27 17:10:37 (heure de Tunis)
+Branche : feature/docker ; commit : dd78e26
+Environnement : GitHub Codespaces (4 coeurs, 15 Go), Linux ; Docker : 29.10.2-3 ; Compose : 2.40.3
+Tous les appels passent par la Gateway http://localhost:8090/api/v1 ; jetons en memoire, jamais ecrits.
+
+== 1. Conteneurs (docker compose ps)
+OK  13 conteneurs running et healthy (prets apres 0 s d'attente)
+    mariadb              running healthy
+    postgres             running healthy
+    rabbitmq             running healthy
+    keycloak             running healthy
+    eureka-server        running healthy
+    config-server        running healthy
+    gateway-service      running healthy
+    donor-service        running healthy
+    collection-service   running healthy
+    lab-service          running healthy
+    stock-service        running healthy
+    transfusion-service  running healthy
+    geo-service          running healthy
+
+== 2. Eureka (http://localhost:8761/eureka/apps)
+OK  Eureka : GATEWAY-SERVICE UP
+OK  Eureka : CONFIG-SERVER UP
+OK  Eureka : DONOR-SERVICE UP
+OK  Eureka : COLLECTION-SERVICE UP
+OK  Eureka : LAB-SERVICE UP
+OK  Eureka : STOCK-SERVICE UP
+OK  Eureka : TRANSFUSION-SERVICE UP
+OK  Eureka : GEO-SERVICE UP
+
+== 3. Securite via la Gateway (sans jeton / mauvais role / bon role), jetons du Keycloak Docker
+OK  MS1 GET /donors/me sans jeton -> 401 (recu 401)
+OK  MS1 GET /donors/me [hospital1] -> 403 (recu 403)
+OK  MS1 GET /donors/me [donor1] -> 200 (recu 200)
+OK  MS1 GET /donors?size=5 sans jeton -> 401 (recu 401)
+OK  MS1 GET /donors?size=5 [donor1] -> 403 (recu 403)
+OK  MS1 GET /donors?size=5 [agent1] -> 200 (recu 200)
+OK  MS2 GET /campaigns sans jeton -> 401 (recu 401)
+OK  MS2 GET /campaigns [donor1] -> 200 (recu 200)
+OK  MS2 GET /sites sans jeton -> 401 (recu 401)
+OK  MS2 GET /sites [agent1] -> 200 (recu 200)
+OK  MS3 GET /analyses?size=5 sans jeton -> 401 (recu 401)
+OK  MS3 GET /analyses?size=5 [donor1] -> 403 (recu 403)
+OK  MS3 GET /analyses?size=5 [lab1] -> 200 (recu 200)
+OK  MS4 GET /units?size=1 sans jeton -> 401 (recu 401)
+OK  MS4 GET /units?size=1 [hospital1] -> 403 (recu 403)
+OK  MS4 GET /units?size=1 [stock1] -> 200 (recu 200)
+OK  MS4 GET /units/summary?centerId=1 sans jeton -> 401 (recu 401)
+OK  MS4 GET /units/summary?centerId=1 [donor1] -> 403 (recu 403)
+OK  MS4 GET /units/summary?centerId=1 [stock1] -> 200 (recu 200)
+OK  MS5 GET /hospitals/1 sans jeton -> 401 (recu 401)
+OK  MS5 GET /hospitals/1 [donor1] -> 403 (recu 403)
+OK  MS5 GET /hospitals/1 [hospital1] -> 200 (recu 200)
+OK  MS5 GET /patients/1/transfusions sans jeton -> 401 (recu 401)
+OK  MS5 GET /patients/1/transfusions [stock1] -> 403 (recu 403)
+OK  MS5 GET /patients/1/transfusions [hospital1] -> 404 accepte : acces autorise, patient 1 pas encore cree (recu 404, code=PATIENT_NOT_FOUND)
+OK  MS7 GET /geo/alerts?size=1 sans jeton -> 401 (recu 401)
+OK  MS7 GET /geo/alerts?size=1 [donor1] -> 403 (recu 403)
+OK  MS7 GET /geo/alerts?size=1 [stock1] -> 200 (recu 200)
+OK  MS7 GET /geo/alerts/me sans jeton -> 401 (recu 401)
+OK  MS7 GET /geo/alerts/me [stock1] -> 403 (recu 403)
+OK  MS7 GET /geo/alerts/me [donor1] -> 200 (recu 200)
+
+== 4. RabbitMQ (console http://localhost:15673, identifiants de .env)
+    donor-service.bag.rejected  messages=0 consommateurs=1
+    donor-service.donation.collected  messages=0 consommateurs=1
+    geo-service.donor.eligibility.changed  messages=0 consommateurs=1
+    geo-service.donor.registered  messages=0 consommateurs=1
+    geo-service.donor.updated  messages=0 consommateurs=1
+    geo-service.stock.level.critical  messages=0 consommateurs=1
+    lab-service.donation.collected  messages=0 consommateurs=1
+    lab-service.transfusion.reaction.reported  messages=0 consommateurs=1
+    stock-service.bag.qualified  messages=0 consommateurs=1
+    stock-service.transfusion.recorded  messages=0 consommateurs=1
+OK  10 files metier (trouvees 10)
+OK  chaque file a au moins un consommateur
+OK  DLQ vides (10 DLQ)
+
+== Resultat : 43/43 controles OK

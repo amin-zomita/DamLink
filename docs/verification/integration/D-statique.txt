@@ -1,0 +1,29 @@
+DamLink - lot D - validation statique (Docker non installe), 26/12/2026
+
+== docker-compose.yml analyse par PyYAML (script hors depot : services, dependances, reseaux, volumes, montages, ports, secrets, variables)
+14 services, 8 volumes, 2 reseaux
+ports hote : 127.0.0.1:15673 -> rabbitmq, 127.0.0.1:8089 -> keycloak, 127.0.0.1:8761 -> eureka-server, 127.0.0.1:8090 -> gateway-service
+services avec profil : ['template-service']
+donor-service env: ['SPRING_CONFIG_IMPORT', 'SPRING_PROFILES_ACTIVE', 'SPRING_RABBITMQ_PASSWORD', 'SPRING_RABBITMQ_USERNAME', 'TZ'] deps: ['config-server', 'rabbitmq'] nets: ['damlink-net']
+stock-service env: ['SPRING_CONFIG_IMPORT', 'SPRING_DATASOURCE_PASSWORD', 'SPRING_DATASOURCE_USERNAME', 'SPRING_PROFILES_ACTIVE', 'SPRING_RABBITMQ_PASSWORD', 'SPRING_RABBITMQ_USERNAME', 'TZ'] deps: ['config-server', 'mariadb', 'rabbitmq'] nets: ['damlink-net', 'damlink-data']
+transfusion-service env: ['SPRING_CONFIG_IMPORT', 'SPRING_DATASOURCE_PASSWORD', 'SPRING_DATASOURCE_USERNAME', 'SPRING_PROFILES_ACTIVE', 'SPRING_RABBITMQ_PASSWORD', 'SPRING_RABBITMQ_USERNAME', 'TZ'] deps: ['config-server', 'mariadb', 'rabbitmq', 'stock-service'] nets: ['damlink-net', 'damlink-data']
+OK : aucune erreur
+Defaut trouve et corrige avant ce passage : ' : ' dans les messages ${VAR:?...} rendait le YAML invalide.
+
+== Tags d'images (Docker Hub / Quay) : HTTP 200 pour mariadb:10.11, postgres:17-alpine, rabbitmq:4.1-management-alpine, maven:3.9-eclipse-temurin-17, eclipse-temurin:17-jre-alpine, quay.io/keycloak/keycloak:26.8.2
+
+== Config Server natif (java -jar, port 8888), GET /stock-service/dev,docker : sources dans l'ordre
+  stock-service-docker.properties : spring.datasource.url = jdbc:mysql://mariadb:3306/damlink_stock?...
+  application-docker.properties   : eureka defaultZone = http://eureka-server:8761/eureka/ ; eureka.instance.hostname = ${spring.application.name} (non resolu par le serveur) ; spring.rabbitmq.host = rabbitmq ; jwk-set-uri = http://keycloak:8080/...
+  stock-service.properties, application.properties : valeurs natives (localhost), de priorite inferieure
+  Config Server arrete ensuite (aucune base H2).
+
+== Gateway native (java -jar, port 8090) avec les variables du compose
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE pris en compte (le client Eureka vise l'hote indique)
+  decodeur JWT construit sur SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI (NimbusReactiveJwtDecoder JwkSetUri)
+  constat hors perimetre : Keycloak injoignable -> 500 (au lieu de 401/503). Gateway arretee ensuite.
+
+== Realm docker/keycloak/damlink-realm.json : aucun secretData, privateKey ni secret en clair ; 9 ${DAMLINK_DEMO_PASSWORD}, 2 secrets clients en ${...}
+== .env : ignore par git (.gitignore:16) ; init-env.ps1 idempotent ; aucune valeur de .env retrouvee dans les 750 fichiers suivis ou a commiter
+== Syntaxe PowerShell : init-env.ps1 et verifier-pile.ps1, 0 erreur
+== Revue agent auditor (lecture seule) : 0 bloquant, 0 majeur, 8 mineurs/cosmetiques (5 corriges, 3 acceptes ou documentes)

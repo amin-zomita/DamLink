@@ -2,10 +2,10 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 27/12/2026, **lot D (dockerisation) validé** sur `feature/docker` (poussée). La PR `feature/docker` → `develop` est à fusionner par Amin.
+- **Dernière mise à jour** : 27/12/2026. **Lot D validé, fusionné et publié** : PR #20 `feature/docker` → `develop` (merge `1309c83`), release PR #21 `develop` → `main` (merge `48c792c`), tag `v1.1.0`.
 - **Dossier de travail** : `C:\Users\Amine\Desktop\DamLink-Platform`, clone de `amin-zomita/DamLink`, branche `develop`
 - **Anciens dossiers, en lecture seule, à archiver par Amin** : `Desktop\DamLink`, `Downloads\DamLink-integrated-MS1`
-- **Versions publiées** : tag `v1.0` sur `456a876` ; tag `v1.0.1` sur `c2a9645` (`main`, fusion de la PR 19), constaté le 26/12
+- **Versions publiées** : tag `v1.0` sur `456a876` ; tag `v1.0.1` sur `c2a9645` (`main`, PR 19) ; **tag annoté `v1.1.0` sur `48c792c`** (`main`, PR 21, dockerisation), poussé et vérifié sur GitHub le 27/12
 
 ## Où on en est
 
@@ -15,7 +15,7 @@
 - **Pile Docker** : exécutée dans GitHub Codespaces, car Docker ne peut pas lancer de conteneur sur le poste. Résultats : vérification 43/43, scénario DEMO-FINALE 34/34, persistance 58/58 (arrêts H2 propres, code 143).
 - **Rapports** : [RAPPORT-DOCKER.md](../rapports/RAPPORT-DOCKER.md) (A) et [RAPPORT-PROJET.md](../rapports/RAPPORT-PROJET.md) (B). Guide : [docker/README.md](../../docker/README.md).
 
-**Tous les lots sont terminés** (A à G2, puis D) : 921 tests verts, scénario final OK, versions `v1.0` et `v1.0.1` publiées, pile Docker validée. Restent les actions d'Amin (« Prochaine étape »).
+**Tous les lots sont terminés** (A à G2, puis D) : 921 tests verts, scénario final OK, versions `v1.0`, `v1.0.1` et `v1.1.0` publiées, pile Docker validée. Restent les actions d'Amin (« Prochaine étape »).
 
 Nettoyage Git (G2) : 16 branches archivées par un tag `archive/<branche>`, puis supprimées ; worktree `Desktop\DamLink-ms7` supprimé. Il ne reste que `main` et `develop` sur GitHub, plus `docs/g2-final` jusqu'à sa fusion. Preuve : [G2-EXECUTION.md](../verification/git/G2-EXECUTION.md).
 
@@ -26,7 +26,7 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | Projets Maven | 10 (3 d'infrastructure, modèle, MS1, MS2, MS3, MS4, MS5, MS7) |
 | Tests | **921 verts**, 0 échec (Eureka 1, Config 2, Gateway 43, modèle 24, MS1 188, MS2 137, MS3 110, MS4 247, MS5 82, MS7 87) ; relancés le 21/12 sur `83a2046` |
 | Exécution réelle | 8 UP vérifié le 21/12 : **8 applications UP** dans Eureka, health 200 sur les 9 ports, 401 sans jeton via la Gateway (3 chemins testés) ; aucun appel avec jeton rejoué : Keycloak ne répondait pas |
-| Branches GitHub | `main` et `develop` (plus `docs/g2-final` jusqu'à sa fusion) ; 16 tags `archive/*` |
+| Branches GitHub | `main` et `develop` (plus `docs/d-final` jusqu'à sa fusion) ; 18 tags `archive/*`, dont `archive/feature/docker` (`c54e8c5`) ; `feature/docker` supprimée après la fusion #20 |
 | Routage Gateway | **46 endpoints sur 46** joignables via la Gateway (B3) |
 | RabbitMQ | **10 files sur 10** avec leur consommateur : 8 à l'audit, plus les 2 de `donor-service` (B4) ; 10 DLQ vides après le scénario (B8) |
 | Scénario §19.3 | **Complet, de bout en bout via la Gateway** (B8) : [B8-scenario.txt](../verification/integration/B8-scenario.txt) ; déroulé pour le jury : [DEMO-FINALE.md](../DEMO-FINALE.md) |
@@ -50,7 +50,7 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | G1 | Analyse des branches Git (lecture seule) | **validé** | commit « docs(git): analyse des branches (G1) » | `docs/verification/git/RAPPORT-BRANCHES.md` |
 | C | Publication `integration/v1` et déplacement vers `Desktop\DamLink-Platform` | **validé** | `1b62415`, `c288564`, PR 15 (`bd992aa`), PR 16 (`456a876`), tag `v1.0` | `docs/verification/integration/C-publication.txt`, `C-deplacement.txt` |
 | G2 | Nettoyage Git (approbation écrite d'Amin le 21/12) | **terminé** | branche `docs/g2-final` | `docs/verification/git/G2-EXECUTION.md` |
-| D | Dockerisation complète (Docker Compose) | **validé** (27/12) | `a9fc2af`, `1824fed`, `dd78e26` (+ preuves `66dbe6b`, `513c573` d'Amin) sur `feature/docker` | `docs/verification/integration/D-*.txt` : 43/43, 34/34, 58/58 ; D-tests 921 |
+| D | Dockerisation complète (Docker Compose) | **validé** (27/12) | `a9fc2af`, `1824fed`, `dd78e26`, `c54e8c5` (+ preuves `66dbe6b`, `513c573` d'Amin) ; PR #20 (merge `1309c83`), release PR #21 (merge `48c792c`), tag `v1.1.0` | `docs/verification/integration/D-*.txt` : 43/43, 34/34, 58/58 ; D-tests 921 |
 
 ## Décisions prises
 
@@ -137,13 +137,19 @@ Limites connues :
 
 ## Prochaine étape
 
-**Lot D validé (27/12).** Dernier commit : celui de clôture du lot D sur `feature/docker`, poussé (voir `git log`). Points d'arrêt et suites :
-1. **Amin** : relire et fusionner la PR `feature/docker` → `develop`. Il fusionne lui-même.
-2. Ensuite, au choix d'Amin :
-   - le lot futur « Gateway 503 quand Keycloak est injoignable » (décision ouverte 3) ;
-   - une release `develop` → `main` (`v1.1`, Docker) ;
-   - l'intégration continue (GitHub Actions : `clean test`, puis `docker compose up` et `docker/verifier-pile.sh`).
-3. Arrêter, puis supprimer le codespace s'il existe encore. Sur le poste, 13 conteneurs restent en `Created` sans tourner : `docker compose down` les retire si Docker répond.
+**Lot D terminé et publié (27/12).**
+- **Git** :
+  - PR #20 `feature/docker` → `develop`, merge `1309c83` ;
+  - `feature/docker` archivée (`archive/feature/docker` sur `c54e8c5`), puis supprimée en local et sur GitHub ;
+  - release PR #21 `develop` → `main`, merge `48c792c`, tag annoté `v1.1.0` ;
+  - cette mise à jour du pilotage passe par `docs/d-final`, sans nouvelle release.
+- **Suites, au choix d'Amin** :
+  1. lot futur « Gateway 503 quand Keycloak est injoignable » (décision ouverte 3) ;
+  2. intégration continue : GitHub Actions avec `clean test`, puis `docker compose up` et `docker/verifier-pile.sh` ;
+  3. publication des images sur Docker Hub (`docker compose push`, compte d'Amin requis).
+- **Ménage** :
+  - arrêter puis supprimer le codespace s'il existe encore ;
+  - sur le poste, 13 conteneurs restent en `Created` sans tourner : `docker compose down` les retire si Docker répond.
 
 Avant le lot D :
 

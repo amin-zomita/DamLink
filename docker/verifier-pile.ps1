@@ -56,6 +56,36 @@ function Attendre-Eureka([int]$Secondes = 120) {
     return $up
 }
 
+# Nombre d'elements d'une page dans $R. MS4 et MS7 suivent le format Spring Data VIA_DTO
+# { "content": [], "page": { "totalElements": n } } ; MS1 renvoie PageImpl, avec
+# totalElements a la racine (docs/contracts/donor-service.md). Chaine vide si absent.
+function Get-Total {
+    if ($global:R -and $global:R.page -and $null -ne $global:R.page.totalElements) { return "$($global:R.page.totalElements)" }
+    if ($global:R -and $null -ne $global:R.totalElements) { return "$($global:R.totalElements)" }
+    return ''
+}
+function Test-Nombre([string]$Valeur) { $Valeur -match '^\d+$' }
+# Deux nombres egaux : null ou vide = echec, jamais "null = null".
+function Test-MemeTotal([string]$Avant, [string]$Apres) { (Test-Nombre $Avant) -and (Test-Nombre $Apres) -and ($Avant -eq $Apres) }
+
+# Apres "docker compose stop" : le journal du conteneur depuis l'instant de l'arret contient
+# "Graceful shutdown complete" et la JVM n'a pas ete tuee (137 = SIGKILL apres le delai de
+# grace ; 143 = SIGTERM traite). En cas d'echec, les dernieres lignes utiles vont dans la preuve.
+function Controler-ArretPropre([string]$Service, [string]$Depuis) {
+    $id = @(& docker compose ps -aq $Service 2>$null)[0]
+    $sortie = (& docker inspect -f '{{.State.ExitCode}}' $id 2>$null)
+    if (-not $sortie) { $sortie = '?' }
+    $journal = @(& docker compose logs --no-log-prefix --since $Depuis $Service 2>&1 | ForEach-Object { "$_" })
+    $libelle = "$Service (H2) : arret propre, 'Graceful shutdown complete' dans le journal"
+    if (@($journal | Select-String 'Graceful shutdown complete').Count -ge 1 -and $sortie -ne '137') {
+        Verifier $libelle $true "code de sortie $sortie"
+    } else {
+        Verifier $libelle $false "code de sortie $sortie ; $($journal.Count) lignes depuis l'arret"
+        $journal | Select-String 'shutdown|Shutting|ERROR|WARN|Exception|Stopping|Closing' | Select-Object -Last 12 |
+            ForEach-Object { $l = $_.Line; Noter ("      | " + $l.Substring(0, [Math]::Min(200, $l.Length))) }
+    }
+}
+
 Noter-Entete 'verification de la pile Docker'
 
 # --- 1. Conteneurs --------------------------------------------------------------
@@ -96,9 +126,13 @@ foreach ($m in $matrice) {
         Verifier ("{0} GET {1} [{2}] -> 403" -f $m[0], $m[1], $m[2]) ($global:C -eq 403) "recu $global:C"
     }
     Code GET $m[1] $m[3] -Bref | Out-Null
-    # /patients/1/transfusions : 200 (liste) ou 404 metier si le patient 1 n'existe pas encore.
-    $ok = ($global:C -eq 200) -or ($m[1] -eq '/patients/1/transfusions' -and $global:C -eq 404)
-    Verifier ("{0} GET {1} [{2}] -> 200" -f $m[0], $m[1], $m[3]) $ok "recu $global:C"
+    if ($m[1] -eq '/patients/1/transfusions' -and $global:C -eq 404) {
+        # Avant le scenario, le patient 1 n'existe pas : le 404 metier PATIENT_NOT_FOUND vient du
+        # service, donc la Gateway et la securite ont laisse passer le bon role. Accepte, et dit tel quel.
+        Verifier ("{0} GET {1} [{2}] -> 404 accepte : acces autorise, patient 1 pas encore cree" -f $m[0], $m[1], $m[3]) ($global:R.code -eq 'PATIENT_NOT_FOUND') "recu $global:C, code=$($global:R.code)"
+    } else {
+        Verifier ("{0} GET {1} [{2}] -> 200" -f $m[0], $m[1], $m[3]) ($global:C -eq 200) "recu $global:C"
+    }
 }
 Noter ''
 
@@ -119,18 +153,17 @@ if ($Persistance) {
     $nomSite = "Site persistance $(Get-Date -Format 'HHmmss')"
     Code POST /sites admin1 @{ name = $nomSite; address = 'Rue du test'; city = 'Tunis'; latitude = 36.80; longitude = 10.18 } -Bref | Out-Null
     Verifier "MS2 (H2) : site '$nomSite' cree" ($global:C -eq 201) "recu $global:C"
-    Code GET '/units?size=1' stock1 -Bref | Out-Null; $unitesAvant = $global:R.totalElements
-    Code GET '/geo/alerts?size=1' stock1 -Bref | Out-Null; $alertesAvant = $global:R.totalElements
-    Code GET '/donors?size=1' agent1 -Bref | Out-Null; $donneursAvant = $global:R.totalElements
-    Noter "    avant : unites MS4 = $unitesAvant ; alertes MS7 = $alertesAvant ; donneurs MS1 = $donneursAvant"
+    Code GET '/units?size=1' stock1 -Bref | Out-Null; $unitesAvant = Get-Total
+    Code GET '/geo/alerts?size=1' stock1 -Bref | Out-Null; $alertesAvant = Get-Total
+    Code GET '/donors?size=1' agent1 -Bref | Out-Null; $donneursAvant = Get-Total
+    Verifier 'totaux releves avant arret (nombres, ni null ni vides)' ((Test-Nombre $unitesAvant) -and (Test-Nombre $alertesAvant) -and (Test-Nombre $donneursAvant)) "unites MS4 = $unitesAvant ; alertes MS7 = $alertesAvant ; donneurs MS1 = $donneursAvant"
 
-    # stop d'abord (SIGTERM, arret propre) pour lire les journaux avant que down supprime les conteneurs.
+    # stop d'abord (SIGTERM, 40 s de grace : stop_grace_period du compose), puis lecture des
+    # journaux et des codes de sortie AVANT down, qui supprime les conteneurs.
+    $depuis = (Get-Date).ToUniversalTime().AddSeconds(-2).ToString('yyyy-MM-ddTHH:mm:ssZ')
     & docker compose stop 2>&1 | Out-Null
     Verifier 'docker compose stop' ($LASTEXITCODE -eq 0)
-    foreach ($h2 in 'donor-service','collection-service','lab-service') {
-        $propre = @(& docker compose logs --no-log-prefix --tail 40 $h2 2>&1 | Select-String 'Graceful shutdown complete').Count -ge 1
-        Verifier "$h2 (H2) : 'Graceful shutdown complete' dans le journal" $propre
-    }
+    foreach ($h2 in 'donor-service','collection-service','lab-service') { Controler-ArretPropre $h2 $depuis }
     & docker compose down 2>&1 | Out-Null
     Verifier 'docker compose down (volumes conserves)' ($LASTEXITCODE -eq 0)
     $script:Jetons = @{}
@@ -147,12 +180,12 @@ if ($Persistance) {
     # GET /sites : liste simple (contrat MS2) ; une page Spring est aussi acceptee.
     $sites = if ($global:R.content) { @($global:R.content) } else { @($global:R) }
     Verifier "MS2 (H2, volume collection-data) : site '$nomSite' toujours present" (@($sites | Where-Object name -eq $nomSite).Count -eq 1)
-    Code GET '/units?size=1' stock1 -Bref | Out-Null
-    Verifier 'MS4 (MariaDB, volume mariadb-data) : meme nombre d''unites, sans doublon du jeu de demo' ($global:R.totalElements -eq $unitesAvant) "apres : $($global:R.totalElements)"
-    Code GET '/geo/alerts?size=1' stock1 -Bref | Out-Null
-    Verifier 'MS7 (PostgreSQL, volume postgres-data) : alertes conservees' ($global:R.totalElements -eq $alertesAvant) "apres : $($global:R.totalElements)"
-    Code GET '/donors?size=1' agent1 -Bref | Out-Null
-    Verifier 'MS1 (H2, volume donor-data) : donneurs conserves' ($global:R.totalElements -eq $donneursAvant) "apres : $($global:R.totalElements)"
+    Code GET '/units?size=1' stock1 -Bref | Out-Null; $n = Get-Total
+    Verifier 'MS4 (MariaDB, volume mariadb-data) : meme nombre d''unites, sans doublon du jeu de demo' (Test-MemeTotal $unitesAvant $n) "avant : $unitesAvant ; apres : $n"
+    Code GET '/geo/alerts?size=1' stock1 -Bref | Out-Null; $n = Get-Total
+    Verifier 'MS7 (PostgreSQL, volume postgres-data) : alertes conservees' (Test-MemeTotal $alertesAvant $n) "avant : $alertesAvant ; apres : $n"
+    Code GET '/donors?size=1' agent1 -Bref | Out-Null; $n = Get-Total
+    Verifier 'MS1 (H2, volume donor-data) : donneurs conserves' (Test-MemeTotal $donneursAvant $n) "avant : $donneursAvant ; apres : $n"
     Noter ''
 }
 

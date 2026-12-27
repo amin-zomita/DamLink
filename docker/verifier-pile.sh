@@ -61,6 +61,31 @@ attendre_pile() {
 
 eureka_complet() { [ "$(eureka_up | wc -l)" -ge 8 ]; }
 
+# total : nombre d'elements d'une page dans $R. MS4 et MS7 suivent le format Spring Data
+# VIA_DTO { "content": [], "page": { "totalElements": n } } ; MS1 renvoie PageImpl,
+# avec totalElements a la racine (docs/contracts/donor-service.md). Vide si absent.
+total() { jr '(.page.totalElements // .totalElements) // empty'; }
+nombre() { [[ "${1:-}" =~ ^[0-9]+$ ]]; }
+# meme_total <avant> <apres> : deux nombres egaux (null ou vide = echec, jamais "null = null").
+meme_total() { nombre "$1" && nombre "$2" && [ "$1" = "$2" ]; }
+
+# controler_arret_propre <service> <depuis> : apres "docker compose stop", le journal du
+# conteneur depuis l'instant de l'arret contient "Graceful shutdown complete" et la JVM
+# n'a pas ete tuee (code 137 = SIGKILL apres le delai de grace ; 143 = SIGTERM traite).
+# En cas d'echec, les dernieres lignes utiles du journal vont dans la preuve.
+controler_arret_propre() {
+    local s="$1" depuis="$2" id sortie journal
+    id=$(docker compose ps -aq "$s" 2>/dev/null | head -n 1)
+    sortie=$(docker inspect -f '{{.State.ExitCode}}' "$id" 2>/dev/null || echo '?')
+    journal=$(docker compose logs --no-log-prefix --since "$depuis" "$s" 2>&1)
+    if grep -q 'Graceful shutdown complete' <<<"$journal" && [ "$sortie" != 137 ]; then
+        verifier "$s (H2) : arret propre, 'Graceful shutdown complete' dans le journal" 1 "code de sortie $sortie"
+    else
+        verifier "$s (H2) : arret propre, 'Graceful shutdown complete' dans le journal" 0 "code de sortie $sortie ; $(wc -l <<<"$journal") lignes depuis l'arret"
+        while IFS= read -r l; do noter "      | ${l:0:200}"; done < <(grep -E 'shutdown|Shutting|ERROR|WARN|Exception|Stopping|Closing' <<<"$journal" | tail -n 12)
+    fi
+}
+
 noter_entete 'verification de la pile Docker'
 
 # --- 1. Conteneurs ---------------------------------------------------------------
@@ -107,10 +132,13 @@ for m in "${MATRICE[@]}"; do
         verifier "$ms GET $chemin [$mauvais] -> 403" "$(vrai [ "$C" = 403 ])" "recu $C"
     fi
     code GET "$chemin" "$bon"
-    # /patients/1/transfusions : 200 (liste) ou 404 metier si le patient 1 n'existe pas encore.
-    ok=0
-    if [ "$C" = 200 ] || { [ "$chemin" = '/patients/1/transfusions' ] && [ "$C" = 404 ]; }; then ok=1; fi
-    verifier "$ms GET $chemin [$bon] -> 200" "$ok" "recu $C"
+    if [ "$chemin" = '/patients/1/transfusions' ] && [ "$C" = 404 ]; then
+        # Avant le scenario, le patient 1 n'existe pas : le 404 metier PATIENT_NOT_FOUND vient du
+        # service, donc la Gateway et la securite ont laisse passer le bon role. Accepte, et dit tel quel.
+        verifier "$ms GET $chemin [$bon] -> 404 accepte : acces autorise, patient 1 pas encore cree" "$(vrai [ "$(jr '.code')" = PATIENT_NOT_FOUND ])" "recu $C, code=$(jr '.code')"
+    else
+        verifier "$ms GET $chemin [$bon] -> 200" "$(vrai [ "$C" = 200 ])" "recu $C"
+    fi
 done
 noter ''
 
@@ -133,17 +161,19 @@ if [ "$PERSISTANCE" = 1 ]; then
     NOM_SITE="Site persistance $(date +%H%M%S)"
     code POST /sites admin1 "$(jq -nc --arg n "$NOM_SITE" '{name: $n, address: "Rue du test", city: "Tunis", latitude: 36.80, longitude: 10.18}')"
     verifier "MS2 (H2) : site '$NOM_SITE' cree" "$(vrai [ "$C" = 201 ])" "recu $C"
-    code GET '/units?size=1' stock1;      UNITES=$(jr '.totalElements')
-    code GET '/geo/alerts?size=1' stock1; ALERTES=$(jr '.totalElements')
-    code GET '/donors?size=1' agent1;     DONNEURS=$(jr '.totalElements')
-    noter "    avant : unites MS4 = $UNITES ; alertes MS7 = $ALERTES ; donneurs MS1 = $DONNEURS"
+    code GET '/units?size=1' stock1;      UNITES=$(total)
+    code GET '/geo/alerts?size=1' stock1; ALERTES=$(total)
+    code GET '/donors?size=1' agent1;     DONNEURS=$(total)
+    verifier 'totaux releves avant arret (nombres, ni null ni vides)' \
+        "$(nombre "$UNITES" && nombre "$ALERTES" && nombre "$DONNEURS"; ok)" "unites MS4 = ${UNITES:-vide} ; alertes MS7 = ${ALERTES:-vide} ; donneurs MS1 = ${DONNEURS:-vide}"
 
-    # stop d'abord (SIGTERM, arret propre) pour lire les journaux avant que down supprime les conteneurs.
+    # stop d'abord (SIGTERM, 40 s de grace : stop_grace_period du compose), puis lecture des
+    # journaux et des codes de sortie AVANT down, qui supprime les conteneurs.
+    DEPUIS=$(date -u -d '-2 seconds' +%Y-%m-%dT%H:%M:%SZ)
     docker compose stop >/dev/null 2>&1; rc=$?
     verifier 'docker compose stop' "$(vrai [ "$rc" = 0 ])"
     for h2 in donor-service collection-service lab-service; do
-        verifier "$h2 (H2) : 'Graceful shutdown complete' dans le journal" \
-            "$(vrai grep -q 'Graceful shutdown complete' < <(docker compose logs --no-log-prefix --tail 40 "$h2" 2>&1))"
+        controler_arret_propre "$h2" "$DEPUIS"
     done
     docker compose down >/dev/null 2>&1; rc=$?
     verifier 'docker compose down (volumes conserves)' "$(vrai [ "$rc" = 0 ])"
@@ -160,12 +190,12 @@ if [ "$PERSISTANCE" = 1 ]; then
     # GET /sites : liste simple (contrat MS2) ; une page Spring est aussi acceptee.
     N=$(jr '(if type == "array" then . else .content end) | map(select(.name == $n)) | length' --arg n "$NOM_SITE")
     verifier "MS2 (H2, volume collection-data) : site '$NOM_SITE' toujours present" "$(vrai [ "$N" = 1 ])"
-    code GET '/units?size=1' stock1
-    verifier "MS4 (MariaDB, volume mariadb-data) : meme nombre d'unites, sans doublon du jeu de demo" "$(vrai [ "$(jr '.totalElements')" = "$UNITES" ])" "apres : $(jr '.totalElements')"
-    code GET '/geo/alerts?size=1' stock1
-    verifier 'MS7 (PostgreSQL, volume postgres-data) : alertes conservees' "$(vrai [ "$(jr '.totalElements')" = "$ALERTES" ])" "apres : $(jr '.totalElements')"
-    code GET '/donors?size=1' agent1
-    verifier 'MS1 (H2, volume donor-data) : donneurs conserves' "$(vrai [ "$(jr '.totalElements')" = "$DONNEURS" ])" "apres : $(jr '.totalElements')"
+    code GET '/units?size=1' stock1; N=$(total)
+    verifier "MS4 (MariaDB, volume mariadb-data) : meme nombre d'unites, sans doublon du jeu de demo" "$(meme_total "$UNITES" "$N"; ok)" "avant : ${UNITES:-vide} ; apres : ${N:-vide}"
+    code GET '/geo/alerts?size=1' stock1; N=$(total)
+    verifier 'MS7 (PostgreSQL, volume postgres-data) : alertes conservees' "$(meme_total "$ALERTES" "$N"; ok)" "avant : ${ALERTES:-vide} ; apres : ${N:-vide}"
+    code GET '/donors?size=1' agent1; N=$(total)
+    verifier 'MS1 (H2, volume donor-data) : donneurs conserves' "$(meme_total "$DONNEURS" "$N"; ok)" "avant : ${DONNEURS:-vide} ; apres : ${N:-vide}"
     noter ''
 fi
 

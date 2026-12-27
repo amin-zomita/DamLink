@@ -243,7 +243,24 @@ Identique au 21/12 : le lot D ne change rien au lancement natif. Preuve : [D-tes
   - `D-scenario.txt` : scénario DEMO-FINALE complet ;
   - `D-persistance.txt` : arrêt propre des services H2 et données conservées après `docker compose down` puis `up`.
 
-<!-- RESULTATS-DOCKER : compléter avec les résultats du codespace -->
+**Premier passage dans Codespaces (27/12, commit `1824fed`, 4 cœurs, Docker 29.10.2, Compose 2.40.3)** :
+
+| Preuve | Résultat | Remarque |
+|---|---|---|
+| `D-verification.txt` | 43/43 | 13 conteneurs healthy, 8 applications Eureka, 31 contrôles de sécurité, 10 files RabbitMQ, DLQ vides |
+| `D-scenario.txt` | 34/34 | scénario DEMO-FINALE complet ; alerte en 1 s, MS4 retrouve MS5 en 17 s, aucune ligne 500 dans les journaux |
+| `D-persistance.txt` | 56/57 | arrêt propre de collection-service non prouvé ; totaux MS4 et MS7 lus à `null` (faux positif) |
+
+Les trois points relevés par Amin sont corrigés dans les scripts, en `.sh` comme en `.ps1` :
+1. **Arrêt propre des services H2.**
+   - Le délai de grâce était déjà de 40 s pour tous les services Java (`stop_grace_period`, vérifié par `docker compose config`). L'hypothèse d'un SIGKILL à 10 s est donc écartée.
+   - Le contrôle ne lisait que les 40 dernières lignes du journal. Il lit maintenant tout le journal depuis l'instant de l'arrêt, toujours avant `docker compose down`.
+   - Il relève aussi le code de sortie du conteneur : 143 signifie que SIGTERM a été traité, 137 que le conteneur a été tué.
+   - En cas d'échec, les lignes utiles du journal sont recopiées dans la preuve.
+2. **Persistance MS4 et MS7.** Le nombre d'éléments est sous `page.totalElements` (format Spring Data VIA_DTO, contrats MS4 et MS7), alors que MS1 le place à la racine. Le contrôle lit maintenant les deux formes, et un total `null` ou vide le fait échouer.
+3. **Libellé du 404 de `/patients/1/transfusions`.** Le 404 n'est accepté que si son code est `PATIENT_NOT_FOUND`. Ce 404 métier prouve que la sécurité a laissé passer le rôle. Le libellé le dit maintenant explicitement.
+
+<!-- RESULTATS-DOCKER : compléter avec le second passage -->
 
 ### 7.4 Revue de l'agent auditor
 Revue statique indépendante du 26/12 (agent auditor, lecture seule, sources de Spring Boot 3.5.6 et Spring Cloud consultées) : **aucun constat bloquant ni majeur**, les 5 contraintes d'Amin respectées. Vérifié notamment : aucun `JwtDecoder` personnalisé (le couple `issuer-uri` + `jwk-set-uri` valide bien `iss`), aucun `localhost` utile restant dans `src/main` hors propriétés redirigées, Feign par noms Eureka, files et DLQ déclarées par les services, `/actuator/health` public partout, priorité des variables d'environnement sur le Config Server, `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE` lié correctement.

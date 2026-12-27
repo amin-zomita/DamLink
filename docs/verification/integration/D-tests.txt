@@ -21,3 +21,7 @@ Aucun fichier Java, pom.xml ni application*.properties modifie par le lot D (git
 
 Relance du 27/12/2026 (apres ajout des scripts Linux, du devcontainer et des essais Maven dans les Dockerfile) : memes resultats, 921 tests, 0 echec, 0 erreur
 (Eureka 1, Config 2, Gateway 43, modele 24, MS1 188, MS2 137, MS3 110, MS4 247, MS5 82, MS7 87).
+
+Relance du 27/12/2026 (corrections de verifier-pile.sh et .ps1 apres le premier passage Codespaces), en deux series
+(la premiere interrompue par manque de memoire sur le poste, sans echec) : 921 tests, 0 echec, 0 erreur
+(Eureka 1, Config 2, Gateway 43, modele 24, MS1 188 ; MS2 137, MS3 110, MS4 247, MS5 82, MS7 87).

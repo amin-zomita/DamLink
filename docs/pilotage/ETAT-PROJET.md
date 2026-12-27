@@ -2,16 +2,20 @@
 
 > Mis à jour à la fin de chaque session par l'Agent Supervisor (voir `CLAUDE.md`). Plan détaillé : [PLAN-ACTION.md](PLAN-ACTION.md).
 
-- **Dernière mise à jour** : 26/12/2026, lot D (dockerisation) en cours sur `feature/docker` : fichiers prêts et validés statiquement, tests Docker après installation de Docker Desktop
+- **Dernière mise à jour** : 27/12/2026, **lot D (dockerisation) validé** sur `feature/docker` (poussée). La PR `feature/docker` → `develop` est à fusionner par Amin.
 - **Dossier de travail** : `C:\Users\Amine\Desktop\DamLink-Platform`, clone de `amin-zomita/DamLink`, branche `develop`
 - **Anciens dossiers, en lecture seule, à archiver par Amin** : `Desktop\DamLink`, `Downloads\DamLink-integrated-MS1`
 - **Versions publiées** : tag `v1.0` sur `456a876` ; tag `v1.0.1` sur `c2a9645` (`main`, fusion de la PR 19), constaté le 26/12
 
 ## Où on en est
 
-**Lot D (26/12) : dockerisation complète, en cours.** Dockerfiles des 10 projets, `docker-compose.yml` (13 conteneurs), profil `docker` dans `config-repo`, realm Keycloak importé sans secret, `.env` ignoré. Validation statique faite ; non-régression Maven relancée ; images construites sur le poste ; exécution impossible sur ce poste (Hyper-V incomplet), tests d'exécution dans GitHub Codespaces (voir « Prochaine étape »). Guide : [docker/README.md](../../docker/README.md) ; rapport : [RAPPORT-DOCKER.md](../rapports/RAPPORT-DOCKER.md).
+**Lot D (26-27/12) : dockerisation complète, validé.**
+- **Fichiers** : Dockerfiles des 10 projets, `docker-compose.yml` (13 conteneurs), profil `docker` dans `config-repo`, realm Keycloak importé sans secret, `.env` ignoré, scripts Windows et Linux, devcontainer.
+- **Tests Maven** : 921 verts.
+- **Pile Docker** : exécutée dans GitHub Codespaces, car Docker ne peut pas lancer de conteneur sur le poste. Résultats : vérification 43/43, scénario DEMO-FINALE 34/34, persistance 58/58 (arrêts H2 propres, code 143).
+- **Rapports** : [RAPPORT-DOCKER.md](../rapports/RAPPORT-DOCKER.md) (A) et [RAPPORT-PROJET.md](../rapports/RAPPORT-PROJET.md) (B). Guide : [docker/README.md](../../docker/README.md).
 
-**Tous les lots sont terminés** (A à G2) : 921 tests verts, scénario final OK, version `v1.0` publiée, 8 UP vérifié le 21/12. Restent la release v1.0.1 et les actions manuelles d'Amin (« Prochaine étape »).
+**Tous les lots sont terminés** (A à G2, puis D) : 921 tests verts, scénario final OK, versions `v1.0` et `v1.0.1` publiées, pile Docker validée. Restent les actions d'Amin (« Prochaine étape »).
 
 Nettoyage Git (G2) : 16 branches archivées par un tag `archive/<branche>`, puis supprimées ; worktree `Desktop\DamLink-ms7` supprimé. Il ne reste que `main` et `develop` sur GitHub, plus `docs/g2-final` jusqu'à sa fusion. Preuve : [G2-EXECUTION.md](../verification/git/G2-EXECUTION.md).
 
@@ -46,7 +50,7 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | G1 | Analyse des branches Git (lecture seule) | **validé** | commit « docs(git): analyse des branches (G1) » | `docs/verification/git/RAPPORT-BRANCHES.md` |
 | C | Publication `integration/v1` et déplacement vers `Desktop\DamLink-Platform` | **validé** | `1b62415`, `c288564`, PR 15 (`bd992aa`), PR 16 (`456a876`), tag `v1.0` | `docs/verification/integration/C-publication.txt`, `C-deplacement.txt` |
 | G2 | Nettoyage Git (approbation écrite d'Amin le 21/12) | **terminé** | branche `docs/g2-final` | `docs/verification/git/G2-EXECUTION.md` |
-| D | Dockerisation complète (Docker Compose) | **en cours** | branche `feature/docker` | `docs/verification/integration/D-*.txt` (à venir) |
+| D | Dockerisation complète (Docker Compose) | **validé** (27/12) | `a9fc2af`, `1824fed`, `dd78e26` (+ preuves `66dbe6b`, `513c573` d'Amin) sur `feature/docker` | `docs/verification/integration/D-*.txt` : 43/43, 34/34, 58/58 ; D-tests 921 |
 
 ## Décisions prises
 
@@ -95,10 +99,14 @@ L'audit de la phase A est terminé : [AUDIT-PHASE-A.md](../verification/audit/AU
 | 26/12 | Lot D : dockerisation sur `feature/docker`, sans push ; configuration par variables d'environnement et profil `docker` (config-repo), aucun code modifié ; ports hôte minimaux et arrêt des services natifs avant `docker compose up` ; cube/earthdistance conservés ; realm importé, secrets dans `.env` ignoré | Amin |
 | 26/12 | Lot D : images multi-étapes construites dans Docker, MariaDB 10.11 (comme XAMPP) avec utilisateur `damlink`, `iss` = `localhost:8089` via `KC_HOSTNAME` et clés par `jwk-set-uri` interne, réseau de données interne, console RabbitMQ sur 15673, MS5 démarre après MS4 | supervisor |
 
+| 27/12 | Lot D : Docker ne peut pas lancer de conteneur sur le poste (`vmcompute` et `hvsocket` absents malgré les redémarrages) ; **exécution de la pile dans GitHub Codespaces**, scripts `.sh` équivalents aux `.ps1` ; push de `feature/docker` autorisé par Amin (sans force, sans PR) | Amin |
+| 27/12 | Lot D validé : les trois preuves Codespaces sont vertes (43/43, 34/34, 58/58), après la correction de deux défauts des scripts de vérification (lecture du journal d'arrêt, total paginé) ; aucun service modifié | Amin, supervisor |
+
 ## Décisions ouvertes
 
 1. MS2 : `CollectionSite.type` et `Donation.collectedBy`, proposés par Nidhal dans `feature/ms2-contrat` et jamais codés : abandon à confirmer (non bloquant).
 2. XAMPP : que faire de `multi-master.info` (voir « Point à surveiller » ci-dessous ; non bloquant).
+3. **Lot futur proposé, séparé du lot D** : la Gateway répond **500** au lieu de 503 quand Keycloak est injoignable (`AuthenticationServiceException` du décodeur JWT réactif). Ce défaut existait avant le lot D et a été constaté pendant celui-ci. Le corriger demande de modifier `gateway-service` (`infrastructure/`), donc un lot de `PLAN-ACTION.md` décidé par Amin.
 
 ## Problèmes ouverts
 
@@ -117,6 +125,8 @@ Corrigé au lot C : `remise-a-zero.ps1` échouait si `damlink_stock` ou `damlink
 **Point à surveiller (constaté le 21/12 en lecture seule, non corrigé)** : le fichier `C:\xampp\mysql\data\multi-master.info` de XAMPP contient des lignes de journal à la place de noms de connexion. MariaDB ouvre donc 4 canaux de réplication parasites (threads `Slave_SQL` inactifs dans `SHOW FULL PROCESSLIST`). Aucun lien établi avec les blocages. Fichier hors du dépôt : décision à Amin.
 
 Limites connues :
+- **Docker sur ce poste** : Docker Desktop construit les images, mais aucun conteneur ne démarre (Hyper-V incomplet : `vmcompute`, `hvsocket`). La pile Docker se lance dans GitHub Codespaces (`docker/README.md` §9). Le mode natif est inchangé.
+- **Gateway, Keycloak injoignable** : réponse 500 au lieu de 503 (décision ouverte 3).
 - **MySQL (XAMPP, MariaDB 10.4.32) s'est figé une fois le 20/12** pendant le premier démarrage (verrou interne InnoDB, sans lien établi avec le code) : MS4 et MS5 restent `UP` mais ne répondent plus. Remède : arrêter les services, redémarrer MySQL dans XAMPP, remettre à zéro. Non reproduit ensuite. Avant la démo, vérifier que `Stock` répond.
 - Désactivation : pas de réactivation en v1, rendez-vous existants non annulés, pas de réinscription avec le même compte.
 - `ignore-exceptions` ne couvre que 400, 401, 403, 404 et 409 : un autre 4xx est relayé, mais compte comme un échec du circuit.
@@ -127,7 +137,13 @@ Limites connues :
 
 ## Prochaine étape
 
-**Lot D** (27/12) : les 9 images DamLink sont construites sur le poste (176 s, 370 à 446 Mo ; essais Maven répétés après une coupure réseau). **Docker local impossible sur ce poste** : aucun conteneur ne démarre, même `hello-world`, malgré plusieurs redémarrages de Windows. `vmcompute.exe` et le pilote `hvsocket` de Hyper-V sont absents ; Docker Desktop (backend Docker VMM) ne peut pas ouvrir son socket Hyper-V (« listening on vsock:4099 : réseau inactif »). **Décision d'Amin : les tests d'exécution se font dans GitHub Codespaces** (Linux, Docker préinstallé, 4 cœurs, 16 Go) : `.devcontainer/devcontainer.json`, scripts Linux `docker/init-env.sh`, `verifier-pile.sh --persistance` et `scenario-demo.sh`, mode d'emploi dans `docker/README.md` §9. Les tests Maven restent sur le poste (921 verts). **Premier passage Codespaces (27/12, commit `1824fed`)** : `D-verification` 43/43, `D-scenario` 34/34 (scénario DEMO-FINALE complet, 0 ligne 500), `D-persistance` 56/57. Corrections des scripts (`.sh` et `.ps1`) avant validation : (1) arrêt propre de collection-service non prouvé. Le délai de grâce était déjà de 40 s pour tous les services Java (`docker compose config`), le contrôle ne lisait que les 40 dernières lignes du journal ; il lit maintenant tout le journal depuis l'arrêt et relève le code de sortie (137 = tué), avec les lignes utiles en cas d'échec ; (2) faux positif de persistance MS4 et MS7 : `totalElements` est sous `page` (format VIA_DTO), « null = null » passait ; un total null ou vide fait maintenant échouer le contrôle ; (3) le 404 de `/patients/1/transfusions` n'est accepté que s'il vaut `PATIENT_NOT_FOUND`, avec un libellé explicite. Prochaine étape : Amin relance les trois scripts dans le codespace ; le lot D sera validé quand les trois preuves seront vertes.
+**Lot D validé (27/12).** Dernier commit : celui de clôture du lot D sur `feature/docker`, poussé (voir `git log`). Points d'arrêt et suites :
+1. **Amin** : relire et fusionner la PR `feature/docker` → `develop`. Il fusionne lui-même.
+2. Ensuite, au choix d'Amin :
+   - le lot futur « Gateway 503 quand Keycloak est injoignable » (décision ouverte 3) ;
+   - une release `develop` → `main` (`v1.1`, Docker) ;
+   - l'intégration continue (GitHub Actions : `clean test`, puis `docker compose up` et `docker/verifier-pile.sh`).
+3. Arrêter, puis supprimer le codespace s'il existe encore. Sur le poste, 13 conteneurs restent en `Created` sans tourner : `docker compose down` les retire si Docker répond.
 
 Avant le lot D :
 

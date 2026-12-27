@@ -1,7 +1,7 @@
 # DamLink : rapport complet du projet
 
 > Mini-projet AWD MT-41 : réseau de don de sang et de gestion des poches.
-> Rapport rédigé le 26/12/2026 sur la branche `feature/docker`, à partir des documents et du code du dépôt. Chaque affirmation renvoie à sa source ; ce qui n'est pas implémenté est signalé comme tel.
+> Rapport rédigé le 26/12/2026 et mis à jour le 27/12/2026 (lot D validé) sur la branche `feature/docker`, à partir des documents et du code du dépôt. Chaque affirmation renvoie à sa source ; ce qui n'est pas implémenté est signalé comme tel.
 > Chef d'équipe, coordinateur de l'infrastructure et responsable de MS4 Stock : Amin.
 > Aucun jeton, secret ni mot de passe dans ce document : les comptes de démonstration sont décrits dans [keycloak/README.md](../../keycloak/README.md).
 
@@ -444,7 +444,8 @@ Ce scénario illustre le compromis **CAP** de la conception (§6) : le stock et 
 | 19/12 | G1 : analyse des branches (lecture seule) | RAPPORT-BRANCHES.md |
 | 20/12 | Lot C : publication, tag `v1.0`, déplacement vers `Desktop\DamLink-Platform` | [C-publication.txt](../verification/integration/C-publication.txt), [C-deplacement.txt](../verification/integration/C-deplacement.txt) |
 | 21/12 | G2 : nettoyage Git | [G2-EXECUTION.md](../verification/git/G2-EXECUTION.md) |
-| 26/12 | Lot Docker, branche `feature/docker` | §7 |
+| 26/12 | Lot D (Docker) sur la branche `feature/docker` : Dockerfiles, compose, profil `docker`, realm importé | §7 |
+| 27/12 | Docker inutilisable sur le poste : tests d'exécution dans GitHub Codespaces. **Lot D validé** : 43/43, 34/34, 58/58 | §7, [RAPPORT-DOCKER.md](RAPPORT-DOCKER.md) |
 
 ### 6.2 Le point de départ : l'audit de la phase A
 
@@ -537,7 +538,13 @@ Il ne reste sur GitHub que `main` et `develop`. Chaque commit d'une branche supp
 
 ### 6.8 État Git au 26/12
 
-D'après les références du dépôt local : `develop` et `origin/develop` sont sur `23d2f20` (fusion de la PR 18, `docs/g2-final`), la branche `feature/docker` est créée depuis ce commit, `origin/main` pointe sur `c2a9645`, et deux tags locaux existent en plus de ceux du §6.7 : `v1.0.1` et `archive/docs/g2-final`. [ETAT-PROJET.md](../pilotage/ETAT-PROJET.md) (mis à jour le 21/12) présente encore la release v1.0.1 comme à faire : il n'a pas été mis à jour depuis.
+État des références au 27/12/2026 :
+- `develop` et `origin/develop` sont sur `23d2f20` (fusion de la PR 18, `docs/g2-final`) ;
+- `feature/docker`, créée depuis ce commit, porte le lot D et est poussée sur `origin` avec l'accord d'Amin. Sa PR vers `develop` est à fusionner par Amin ;
+- `origin/main` pointe sur `c2a9645` ;
+- les tags `v1.0` (`456a876`) et `v1.0.1` (`c2a9645`) sont publiés sur `origin`.
+
+[ETAT-PROJET.md](../pilotage/ETAT-PROJET.md) a été corrigé pendant le lot D : il présentait encore la release v1.0.1 comme à faire.
 
 ---
 
@@ -545,7 +552,61 @@ D'après les références du dépôt local : `develop` et `origin/develop` sont 
 
 Le démarrage de l'ensemble avec Docker Compose faisait partie de la stack prévue (conception §7 et §9), mais il n'était pas réalisé en v1 : Docker n'était pas installé sur tous les postes, et tous les composants se lançaient en local (guide §3, [README](../../README.md)). Ce lot, engagé le 26/12/2026 sur la branche `feature/docker` créée depuis `develop`, a pour objectif de conteneuriser l'infrastructure et les six microservices sans modifier le code des services. Le détail de l'architecture Docker, des commandes et des résultats des tests figure dans [RAPPORT-DOCKER.md](RAPPORT-DOCKER.md).
 
-<!-- SECTION-DOCKER -->
+### 7.1 Ce que l'atelier enseigne, et ce que DamLink en retient
+
+L'atelier Docker (`Desktop\atelier-docker`) montre une démarche en trois temps :
+1. un `Dockerfile` par microservice (image Java, `EXPOSE`, `ENTRYPOINT java -jar`) ;
+2. `docker build` et `docker run -p`, puis la publication sur Docker Hub ;
+3. Docker Compose pour lancer plusieurs conteneurs, avec cette règle clé : **dans un conteneur, `localhost` désigne le conteneur lui-même**. Les services s'appellent donc par leur nom de service.
+
+DamLink applique ces trois notions, et y ajoute ce qu'exige une application de 13 conteneurs :
+- un **build en deux étapes** : Maven et JDK pour construire, puis un JRE Alpine seul pour exécuter. L'image tourne sous un utilisateur non root ;
+- un **`HEALTHCHECK`** dans chaque image, et des **dépendances par état de santé** (`depends_on: condition: service_healthy`) qui reproduisent l'ordre de démarrage de la démo ;
+- **deux réseaux** : `damlink-net` pour les services, et `damlink-data`, **interne**, réservé aux bases. Aucun port de base n'est publié ;
+- **huit volumes nommés**, pour que les données survivent à `docker compose down` ;
+- **aucun secret dans Git** : les valeurs sont dans `.env`, ignoré par Git et généré par `docker/init-env.ps1` ou `.sh`. `.env.example` sert de modèle.
+
+### 7.2 Les choix qui permettent de ne pas toucher au code
+
+- **Profil Spring `docker`** : les adresses propres aux conteneurs (`eureka-server`, `rabbitmq`, `mariadb`, `postgres`, `keycloak`) sont dans `config-repo/application-docker.properties` et `<service>-docker.properties`. Le Config Server les sert quand le service démarre avec `SPRING_PROFILES_ACTIVE=dev,docker`. **Aucun fichier Java, `pom.xml` ni `application.properties` de service n'est modifié**, et le lancement natif reste identique.
+- **Keycloak** :
+  - le realm `damlink` est importé au premier démarrage, depuis un export du Keycloak natif **nettoyé de tout secret**. Les secrets clients et le mot de passe de démo sont remplacés par des variables de `.env` ;
+  - `KC_HOSTNAME=http://localhost:8089` garde le même émetteur `iss` qu'en natif ;
+  - les services lisent les clés publiques par le réseau interne (`jwk-set-uri=http://keycloak:8080/...`).
+- **Bases** :
+  - MS1, MS2 et MS3 gardent H2, dans un volume par service ;
+  - MS4 et MS5 ont chacun leur base dans `mariadb` (comme XAMPP), avec un utilisateur `damlink` aux droits limités ;
+  - MS7 garde PostgreSQL avec `cube` et `earthdistance`, sans PostGIS : son code reste inchangé.
+
+### 7.3 Où la pile a été testée, et pourquoi
+
+- **Sur le poste d'Amin**, Docker Desktop 29 (backend Docker VMM, WSL 2 indisponible) **construit** les 9 images DamLink en 176 s, mais **ne démarre aucun conteneur**, pas même `hello-world`. Le diagnostic, tiré des journaux de Docker Desktop et de Windows :
+  - le service `vmcompute` (Hyper-V Host Compute Service) et le pilote `hvsocket` sont absents ;
+  - Docker Desktop ne peut donc pas ouvrir son socket Hyper-V (« listening on vsock:4099 : réseau inactif ») ;
+  - plusieurs redémarrages n'y ont rien changé.
+
+  C'est une limite de l'installation de Windows sur ce poste, pas du projet.
+- **Décision d'Amin (27/12)** : exécuter la pile dans **GitHub Codespaces**, une machine Linux hébergée par GitHub avec Docker, de 4 cœurs et 16 Go, décrite par `.devcontainer/devcontainer.json`.
+  - Les images, le `docker-compose.yml`, `config-repo` et le realm sont **exactement ceux du dépôt** : seule la machine qui exécute Docker change.
+  - Linux est d'ailleurs la plateforme native de Docker.
+  - Les scripts de vérification existent en deux versions qui suivent la même logique : `.ps1` pour Windows, `.sh` pour Linux.
+- **Résultats** (preuves dans `docs/verification/integration/`) :
+
+  | Preuve | Résultat | Contenu |
+  |---|---|---|
+  | `D-verification.txt` | 43/43 | 13 conteneurs healthy, 8 applications dans Eureka, matrice de sécurité 401/403/200 de chaque service, 10 files RabbitMQ avec consommateur, DLQ vides |
+  | `D-scenario.txt` | 34/34 | scénario DEMO-FINALE complet via la Gateway (voir ci-dessous) |
+  | `D-persistance.txt` | 58/58 | arrêt propre des services H2, puis données intactes après redémarrage (voir ci-dessous) |
+
+  - **Scénario** : pénurie, alerte de MS7 en 1 s, rendez-vous, prélèvement, analyse, entrée en stock, transfusion, quarantaine, et panne de MS5 (503, puis 201 17 s après son retour). Aucune erreur 500.
+  - **Persistance** : `docker compose stop` arrête proprement MS1, MS2 et MS3 (code de sortie 143). Après `down` puis `up`, le realm, MS1, MS2, MS4 (40/40) et MS7 (1/1) sont intacts.
+- **Un premier passage avait donné 56/57.** Deux défauts des **scripts de vérification** ont été corrigés avant validation :
+  - le contrôle d'arrêt propre ne lisait que la fin du journal ;
+  - le total paginé de MS4 et MS7 était lu au mauvais endroit, ce qui donnait un faux positif « null = null ».
+
+  Aucun service n'a été modifié.
+
+Le détail (fichiers, réseaux, volumes, variables, commandes, dépannage) est dans [RAPPORT-DOCKER.md](RAPPORT-DOCKER.md) et [docker/README.md](../../docker/README.md).
 
 ---
 
@@ -569,13 +630,13 @@ Commande : `.\mvnw.cmd clean test` dans chaque projet, **sans aucun autre compos
 | MS7 `geo-service` | 77 | 87 | 87 | 87 | 0 |
 | **Total** | **347** | **814** | **921** | **921** | **0** |
 
-Sources : [AUDIT-PHASE-A.md §3](../verification/audit/AUDIT-PHASE-A.md), [B8-tests.txt](../verification/integration/B8-tests.txt), [G2-EXECUTION.md §6](../verification/git/G2-EXECUTION.md). Le même total de 921 a été obtenu avant la publication ([C-publication.txt](../verification/integration/C-publication.txt)) et dans le nouveau dossier ([C-deplacement.txt](../verification/integration/C-deplacement.txt)).
+Sources : [AUDIT-PHASE-A.md §3](../verification/audit/AUDIT-PHASE-A.md), [B8-tests.txt](../verification/integration/B8-tests.txt), [G2-EXECUTION.md §6](../verification/git/G2-EXECUTION.md). Le même total de 921 a été obtenu avant la publication ([C-publication.txt](../verification/integration/C-publication.txt)), dans le nouveau dossier ([C-deplacement.txt](../verification/integration/C-deplacement.txt)) et trois fois pendant le lot D, les 26 et 27/12 ([D-tests.txt](../verification/integration/D-tests.txt)) : le lot D ne change rien aux tests.
 
 Remarques :
 
 - la couverture a été multipliée par 2,65 pendant la phase B, surtout pour les services faibles à l'audit (MS2 : de 5 à 137 ; MS5 : de 8 à 82, avec des tests 401/403/200 par endpoint) ;
 - pour MS4, l'attribut `tests` de Surefire vaut 0 sur deux classes `@Nested` : leurs cas sont comptés par les éléments `testcase` (209 + 38 = 247) ;
-- [CLAUDE.md](../../CLAUDE.md) cite encore, comme seuil de non-régression, 165 tests pour MS4 et 77 pour MS7 : ce sont les valeurs de l'audit ; les valeurs actuelles sont 247 et 87.
+- [CLAUDE.md](../../CLAUDE.md) citait, comme seuil de non-régression, les valeurs de l'audit (165 tests pour MS4, 77 pour MS7) ; il a été corrigé pendant le lot D (247 et 87).
 
 ### 8.2 Vérifications fonctionnelles
 
@@ -589,6 +650,9 @@ Remarques :
 | Scénario §19.3 complet via la Gateway, 0 ERROR, 0 réponse 500 | 0 KO | B8-scenario.txt |
 | Commandes de DEMO-FINALE.md jouées telles quelles | codes attendus partout | B8-scenario.txt, partie E |
 | Exécution réelle du 21/12 : 8 applications UP, health 200 sur 9 ports, 401 sans jeton via la Gateway | conforme ; **aucun appel avec jeton rejoué** (Keycloak ne répondait pas) | G2-EXECUTION.md §6 |
+| Lot D, pile Docker (Codespaces) : conteneurs, Eureka, sécurité, RabbitMQ | 43/43 | [D-verification.txt](../verification/integration/D-verification.txt) |
+| Lot D, scénario DEMO-FINALE contre la pile Docker | 34/34, 0 réponse 500 | [D-scenario.txt](../verification/integration/D-scenario.txt) |
+| Lot D, arrêt propre des H2 et persistance après `down` puis `up` | 58/58 | [D-persistance.txt](../verification/integration/D-persistance.txt) |
 
 Les preuves des phases de développement de MS4 (S-1, S-2) sont dans [docs/verification/stock-service/](../verification/stock-service/), celles de MS7 (G-1, G-2) dans [docs/verification/geo-service/](../verification/geo-service/).
 
@@ -598,6 +662,8 @@ D'après [ETAT-PROJET.md](../pilotage/ETAT-PROJET.md) et les contrats :
 
 - **MySQL (XAMPP, MariaDB 10.4.32)** s'est figé une fois le 20/12 au premier démarrage (verrou interne InnoDB, sans lien établi avec le code) ; non reproduit ensuite. Procédure de démarrage, d'arrêt et de dépannage dans [DEMO-FINALE.md](../DEMO-FINALE.md).
 - **Incident du 21/12, résolu** : IntelliJ lançait les services avec Java 26 ; après un arrêt forcé de MySQL, `damlink_stock` a été corrompue. Résolu en repassant à Java 17 et en recréant `damlink_stock` et `damlink_transfusion`.
+- **Gateway et Keycloak injoignable** : la Gateway répond 500 au lieu de 503. Défaut antérieur au lot D, constaté pendant celui-ci ; sa correction est un lot séparé futur.
+- **Docker sur le poste d'Amin** : les images s'y construisent, mais les conteneurs ne démarrent pas (Hyper-V incomplet) ; la pile s'exécute dans GitHub Codespaces (§7.3).
 - **Pas de pattern Outbox** : un événement est perdu si RabbitMQ est arrêté au moment de la publication.
 - **Sans Config Server**, les réglages RabbitMQ de nouvelle tentative et de DLQ sont absents : il faut toujours le démarrer avant les services.
 - **Service appelé injoignable** : la réponse arrive après le TimeLimiter de 4 s.
@@ -614,6 +680,7 @@ D'après [ETAT-PROJET.md](../pilotage/ETAT-PROJET.md) et les contrats :
 - La version en ligne de la conception n'est pas mise à jour ; les écarts sont listés en tête de [conception-v2.md](../architecture/conception-v2.md).
 - Décision ouverte 1 : `CollectionSite.type` et `Donation.collectedBy`, proposés dans `feature/ms2-contrat` et jamais codés ; abandon à confirmer (non bloquant).
 - Décision ouverte 2 : le fichier `multi-master.info` de XAMPP, hors du dépôt, ouvre 4 canaux de réplication parasites ; aucun lien établi avec les blocages ; décision à Amin.
+- Lot futur proposé : faire répondre la Gateway en 503 (et non 500) quand Keycloak est injoignable. Cela demande de modifier `gateway-service`, donc un lot de `PLAN-ACTION.md`.
 - Mineur m5 accepté : packages de MS2 et MS5 (`entity/`, `enums/`, `feign/`) et Lombok hors entités, écarts à la structure du guide sans effet fonctionnel.
 
 ---
@@ -630,9 +697,9 @@ D'après [ETAT-PROJET.md](../pilotage/ETAT-PROJET.md) et les contrats :
 | Événements | 8 événements, 10 files, chacune avec sa DLQ |
 | Scénario §19.3 | complet, de bout en bout via la Gateway |
 | Tests | 921 verts, 0 échec |
-| Version publiée | tag `v1.0` sur `main` (`456a876`) ; tag `v1.0.1` présent localement (§6.8) |
+| Version publiée | tags `v1.0` (`456a876`) et `v1.0.1` (`c2a9645`, `main`) publiés sur `origin` (§6.8) |
 | Front Angular | **non développé** : `frontend/damlink-web` ne contient qu'un `.gitkeep` ; l'API s'utilise avec Postman ou Swagger |
-| Docker | lot en cours sur `feature/docker` (§7) |
+| Docker | **lot D validé** le 27/12 : 13 conteneurs, scénario complet et persistance prouvés dans GitHub Codespaces (§7.3) ; PR `feature/docker` → `develop` à fusionner par Amin |
 
 ### 9.2 Recommandations
 
@@ -661,7 +728,8 @@ Elles découlent des limites ci-dessus. Aucune n'est implémentée.
 
 - **Intégration continue** (par exemple GitHub Actions) : `clean test` des 10 projets à chaque PR, puisque `develop` et `main` n'acceptent déjà que des PR.
 - Automatiser le scénario §19.3 (collection Postman exécutée par Postman CLI) comme test de non-régression d'intégration : l'audit a montré que les tests unitaires seuls ne détectent pas les écarts entre services.
-- Finaliser le démarrage par Docker Compose (lot en cours).
+- Exécuter `docker compose up` et `docker/verifier-pile.sh` dans l'intégration continue (GitHub Actions, sous Linux) : ce sont les mêmes scripts que dans Codespaces.
+- Publier les images sur Docker Hub (`DOCKERHUB_NAMESPACE`, `docker compose push`) : c'est prêt, mais pas fait sans le compte et l'accord d'Amin.
 
 **Fonctionnel**
 
@@ -713,3 +781,12 @@ La version corrigée existait hors Git. Elle a été fusionnée dans `develop` p
 
 **14. Le front n'est pas livré : comment démontrez-vous le système ?**
 Toutes les fonctions sont exposées par l'API via la Gateway, documentées dans Swagger (bouton Authorize) et dans les contrats. La démonstration utilise un terminal PowerShell (`docs/demo/terminal-demo.ps1`) qui appelle la Gateway avec de vrais jetons Keycloak, ainsi que les consoles Eureka et RabbitMQ. Le front est la première recommandation fonctionnelle.
+
+**15. Pourquoi Docker, et qu'apporte-t-il à DamLink ?**
+Une seule commande, `docker compose up -d --build`, démarre les 13 composants : les bases, RabbitMQ, Keycloak avec son realm, Spring Cloud et les six services. Il n'y a rien à installer à part Docker, et tout part dans l'ordre grâce aux contrôles de santé. Chaque service garde sa propre base, et les bases sont isolées sur un réseau interne. Les données survivent aux redémarrages grâce aux volumes, comme le prouve `D-persistance.txt` (58/58).
+
+**16. Dans un conteneur, comment les services se trouvent-ils ?**
+`localhost` désigne le conteneur lui-même ; c'est la notion clé de l'atelier. Les adresses passent donc par les noms de service Docker (`eureka-server`, `rabbitmq`, `mariadb`…). Ces noms sont fournis par le profil Spring `docker` que sert le Config Server, sans toucher au code. Chaque service s'inscrit dans Eureka sous son nom, et la Gateway et Feign continuent d'utiliser `lb://<service>` comme en natif.
+
+**17. Pourquoi la pile a-t-elle été testée dans GitHub Codespaces et pas sur le PC ?**
+Sur ce poste, Docker Desktop construit les images mais ne peut démarrer aucun conteneur : des composants Hyper-V de Windows (`vmcompute`, `hvsocket`) sont absents, et plusieurs redémarrages n'y ont rien changé. Codespaces fournit une machine Linux avec Docker, la plateforme native des conteneurs. On y exécute **les mêmes images, le même compose et la même configuration**, construits depuis le même commit. Le résultat est donc représentatif du projet, pas du poste.

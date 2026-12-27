@@ -25,7 +25,7 @@
 | G1 | Analyse des branches Git (lecture seule) | dépôt `Desktop\DamLink` | B8 | validé |
 | C | Déplacement vers `C:\Users\Amine\Desktop\DamLink-Platform` et publication (`integration/v1`) | audit §8 | B8, G1 | validé |
 | G2 | Nettoyage Git | rapport G1 | C, approbation écrite d'Amin | terminé (21/12) |
-| D | Dockerisation complète (Docker Compose) | demande d'Amin du 26/12 | G2 | en cours |
+| D | Dockerisation complète (Docker Compose) | demande d'Amin du 26/12 | G2 | validé (27/12) |
 
 **Ordre d'exécution : B1 → … → B8 → G1 → C → G2.** Les lots B1, B2, B3 et B5 sont indépendants.
 

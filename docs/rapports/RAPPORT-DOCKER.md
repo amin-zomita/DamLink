@@ -1,6 +1,7 @@
 # Rapport A : implémentation Docker de DamLink (lot D)
 
-- **Date** : 26/12/2026 · **Branche** : `feature/docker` (depuis `develop`, `23d2f20`) · **Auteur** : Agent Supervisor, pour Amin
+- **Date** : 26/12/2026, mis à jour le 27/12/2026 · **Branche** : `feature/docker` (depuis `develop`, `23d2f20`) · **Auteur** : Agent Supervisor, pour Amin
+- **Statut** : **lot D validé le 27/12/2026** : 921 tests Maven verts sur le poste. Pile Docker exécutée dans GitHub Codespaces : vérification 43/43, scénario DEMO-FINALE 34/34, persistance 58/58 (§7.3).
 - **Objectif** : appliquer à DamLink les notions de l'atelier Docker (`Desktop\atelier-docker`) et obtenir une plateforme complète, intégrée et testée, qui démarre par `docker compose up`.
 - **Guide d'utilisation** : [docker/README.md](../../docker/README.md) (architecture, commandes, choix expliqués, dépannage).
 
@@ -25,11 +26,15 @@ DamLink applique toutes ces notions et ajoute les bonnes pratiques nécessaires 
 | `config-repo/application-docker.properties` | créé | profil `docker` commun : Eureka, RabbitMQ, clés Keycloak par noms de service |
 | `config-repo/{stock,transfusion,geo}-service-docker.properties` | créés | URL des bases dans les conteneurs |
 | `.env.example` | créé | modèle des variables, sans secret |
-| `docker/init-env.ps1` | créé | crée et complète `.env` (ignoré par git) |
+| `docker/init-env.ps1`, `docker/init-env.sh` | créés | crée et complète `.env` (ignoré par git) : version Windows, version Linux |
 | `docker/keycloak/damlink-realm.json` | créé | realm `damlink` importé dans Keycloak, sans secret |
 | `docker/keycloak/sanitize-realm.py` | créé | nettoyage de l'export du Keycloak natif |
 | `docker/mariadb/init/01-damlink-databases.sql` | créé | bases de MS4 et MS5, droits de l'utilisateur `damlink` |
-| `docker/verifier-pile.ps1` | créé | vérification automatique (conteneurs, Eureka, sécurité, RabbitMQ, persistance) |
+| `docker/verifier-pile.ps1`, `docker/verifier-pile.sh` | créés | vérification automatique (conteneurs, Eureka, sécurité, RabbitMQ, persistance) |
+| `docker/scenario-demo.ps1`, `docker/scenario-demo.sh` | créés | scénario de `DEMO-FINALE.md` joué et vérifié contre la pile |
+| `docker/commun-docker.ps1`, `docker/commun-docker.sh` | créés | fonctions communes : jetons en mémoire, appels via la Gateway, preuves sans secret |
+| `.devcontainer/devcontainer.json` | créé | environnement GitHub Codespaces : Linux, Docker-in-Docker, 4 cœurs |
+| `.gitattributes` | modifié | fins de ligne LF pour les fichiers Docker, les scripts `.sh` et le devcontainer |
 | `docker/README.md` | créé | guide Docker |
 | `docs/rapports/RAPPORT-DOCKER.md`, `docs/rapports/RAPPORT-PROJET.md` | créés | rapports A et B |
 | `CLAUDE.md` | modifié | section « Docker (lot D) » : architecture, commandes, workflow |
@@ -238,7 +243,7 @@ Identique au 21/12 : le lot D ne change rien au lancement natif. Preuve : [D-tes
 - Les scripts Linux équivalents aux scripts PowerShell suivent la même logique et produisent les mêmes preuves : `docker/init-env.sh`, `docker/verifier-pile.sh [--persistance]`, `docker/scenario-demo.sh`.
 - Avant le commit, ils ont été validés hors Docker : shellcheck sans avertissement, et fonctions testées contre une fausse Gateway.
 - Mode d'emploi : [docker/README.md §9](../../docker/README.md).
-- Résultats attendus dans `docs/verification/integration/` :
+- Preuves dans `docs/verification/integration/` :
   - `D-verification.txt` : conteneurs, Eureka, matrice de sécurité, RabbitMQ ;
   - `D-scenario.txt` : scénario DEMO-FINALE complet ;
   - `D-persistance.txt` : arrêt propre des services H2 et données conservées après `docker compose down` puis `up`.
@@ -260,7 +265,47 @@ Les trois points relevés par Amin sont corrigés dans les scripts, en `.sh` com
 2. **Persistance MS4 et MS7.** Le nombre d'éléments est sous `page.totalElements` (format Spring Data VIA_DTO, contrats MS4 et MS7), alors que MS1 le place à la racine. Le contrôle lit maintenant les deux formes, et un total `null` ou vide le fait échouer.
 3. **Libellé du 404 de `/patients/1/transfusions`.** Le 404 n'est accepté que si son code est `PATIENT_NOT_FOUND`. Ce 404 métier prouve que la sécurité a laissé passer le rôle. Le libellé le dit maintenant explicitement.
 
-<!-- RESULTATS-DOCKER : compléter avec le second passage -->
+**Passage final dans Codespaces (27/12, commit `dd78e26`, preuves poussées par Amin dans `513c573`)** :
+
+| Preuve | Résultat | Ce qui est prouvé |
+|---|---|---|
+| [D-verification.txt](../verification/integration/D-verification.txt) | **43/43** | voir détail 1 |
+| [D-scenario.txt](../verification/integration/D-scenario.txt) | **34/34** | voir détail 2 |
+| [D-persistance.txt](../verification/integration/D-persistance.txt) | **58/58** | voir détail 3 |
+
+Environnement : codespace Linux de 4 cœurs et 15 Go, Docker 29.10.2, Compose 2.40.3.
+
+1. **Vérification de la pile** :
+   - les 13 conteneurs sont `running` et `healthy` ;
+   - les 8 applications sont UP dans Eureka ;
+   - la matrice de sécurité B6 passe sur 31 contrôles. Pour `/patients/1/transfusions`, le 404 est accepté : accès autorisé, code `PATIENT_NOT_FOUND` ;
+   - les 10 files RabbitMQ ont chacune un consommateur, et les 10 DLQ sont vides.
+2. **Scénario DEMO-FINALE**, joué de bout en bout via la Gateway :
+   - **pénurie** : commande 201, réservation FEFO des poches `DL-2026-900004` et `900005`. Le stock O_NEG passe de 11 à 9 et devient critique ;
+   - **alerte de MS7** : créée en 1 s ; donor1 la reçoit à 3,01 km, donor2 ne la reçoit pas ;
+   - **rendez-vous** : MS2 confirme après avoir vérifié l'éligibilité auprès de MS1 ;
+   - **prélèvement** : MS3 crée l'analyse, MS1 rend donor1 inéligible 56 jours et MS7 le retire de sa recherche ;
+   - **laboratoire** : poche qualifiée, entrée en stock, O_NEG remonte à 10 ;
+   - **transfusion** : journal de l'unité `AVAILABLE → RESERVED → DELIVERED → TRANSFUSED` ;
+   - **sécurité** : 401, 403 et 403 `FORBIDDEN` ;
+   - **quarantaine** : la livraison est refusée en 409 `UNIT_NOT_DELIVERABLE` ;
+   - **panne de MS5** (`docker compose stop`) : MS4 répond 503 `REMOTE_UNAVAILABLE`, puis 201 17 s après `docker compose start` ;
+   - **fin** : alerte close (200, puis 409), DLQ vides, aucune ligne de journal en 500.
+3. **Persistance** :
+   - avant l'arrêt, les totaux sont relevés et valides : 40 unités dans MS4, 1 alerte dans MS7, 2 donneurs dans MS1 ;
+   - `docker compose stop` arrête **proprement** MS1, MS2 et MS3 : « Graceful shutdown complete » dans leur journal et code de sortie **143**, c'est-à-dire que SIGTERM a été traité et que Docker n'a rien tué ;
+   - `docker compose down`, sans `-v`, puis `up -d` : la pile est de nouveau healthy en 21 s ;
+   - après le redémarrage, toutes les données sont là : realm Keycloak, site créé dans MS2 (H2), MS4 (MariaDB) 40/40, MS7 (PostgreSQL) 1/1, MS1 (H2) 2/2.
+
+**Conclusion.** Les six critères de validation de `PLAN-ACTION.md` (lot D) sont remplis :
+- 921 tests Maven verts ;
+- construction et démarrage dans un codespace neuf ;
+- sécurité et RabbitMQ conformes ;
+- persistance des données ;
+- scénario de démo rejoué contre la pile ;
+- preuves sans jeton ni secret.
+
+Les conteneurs n'ont pas tourné sur le poste d'Amin : seule la machine qui exécute Docker a changé. Les images, le `docker-compose.yml`, `config-repo` et le realm sont exactement ceux du dépôt.
 
 ### 7.4 Revue de l'agent auditor
 Revue statique indépendante du 26/12 (agent auditor, lecture seule, sources de Spring Boot 3.5.6 et Spring Cloud consultées) : **aucun constat bloquant ni majeur**, les 5 contraintes d'Amin respectées. Vérifié notamment : aucun `JwtDecoder` personnalisé (le couple `issuer-uri` + `jwk-set-uri` valide bien `iss`), aucun `localhost` utile restant dans `src/main` hors propriétés redirigées, Feign par noms Eureka, files et DLQ déclarées par les services, `/actuator/health` public partout, priorité des variables d'environnement sur le Config Server, `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE` lié correctement.
@@ -279,6 +324,9 @@ Revue statique indépendante du 26/12 (agent auditor, lecture seule, sources de 
 Vérifié aussi en natif par le supervisor : le Config Server sert le profil `docker` (voir §7.1) ; la Gateway lancée avec les variables du compose vise bien `eureka-server` et construit son décodeur sur `jwk-set-uri`. Constat antérieur au lot, hors périmètre : si Keycloak est injoignable, la Gateway répond **500** au lieu de 401 ou 503 (exception `AuthenticationServiceException` de Spring Security réactif) ; à traiter dans un lot de code si Amin le décide.
 
 ## 8. Limites et suites possibles
+- **Docker Desktop ne peut pas exécuter de conteneur sur le poste d'Amin** (§7.3) : `vmcompute` et `hvsocket` sont absents. La pile se lance donc dans GitHub Codespaces (`docker/README.md` §9). Sur un autre poste Windows avec WSL 2, ou sous Linux ou macOS, les mêmes commandes s'appliquent telles quelles. Réparer Hyper-V sur le poste demanderait les droits d'administrateur. Ce n'est pas nécessaire pour le projet.
+- **Gateway, défaut antérieur au lot D** : si Keycloak est injoignable, la Gateway répond **500** au lieu de 503. Le corriger demande de modifier la Gateway (gestion de l'`AuthenticationServiceException`), ce qui est hors du périmètre « aucun code modifié » du lot D. C'est **noté comme lot séparé futur** dans `ETAT-PROJET.md`.
+- **Codespaces** : la machine de 4 cœurs consomme deux fois plus vite le quota gratuit d'heures. Arrêter le codespace après usage et le supprimer une fois les preuves récupérées (§9.4 du guide).
 - Keycloak en mode `start-dev` (base interne, HTTP) : suffisant pour la démonstration ; en production, base PostgreSQL dédiée, HTTPS et `start --optimized`.
 - Le modèle `template-service` n'est démarré qu'à la demande (profil Compose `template`).
 - Publication Docker Hub et test KillerCoda : prêts (`DOCKERHUB_NAMESPACE`, `docker compose push`), non exécutés sans accord ni compte d'Amin.

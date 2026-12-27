@@ -1,5 +1,5 @@
-DamLink - verification de la pile Docker - 2026-12-27 13:35:41 (heure de Tunis)
-Branche : feature/docker ; commit : 1824fed
+DamLink - verification de la pile Docker - 2026-12-27 17:10:37 (heure de Tunis)
+Branche : feature/docker ; commit : dd78e26
 Environnement : GitHub Codespaces (4 coeurs, 15 Go), Linux ; Docker : 29.10.2-3 ; Compose : 2.40.3
 Tous les appels passent par la Gateway http://localhost:8090/api/v1 ; jetons en memoire, jamais ecrits.
 
@@ -54,7 +54,7 @@ OK  MS5 GET /hospitals/1 [donor1] -> 403 (recu 403)
 OK  MS5 GET /hospitals/1 [hospital1] -> 200 (recu 200)
 OK  MS5 GET /patients/1/transfusions sans jeton -> 401 (recu 401)
 OK  MS5 GET /patients/1/transfusions [stock1] -> 403 (recu 403)
-OK  MS5 GET /patients/1/transfusions [hospital1] -> 200 (recu 404)
+OK  MS5 GET /patients/1/transfusions [hospital1] -> 404 accepte : acces autorise, patient 1 pas encore cree (recu 404, code=PATIENT_NOT_FOUND)
 OK  MS7 GET /geo/alerts?size=1 sans jeton -> 401 (recu 401)
 OK  MS7 GET /geo/alerts?size=1 [donor1] -> 403 (recu 403)
 OK  MS7 GET /geo/alerts?size=1 [stock1] -> 200 (recu 200)

@@ -1,5 +1,5 @@
-DamLink - scenario DEMO-FINALE contre la pile Docker - 2026-12-27 13:36:01 (heure de Tunis)
-Branche : feature/docker ; commit : 1824fed
+DamLink - scenario DEMO-FINALE contre la pile Docker - 2026-12-27 17:10:51 (heure de Tunis)
+Branche : feature/docker ; commit : dd78e26
 Environnement : GitHub Codespaces (4 coeurs, 15 Go), Linux ; Docker : 29.10.2-3 ; Compose : 2.40.3
 Tous les appels passent par la Gateway http://localhost:8090/api/v1 ; jetons en memoire, jamais ecrits.
 
@@ -30,7 +30,7 @@ OK  MS7 : donor1 retire de la recherche de proximite (apres 0 s)
 == Etape 4 : le laboratoire (bag.qualified -> MS4)
 OK  PUT results [lab1] -> 200 (recu 200)
 OK  PATCH decision QUALIFIED [lab1] -> 200 (recu 200)
-OK  MS4 : unite DL-2026-001000 AVAILABLE (apres 1 s, status=AVAILABLE)
+OK  MS4 : unite DL-2026-001000 AVAILABLE (apres 0 s, status=AVAILABLE)
 OK  Stock O_NEG : 10, critical false (available=10 critical=false)
 
 == Etape 5 : la transfusion (MS5 -> MS4 par Feign ; transfusion.recorded -> MS4)

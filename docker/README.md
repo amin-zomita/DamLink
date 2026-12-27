@@ -66,18 +66,24 @@ Les ports publiés écoutent **seulement sur 127.0.0.1** : rien n'est exposé au
 | `config-repo/application-docker.properties` | profil Spring `docker` commun : Eureka, RabbitMQ, clés Keycloak par les noms de service |
 | `config-repo/{stock,transfusion,geo}-service-docker.properties` | URL des bases dans les conteneurs |
 | `.env.example` | modèle versionné des variables, **sans valeur secrète** |
-| `.env` | valeurs réelles, **ignoré par git**, créé par `docker/init-env.ps1` |
-| `docker/init-env.ps1` | crée et complète `.env` (secrets aléatoires, secrets clients repris du Keycloak natif) |
+| `.env` | valeurs réelles, **ignoré par git**, créé par `docker/init-env.ps1` ou `docker/init-env.sh` |
+| `docker/init-env.ps1` · `docker/init-env.sh` | crée et complète `.env` (secrets aléatoires, secrets clients repris du Keycloak natif s'il existe) ; Windows · Linux |
 | `docker/keycloak/damlink-realm.json` | realm `damlink` importé au premier démarrage de Keycloak (sans aucun secret) |
 | `docker/keycloak/sanitize-realm.py` | outil qui a produit ce fichier depuis l'export du Keycloak natif |
 | `docker/mariadb/init/01-damlink-databases.sql` | crée `damlink_stock` et `damlink_transfusion` et les droits de l'utilisateur `damlink` |
-| `docker/verifier-pile.ps1` | vérification automatique de la pile (conteneurs, Eureka, sécurité, RabbitMQ, persistance) |
+| `docker/verifier-pile.ps1` · `docker/verifier-pile.sh` | vérification automatique de la pile (conteneurs, Eureka, sécurité, RabbitMQ, persistance avec `-Persistance` · `--persistance`) |
+| `docker/scenario-demo.ps1` · `docker/scenario-demo.sh` | scénario complet de `docs/DEMO-FINALE.md` joué et vérifié contre la pile (données neuves) |
+| `docker/commun-docker.ps1` · `docker/commun-docker.sh` | fonctions communes de ces scripts (jetons en mémoire, appels via la Gateway, preuve sans secret) |
+| `.devcontainer/devcontainer.json` | environnement GitHub Codespaces (Linux + Docker) pour exécuter la pile (§9) |
 
 Aucun fichier Java, `pom.xml` ni `application*.properties` de service n'a été modifié : le lancement natif (IntelliJ, `java -jar`, `terminal-demo.ps1`) est inchangé.
 
 ## 3. Prérequis
 
-1. **Docker Desktop** pour Windows, backend WSL 2 (`docker version` et `docker compose version` répondent). Ressources conseillées : 8 Go de mémoire pour la machine WSL (réglage par défaut : la moitié de la RAM, soit environ 10 Go sur ce poste).
+1. **Docker Desktop** pour Windows (`docker version` et `docker compose version` répondent), avec **8 Go de mémoire au moins** pour la machine virtuelle de Docker (Settings → Resources).
+   - **Backend utilisé sur le poste d'Amin : Docker VMM.** Le backend habituel, WSL 2, ne démarre pas sur ce PC : le service Windows `vmcompute` (Hyper-V Host Compute Service), dont WSL 2 a besoin, est absent. Docker VMM est la machine virtuelle propre à Docker Desktop (Settings → General → *Virtual Machine Options*) : elle n'utilise ni WSL ni ce service. Mémoire allouée : **10 Go**, 6 processeurs. Pour DamLink, rien ne change : mêmes images Linux, mêmes commandes, mêmes ports publiés sur `127.0.0.1`.
+   - Sur un autre poste, WSL 2 convient aussi : la mémoire se règle alors dans `%USERPROFILE%\.wslconfig` (`[wsl2]` puis `memory=8GB`).
+   - **Limite constatée sur le poste d'Amin** : Docker Desktop y construit les images, mais **aucun conteneur ne démarre**, même `hello-world`, malgré plusieurs redémarrages de Windows. Le service `vmcompute` et le pilote `hvsocket` de Hyper-V sont absents, alors Docker Desktop ne peut pas ouvrir son socket Hyper-V (voir §6). Les tests d'exécution de la pile se font donc dans **GitHub Codespaces** (§9). Les tests Maven restent sur le poste.
 2. **Arrêter les services natifs qui utilisent les mêmes ports hôte** : Keycloak natif (8089), Eureka (8761), Gateway (8090) et les autres services DamLink lancés depuis IntelliJ ou `terminal-demo.ps1` (`Arreter-Tout`). MySQL (XAMPP), PostgreSQL et RabbitMQ natifs **peuvent rester démarrés** : leurs ports ne sont pas publiés par Docker (la console RabbitMQ Docker est sur 15673). Contrôle :
    ```powershell
    Get-NetTCPConnection -State Listen -LocalPort 8089,8761,8090,15673 -ErrorAction SilentlyContinue
@@ -96,7 +102,8 @@ Toutes depuis la racine du dépôt (`C:\Users\Amine\Desktop\DamLink-Platform`).
 | Construire et démarrer | `docker compose up -d --build` |
 | État et santé | `docker compose ps` |
 | Journaux (tous / un service) | `docker compose logs -f` / `docker compose logs -f stock-service` |
-| Vérifier la pile | `powershell -ExecutionPolicy Bypass -File docker\verifier-pile.ps1` |
+| Vérifier la pile | `powershell -ExecutionPolicy Bypass -File docker\verifier-pile.ps1` (Linux : `bash docker/verifier-pile.sh`) |
+| Jouer le scénario de démo (données neuves) | `powershell -ExecutionPolicy Bypass -File docker\scenario-demo.ps1` (Linux : `bash docker/scenario-demo.sh`) |
 | Arrêter (conteneurs supprimés, **données conservées**) | `docker compose down` |
 | Redémarrer | `docker compose up -d` |
 | Redémarrer un service | `docker compose restart lab-service` |
@@ -166,7 +173,8 @@ Les ancres YAML (`x-java-service`, `x-business-env`, `x-business-deps`, `x-loggi
 | 401 avec un jeton valide | jeton demandé à un autre Keycloak (natif) ou expiré | redemander un jeton sur `localhost:8089` avec la pile Docker démarrée |
 | 503 juste après le démarrage | service pas encore inscrit dans Eureka | attendre 10 à 30 s |
 | mot de passe modifié dans `.env` refusé (MariaDB, PostgreSQL, RabbitMQ, Keycloak) | ces valeurs ne sont appliquées qu'à la **première** initialisation du volume | remettre l'ancienne valeur, ou recréer le volume concerné (`docker compose down`, `docker volume rm damlink_<volume>`, `up -d`) : ses données sont perdues |
-| `exited (137)` dans `docker compose ps` | mémoire insuffisante (limite du conteneur ou de WSL) | `docker stats` ; augmenter la mémoire de WSL (8 Go conseillés) |
+| `exited (137)` dans `docker compose ps` | mémoire insuffisante (limite du conteneur ou de la machine virtuelle de Docker) | `docker stats` ; augmenter la mémoire dans Settings → Resources (Docker VMM) ou `.wslconfig` (WSL 2), 8 Go au moins |
+| Les conteneurs restent en `Created`, même `docker run --rm hello-world` ne rend pas la main ; journal de Docker Desktop (`%LOCALAPPDATA%\Docker\log\host\com.docker.backend.exe.log`) : « starting grpcfuse fileserver: listening on vsock:4099 … réseau inactif » | composants Hyper-V de Windows absents (`vmcompute.exe` et le pilote `hvsocket`). La construction des images marche quand même, car BuildKit n’utilise pas ce socket | redémarrer Windows, relancer Docker Desktop, puis vérifier `docker run --rm hello-world`. Sur le poste d'Amin, le redémarrage n'a **pas** suffi : `vmcompute` et `hvsocket` restent absents. Il faut réparer Hyper-V (droits d'administrateur) ou tester dans Codespaces (§9) |
 | realm modifié dans `damlink-realm.json` sans effet | l'import est ignoré si le realm existe déjà | `docker compose down`, `docker volume rm damlink_keycloak-data`, `docker compose up -d` |
 
 ## 7. Docker Hub et KillerCoda (atelier, partie II)
@@ -193,3 +201,63 @@ Sur une autre machine (KillerCoda par exemple) : cloner le dépôt (il faut `con
 | « dans un conteneur, localhost = le conteneur » | profil `docker` dans `config-repo` (§5.3) |
 | Keycloak, Eureka, Config Server, Gateway, MySQL dans Compose | idem, plus RabbitMQ, PostgreSQL et 6 services métier |
 | ordre de vérification : conteneurs UP → Eureka → Gateway → Keycloak | `docker\verifier-pile.ps1` suit cet ordre |
+
+## 9. Tester dans GitHub Codespaces
+
+Sur le poste d'Amin, Docker construit les images mais ne peut pas démarrer de conteneur (§3). La pile s'exécute donc dans un **codespace** : une machine virtuelle Linux hébergée par GitHub, avec Docker. Elle est décrite par `.devcontainer/devcontainer.json` :
+- image Ubuntu 24.04 avec Docker dans le codespace (`docker-in-docker`) ;
+- machine de **4 cœurs et 16 Go** au moins (`hostRequirements`) ;
+- `jq` installé, puis `.env` **neuf** créé par `docker/init-env.sh`, avec des secrets aléatoires. `.env` reste dans le codespace : il est ignoré par git et n'est jamais commité.
+
+Les ports publiés par Compose (`127.0.0.1` dans le codespace) restent privés : seul le propriétaire du codespace peut les ouvrir dans son navigateur. Les scripts, eux, appellent `localhost` depuis le terminal du codespace.
+
+### 9.1 Créer le codespace
+Sur GitHub, dépôt `DamLink` :
+1. choisir la branche `feature/docker` ;
+2. **Code** → onglet **Codespaces** → **…** → **New with options** ;
+3. Machine type **4-core** (16 Go), puis **Create codespace**.
+
+Avec GitHub CLI, l'équivalent est :
+```bash
+gh codespace create --repo amin-zomita/DamLink --branch feature/docker --machine standardLinux32gb
+```
+(`gh codespace create` sans `--machine` propose la liste des machines disponibles.)
+
+L'installation (`postCreateCommand`) prend 1 à 2 minutes. À la fin, le terminal affiche « Valeurs generees : … » : `.env` est prêt.
+
+### 9.2 Construire, démarrer, vérifier
+Dans le terminal du codespace, à la racine du dépôt, dans cet ordre :
+```bash
+docker version && docker compose version     # Docker répond
+docker compose up -d --build                 # 1er build : 5 à 10 min (images + dépendances Maven)
+docker compose ps                            # attendre que les 13 conteneurs soient "healthy"
+bash docker/verifier-pile.sh                 # 1. conteneurs, 2. Eureka, 3. sécurité, 4. RabbitMQ
+bash docker/scenario-demo.sh                 # scénario DEMO-FINALE complet (données neuves : le lancer avant toute autre écriture)
+bash docker/verifier-pile.sh --persistance --rapport docs/verification/integration/D-persistance.txt
+```
+- Chaque script affiche une ligne `OK` ou `KO` par contrôle et termine par `== Resultat : n/n controles OK`. Le code de sortie est le nombre d'échecs.
+- Les preuves s'écrivent dans `docs/verification/integration/` : `D-verification.txt`, `D-scenario.txt` et `D-persistance.txt`. Elles ne contiennent ni jeton ni secret.
+- `scenario-demo.sh` attend un stock O_NEG initial de 11 unités. Pour le rejouer, il faut repartir de données neuves avec `docker compose down -v`, ce qui **efface les volumes du codespace** (pas ceux du poste).
+- En cas de `KO` : `docker compose logs <service>`, puis le tableau du §6.
+
+### 9.3 Récupérer les preuves
+Deux possibilités, au choix d'Amin :
+- les commiter depuis le codespace sur `feature/docker` :
+  ```bash
+  git add docs/verification/integration/D-verification.txt docs/verification/integration/D-scenario.txt docs/verification/integration/D-persistance.txt
+  git commit -m "test(docker): preuves d'exécution de la pile dans GitHub Codespaces (lot D)"
+  git push
+  ```
+- ou les télécharger : clic droit sur chaque fichier dans l'explorateur du codespace, puis **Download**.
+
+Ne jamais commiter `.env`. `git status` ne doit pas le lister, puisqu'il est ignoré.
+
+### 9.4 Arrêter le codespace après usage
+Un codespace allumé consomme le quota d'heures gratuites, que les 4 cœurs épuisent deux fois plus vite.
+```bash
+docker compose down                       # arrêt propre des conteneurs (H2 compris), volumes conservés
+```
+Ensuite :
+- **Arrêter** le codespace : sur github.com/codespaces, **…** → **Stop codespace**, ou `gh codespace stop` depuis le poste. Le stockage reste facturé tant qu'il existe.
+- **Supprimer** le codespace une fois les preuves récupérées : **…** → **Delete**, ou `gh codespace delete`. Le `.env` et les volumes du codespace disparaissent avec lui.
+- Par défaut, GitHub arrête un codespace inactif après 30 minutes. Ce n'est qu'un filet de sécurité : l'arrêter soi-même.

@@ -3,46 +3,22 @@
 #  Usage, a la racine du depot, pile demarree (docker compose up -d --build) :
 #    powershell -ExecutionPolicy Bypass -File docker\verifier-pile.ps1
 #    powershell -ExecutionPolicy Bypass -File docker\verifier-pile.ps1 -Persistance
-#  Controles :
+#  Controles (ordre de l'atelier : conteneurs, Eureka, Gateway, Keycloak) :
 #    1. conteneurs : tous "running" et "healthy" ;
 #    2. Eureka : les 8 applications UP ;
 #    3. securite via la Gateway (matrice du lot B6) : 401 sans jeton, 403 mauvais
-#       role, 200 bon role, pour chaque service ;
+#       role, 200 bon role, pour chaque service, avec des jetons Keycloak reels ;
 #    4. RabbitMQ : 10 files avec consommateur, DLQ vides ;
 #    5. (-Persistance) donnees conservees apres "docker compose down" puis "up"
 #       (H2 de MS2, MariaDB de MS4, PostgreSQL de MS7, realm Keycloak).
-#  Reutilise Auth et Code de docs\demo\terminal-demo.ps1. Jetons et secrets
-#  restent en memoire : rien de sensible n'est affiche ni ecrit.
-#  Preuve ecrite dans docs\verification\integration\D-verification.txt (ou -Rapport).
+#  Preuve : docs\verification\integration\D-verification.txt (ou -Rapport).
 # =============================================================================
 param(
     [switch]$Persistance,
     [string]$Rapport = 'docs\verification\integration\D-verification.txt'
 )
 $ErrorActionPreference = 'Stop'
-$racine = Split-Path -Parent $PSScriptRoot
-Set-Location $racine
-. (Join-Path $racine 'docs\demo\terminal-demo.ps1') | Out-Null
-
-# --- Secrets lus dans .env, en memoire ----------------------------------------
-$script:Env = @{}
-foreach ($l in Get-Content (Join-Path $racine '.env')) {
-    if ($l -match '^([A-Z_]+)=(.*)$') { $script:Env[$Matches[1]] = $Matches[2] }
-}
-# Remplace la lecture de keycloak\secrets.local.txt du terminal de demo :
-# le Keycloak Docker utilise le secret de .env.
-function Get-SecretClient { $script:Env['DAMLINK_POSTMAN_CLIENT_SECRET'] }
-
-$script:Lignes = New-Object System.Collections.Generic.List[string]
-$script:Echecs = 0
-function Noter([string]$Texte, [string]$Couleur = 'Gray') {
-    $script:Lignes.Add($Texte); Write-Host $Texte -ForegroundColor $Couleur
-}
-function Verifier([string]$Libelle, [bool]$Ok, [string]$Detail = '') {
-    if (-not $Ok) { $script:Echecs++ }
-    $etat = if ($Ok) { 'OK ' } else { 'KO ' }
-    Noter ("{0} {1}{2}" -f $etat, $Libelle, $(if ($Detail) { " ($Detail)" } else { '' })) $(if ($Ok) { 'Green' } else { 'Red' })
-}
+. (Join-Path $PSScriptRoot 'commun-docker.ps1')
 
 $attendus = 'mariadb','postgres','rabbitmq','keycloak','eureka-server','config-server','gateway-service',
             'donor-service','collection-service','lab-service','stock-service','transfusion-service','geo-service'
@@ -68,6 +44,7 @@ function Attendre-Pile([int]$Secondes = 600) {
 
 function Attendre-Eureka([int]$Secondes = 120) {
     $debut = Get-Date
+    $up = @()
     while (((Get-Date) - $debut).TotalSeconds -lt $Secondes) {
         try {
             $e = Invoke-RestMethod 'http://localhost:8761/eureka/apps' -Headers @{ Accept = 'application/json' }
@@ -79,10 +56,7 @@ function Attendre-Eureka([int]$Secondes = 120) {
     return $up
 }
 
-Noter "DamLink - verification de la pile Docker - $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
-Noter "Branche : $(git rev-parse --abbrev-ref HEAD) ; commit : $(git rev-parse --short HEAD)"
-Noter "Docker : $((& docker version --format '{{.Server.Version}}') 2>$null) ; Compose : $((& docker compose version --short) 2>$null)"
-Noter ''
+Noter-Entete 'verification de la pile Docker'
 
 # --- 1. Conteneurs --------------------------------------------------------------
 Noter '== 1. Conteneurs (docker compose ps)'
@@ -100,7 +74,7 @@ foreach ($a in $apps) { Verifier "Eureka : $a UP" ($up -contains $a) }
 Noter ''
 
 # --- 3. Securite via la Gateway (matrice B6) --------------------------------------
-Noter '== 3. Securite via la Gateway http://localhost:8090/api/v1 (sans jeton / mauvais role / bon role)'
+Noter '== 3. Securite via la Gateway (sans jeton / mauvais role / bon role), jetons du Keycloak Docker'
 $matrice = @(
     @('MS1', '/donors/me',                 'hospital1', 'donor1'),
     @('MS1', '/donors?size=5',             'donor1',    'agent1'),
@@ -130,8 +104,7 @@ Noter ''
 
 # --- 4. RabbitMQ ----------------------------------------------------------------
 Noter '== 4. RabbitMQ (console http://localhost:15673, identifiants de .env)'
-$auth = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$($script:Env['RABBITMQ_USER']):$($script:Env['RABBITMQ_PASSWORD'])"))
-$files = @((Invoke-RestMethod 'http://localhost:15673/api/queues/%2F' -Headers @{ Authorization = $auth }) | Where-Object { $_.name -match '^(donor|lab|stock|geo)-service\.' })
+$files = Get-FilesRabbit
 $principales = @($files | Where-Object { $_.name -notlike '*.dlq' })
 $dlq = @($files | Where-Object { $_.name -like '*.dlq' })
 foreach ($f in $principales | Sort-Object name) { Noter ("    {0,-45} messages={1} consommateurs={2}" -f $f.name, $f.messages, $f.consumers) }
@@ -148,8 +121,16 @@ if ($Persistance) {
     Verifier "MS2 (H2) : site '$nomSite' cree" ($global:C -eq 201) "recu $global:C"
     Code GET '/units?size=1' stock1 -Bref | Out-Null; $unitesAvant = $global:R.totalElements
     Code GET '/geo/alerts?size=1' stock1 -Bref | Out-Null; $alertesAvant = $global:R.totalElements
-    Noter "    avant : unites MS4 = $unitesAvant ; alertes MS7 = $alertesAvant"
+    Code GET '/donors?size=1' agent1 -Bref | Out-Null; $donneursAvant = $global:R.totalElements
+    Noter "    avant : unites MS4 = $unitesAvant ; alertes MS7 = $alertesAvant ; donneurs MS1 = $donneursAvant"
 
+    # stop d'abord (SIGTERM, arret propre) pour lire les journaux avant que down supprime les conteneurs.
+    & docker compose stop 2>&1 | Out-Null
+    Verifier 'docker compose stop' ($LASTEXITCODE -eq 0)
+    foreach ($h2 in 'donor-service','collection-service','lab-service') {
+        $propre = @(& docker compose logs --no-log-prefix --tail 40 $h2 2>&1 | Select-String 'Graceful shutdown complete').Count -ge 1
+        Verifier "$h2 (H2) : 'Graceful shutdown complete' dans le journal" $propre
+    }
     & docker compose down 2>&1 | Out-Null
     Verifier 'docker compose down (volumes conserves)' ($LASTEXITCODE -eq 0)
     $script:Jetons = @{}
@@ -170,11 +151,10 @@ if ($Persistance) {
     Verifier 'MS4 (MariaDB, volume mariadb-data) : meme nombre d''unites, sans doublon du jeu de demo' ($global:R.totalElements -eq $unitesAvant) "apres : $($global:R.totalElements)"
     Code GET '/geo/alerts?size=1' stock1 -Bref | Out-Null
     Verifier 'MS7 (PostgreSQL, volume postgres-data) : alertes conservees' ($global:R.totalElements -eq $alertesAvant) "apres : $($global:R.totalElements)"
+    Code GET '/donors?size=1' agent1 -Bref | Out-Null
+    Verifier 'MS1 (H2, volume donor-data) : donneurs conserves' ($global:R.totalElements -eq $donneursAvant) "apres : $($global:R.totalElements)"
     Noter ''
 }
 
-Noter ("== Resultat : {0}" -f $(if ($script:Echecs -eq 0) { 'TOUT OK' } else { "$script:Echecs controle(s) en echec" }))
-$chemin = Join-Path $racine $Rapport
-[System.IO.File]::WriteAllLines($chemin, $script:Lignes, (New-Object System.Text.UTF8Encoding $false))
-Write-Host "Preuve ecrite : $Rapport"
+Ecrire-Preuve $Rapport
 exit $script:Echecs

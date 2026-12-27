@@ -14,11 +14,17 @@ WORKDIR /build
 COPY pom.xml .
 COPY src ./src
 # Le cache ~/.m2 est partage entre les builds (BuildKit) : les dependances ne
-# sont telechargees qu'une fois. Les tests sont lances hors Docker
+# sont telechargees qu'une fois. sharing=locked : un seul build Maven a la fois
+# dans ce cache (pas d'ecriture concurrente quand Compose construit les 10
+# images en parallele). Jusqu'a 3 essais si le reseau coupe un telechargement :
+# ce qui est deja recu reste en cache. Les tests sont lances hors Docker
 # (mvnw clean test), comme le demande la regle de validation des lots :
 # maven.test.skip evite meme de les compiler ici.
-RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -q -Dmaven.test.skip=true package \
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    for essai in 1 2 3; do \
+      mvn -B -q -Dmaven.test.skip=true package && break; \
+      echo "Echec de mvn package (essai $essai), nouvel essai"; sleep 5; \
+    done \
  && cp target/*.jar /build/app.jar
 
 # ---- Etape 2 : image d'execution (JRE 17 seul) ------------------------------

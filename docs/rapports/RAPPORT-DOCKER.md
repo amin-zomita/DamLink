@@ -211,7 +211,39 @@ MySQL (3306), PostgreSQL (5432) et RabbitMQ (5672) ne sont **pas** publiés : le
 Identique au 21/12 : le lot D ne change rien au lancement natif. Preuve : [D-tests.txt](../verification/integration/D-tests.txt).
 
 ### 7.3 Tests de la pile Docker
-<!-- RESULTATS-DOCKER -->
+
+**Sur le poste d'Amin (26 et 27/12) : construction réussie, exécution impossible.**
+- **Environnement** :
+  - Docker Desktop 29.10.2, Compose v5.8.1 ;
+  - backend **Docker VMM** : WSL 2 ne démarre pas sur ce PC ;
+  - 10 Go de mémoire, 6 processeurs.
+- **Construction** : `docker compose build` produit les 9 images DamLink en 176 s.
+
+  | Image | Taille |
+  |---|---|
+  | config-server, gateway-service, eureka-server | 370 à 376 Mo |
+  | services métier | 439 à 446 Mo |
+
+  Le premier essai a échoué : une coupure réseau a interrompu le téléchargement d'une dépendance Maven (`reactor-core`). Correction dans les 10 `Dockerfile` :
+  - jusqu'à 3 essais de `mvn package` ;
+  - cache Maven en `sharing=locked`, pour qu'il n'y ait pas d'écriture concurrente entre les constructions parallèles.
+- **Exécution** : aucun conteneur ne démarre. Les 13 conteneurs restent en `Created`, et même `docker run --rm hello-world` ne rend pas la main.
+  - Journal de Docker Desktop : « starting grpcfuse fileserver: listening on vsock:4099: Une opération de socket a rencontré un réseau inactif ».
+  - Cause : `vmcompute.exe` (Hyper-V Host Compute Service) et le pilote `hvsocket` sont absents de Windows, alors que les fonctions Hyper-V apparaissent activées.
+  - Plusieurs redémarrages de Windows n'y ont rien changé.
+  - La construction fonctionne quand même, car BuildKit n'utilise pas ce socket.
+
+**Décision (27/12) : l'exécution se teste dans GitHub Codespaces.**
+- Environnement : Linux, Docker préinstallé, 4 cœurs, 16 Go, décrit par `.devcontainer/devcontainer.json`.
+- Les scripts Linux équivalents aux scripts PowerShell suivent la même logique et produisent les mêmes preuves : `docker/init-env.sh`, `docker/verifier-pile.sh [--persistance]`, `docker/scenario-demo.sh`.
+- Avant le commit, ils ont été validés hors Docker : shellcheck sans avertissement, et fonctions testées contre une fausse Gateway.
+- Mode d'emploi : [docker/README.md §9](../../docker/README.md).
+- Résultats attendus dans `docs/verification/integration/` :
+  - `D-verification.txt` : conteneurs, Eureka, matrice de sécurité, RabbitMQ ;
+  - `D-scenario.txt` : scénario DEMO-FINALE complet ;
+  - `D-persistance.txt` : arrêt propre des services H2 et données conservées après `docker compose down` puis `up`.
+
+<!-- RESULTATS-DOCKER : compléter avec les résultats du codespace -->
 
 ### 7.4 Revue de l'agent auditor
 Revue statique indépendante du 26/12 (agent auditor, lecture seule, sources de Spring Boot 3.5.6 et Spring Cloud consultées) : **aucun constat bloquant ni majeur**, les 5 contraintes d'Amin respectées. Vérifié notamment : aucun `JwtDecoder` personnalisé (le couple `issuer-uri` + `jwk-set-uri` valide bien `iss`), aucun `localhost` utile restant dans `src/main` hors propriétés redirigées, Feign par noms Eureka, files et DLQ déclarées par les services, `/actuator/health` public partout, priorité des variables d'environnement sur le Config Server, `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE` lié correctement.

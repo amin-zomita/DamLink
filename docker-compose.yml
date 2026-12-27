@@ -1,7 +1,7 @@
 # =============================================================================
 #  DamLink : toute la pile dans Docker (lot D)
 #
-#  Prerequis : Docker Desktop (backend WSL 2), puis a la racine du depot :
+#  Prerequis : Docker Desktop (backend WSL 2 ou Docker VMM), puis a la racine du depot :
 #    powershell -ExecutionPolicy Bypass -File docker\init-env.ps1   # cree .env (une fois)
 #    docker compose up -d --build                                    # construit et demarre
 #    docker compose ps                                               # etat et sante

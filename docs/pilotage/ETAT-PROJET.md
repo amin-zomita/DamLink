@@ -9,7 +9,7 @@
 
 ## Où on en est
 
-**Lot D (26/12) : dockerisation complète, en cours.** Dockerfiles des 10 projets, `docker-compose.yml` (13 conteneurs), profil `docker` dans `config-repo`, realm Keycloak importé sans secret, `.env` ignoré. Validation statique faite ; non-régression Maven relancée ; construction et tests de la pile après l'installation de Docker Desktop par Amin. Guide : [docker/README.md](../../docker/README.md) ; rapport : [RAPPORT-DOCKER.md](../rapports/RAPPORT-DOCKER.md).
+**Lot D (26/12) : dockerisation complète, en cours.** Dockerfiles des 10 projets, `docker-compose.yml` (13 conteneurs), profil `docker` dans `config-repo`, realm Keycloak importé sans secret, `.env` ignoré. Validation statique faite ; non-régression Maven relancée ; images construites sur le poste ; exécution impossible sur ce poste (Hyper-V incomplet), tests d'exécution dans GitHub Codespaces (voir « Prochaine étape »). Guide : [docker/README.md](../../docker/README.md) ; rapport : [RAPPORT-DOCKER.md](../rapports/RAPPORT-DOCKER.md).
 
 **Tous les lots sont terminés** (A à G2) : 921 tests verts, scénario final OK, version `v1.0` publiée, 8 UP vérifié le 21/12. Restent la release v1.0.1 et les actions manuelles d'Amin (« Prochaine étape »).
 
@@ -127,7 +127,7 @@ Limites connues :
 
 ## Prochaine étape
 
-**Lot D** : Amin installe Docker Desktop (WSL 2), redémarre, puis relance la session (`claude --continue`). Le supervisor construit les images, démarre la pile depuis un état propre, lance `docker\verifier-pile.ps1 -Persistance`, rejoue le scénario de `DEMO-FINALE.md` contre Docker, écrit `D-*.txt`, puis commit sur `feature/docker` (aucun push sans accord).
+**Lot D** (27/12) : les 9 images DamLink sont construites sur le poste (176 s, 370 à 446 Mo ; essais Maven répétés après une coupure réseau). **Docker local impossible sur ce poste** : aucun conteneur ne démarre, même `hello-world`, malgré plusieurs redémarrages de Windows. `vmcompute.exe` et le pilote `hvsocket` de Hyper-V sont absents ; Docker Desktop (backend Docker VMM) ne peut pas ouvrir son socket Hyper-V (« listening on vsock:4099 : réseau inactif »). **Décision d'Amin : les tests d'exécution se font dans GitHub Codespaces** (Linux, Docker préinstallé, 4 cœurs, 16 Go) : `.devcontainer/devcontainer.json`, scripts Linux `docker/init-env.sh`, `verifier-pile.sh --persistance` et `scenario-demo.sh`, mode d'emploi dans `docker/README.md` §9. Les tests Maven restent sur le poste (921 verts). Prochaine étape : Amin crée le codespace sur `feature/docker` et lance les trois scripts ; le lot D sera validé quand `D-verification.txt`, `D-scenario.txt` et `D-persistance.txt` seront verts.
 
 Avant le lot D :
 

@@ -77,7 +77,7 @@ Ce fichier est chargé automatiquement à chaque session. Il résume les règles
 | _template-service (vérifications uniquement) | 8099 | template-service |
 
 Stack : Java 17 (Temurin), Spring Boot **3.5.6** (jamais 4.x), Spring Cloud **2025.0.0**, Maven wrapper, un projet Maven indépendant par service, pas de pom parent.
-Poste : Windows 11, IntelliJ (Maven home = Bundled), Docker Desktop (WSL 2) depuis le lot D. Ateliers d'Amin en **lecture seule** comme référence : `%USERPROFILE%\Desktop\workshopWEB\microservices\` et `%USERPROFILE%\Desktop\atelier-docker\`.
+Poste : Windows 11, IntelliJ (Maven home = Bundled), Docker Desktop 29 (backend **Docker VMM** : WSL 2 indisponible, `vmcompute` et `hvsocket` absents). Sur ce poste, Docker **construit** les images mais **ne démarre aucun conteneur**, même après redémarrage. L'exécution de la pile se teste dans **GitHub Codespaces** (`.devcontainer/`, `docker/README.md` §9). Les tests Maven restent sur le poste. Ateliers d'Amin en **lecture seule** comme référence : `%USERPROFILE%\Desktop\workshopWEB\microservices\` et `%USERPROFILE%\Desktop\atelier-docker\`.
 
 ## Docker (lot D)
 Deux modes d'exécution, **jamais en même temps** (mêmes ports hôte 8089, 8761, 8090) : **natif** (IntelliJ, `java -jar`, `docs\demo\terminal-demo.ps1`, inchangé) ou **Docker** (`docker-compose.yml`). Guide complet : `docker/README.md`.
@@ -88,6 +88,7 @@ Deux modes d'exécution, **jamais en même temps** (mêmes ports hôte 8089, 876
 - Jetons : `iss` = `http://localhost:8089/realms/damlink` comme en natif (`KC_HOSTNAME`) ; clés par `jwk-set-uri` interne `http://keycloak:8080/...`.
 - Commandes : `docker compose up -d --build` · `docker compose ps` · `docker compose logs -f <service>` · `docker compose down` (données conservées) · `docker compose down -v` (**efface toutes les données Docker** : accord d'Amin requis) · vérification : `docker\verifier-pile.ps1 [-Persistance]`.
 - Workflow : modifier le code → `mvnw clean test` du projet → `docker compose up -d --build <service>` → `docker\verifier-pile.ps1`. Ne jamais arrêter un conteneur H2 (MS1, MS2, MS3) par `docker kill` : `docker compose stop` ou `down` (arrêt propre par SIGTERM).
+- Scripts : Windows `docker\*.ps1`, Linux/Codespaces `docker/*.sh` (même logique) : `init-env`, `verifier-pile` (`-Persistance` · `--persistance`), `scenario-demo` (données neuves). Les preuves vont dans `docs/verification/integration/D-*.txt`.
 - Changer le realm Docker : export du Keycloak natif arrêté (`kc.bat --profile=dev export`) **hors du dépôt**, puis `docker/keycloak/sanitize-realm.py` ; l'export brut contient des secrets.
 
 ## Règles à respecter dans chaque session

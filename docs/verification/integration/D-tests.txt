@@ -18,3 +18,6 @@ Commande, dans chaque projet : .\mvnw.cmd -B clean test (Java 17.0.18 Temurin, a
 Total : 921 tests, 0 echec, 0 erreur (identique au 21/12 : Eureka 1, Config 2, Gateway 43, modele 24, MS1 188, MS2 137, MS3 110, MS4 247, MS5 82, MS7 87).
 Non-regression MS4 (247) et MS7 (87) : verte.
 Aucun fichier Java, pom.xml ni application*.properties modifie par le lot D (git diff).
+
+Relance du 27/12/2026 (apres ajout des scripts Linux, du devcontainer et des essais Maven dans les Dockerfile) : memes resultats, 921 tests, 0 echec, 0 erreur
+(Eureka 1, Config 2, Gateway 43, modele 24, MS1 188, MS2 137, MS3 110, MS4 247, MS5 82, MS7 87).

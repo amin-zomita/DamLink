@@ -9,3 +9,4 @@ Dockerfile text eol=lf
 docker-compose.yml text eol=lf
 .env.example text eol=lf
 docker/** text eol=lf
+.devcontainer/** text eol=lf

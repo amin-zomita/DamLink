@@ -1,0 +1,326 @@
+# =============================================================================
+#  DamLink : toute la pile dans Docker (lot D)
+#
+#  Prerequis : Docker Desktop (backend WSL 2 ou Docker VMM), puis a la racine du depot :
+#    powershell -ExecutionPolicy Bypass -File docker\init-env.ps1   # cree .env (une fois)
+#    docker compose up -d --build                                    # construit et demarre
+#    docker compose ps                                               # etat et sante
+#  Arreter AVANT les services natifs qui utilisent les memes ports hote
+#  (Keycloak 8089, Eureka 8761, Gateway 8090) : voir docker/README.md.
+#
+#  Regles suivies (atelier Docker + guide DamLink) :
+#  - un conteneur par composant, un Dockerfile par projet Maven ;
+#  - entre conteneurs, on s'appelle par le NOM DE SERVICE, jamais localhost ;
+#  - seuls la Gateway (8090), Eureka (8761), Keycloak (8089) et la console
+#    RabbitMQ (15673) sont publies sur l'hote, et seulement sur 127.0.0.1 ;
+#  - aucun secret ici : les ${...} viennent du fichier .env (ignore par git) ;
+#  - ordre de demarrage par etats de sante (depends_on + healthcheck).
+# =============================================================================
+name: damlink
+
+# ---- Blocs communs (ancres YAML) : evitent de repeter la meme configuration --
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-java-service: &java-service
+  restart: on-failure:3
+  logging: *logging
+  # Laisse a Spring le temps d'un arret propre (indispensable pour les bases H2).
+  stop_grace_period: 40s
+  deploy:
+    resources:
+      limits:
+        memory: 768m
+  networks: [damlink-net]
+
+# Variables communes aux services metier (MS1 a MS7 et modele).
+x-business-env: &business-env
+  # dev : donnees de demonstration (DataInitializer), comme en natif ;
+  # docker : adressage Docker lu dans config-repo/*-docker.properties.
+  SPRING_PROFILES_ACTIVE: dev,docker
+  # Le Config Server est joint par son nom de service.
+  SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+  SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-damlink}
+  SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD manquant, lancer docker/init-env.ps1}
+  TZ: Africa/Tunis
+
+x-business-deps: &business-deps
+  config-server:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+
+services:
+  # ===========================================================================
+  #  Infrastructure technique (images officielles)
+  # ===========================================================================
+  mariadb:
+    # MariaDB, comme XAMPP sur le poste ; branche LTS 10.11.
+    image: mariadb:10.11
+    restart: on-failure:3
+    logging: *logging
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD manquant, lancer docker/init-env.ps1}
+      MARIADB_USER: damlink
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant, lancer docker/init-env.ps1}
+      TZ: Africa/Tunis
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - ./docker/mariadb/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [damlink-data]
+
+  postgres:
+    # PostgreSQL 17 (comme le poste) ; cube et earthdistance font partie de
+    # l'image officielle et sont crees par MS7 au demarrage (geo-indexes.sql).
+    image: postgres:17-alpine
+    restart: on-failure:3
+    logging: *logging
+    environment:
+      POSTGRES_DB: damlink_geo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant, lancer docker/init-env.ps1}
+      TZ: Africa/Tunis
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d damlink_geo"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [damlink-data]
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    # Nom d'hote fixe : RabbitMQ range ses donnees sous rabbit@<hote>.
+    hostname: rabbitmq
+    restart: on-failure:3
+    logging: *logging
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-damlink}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD manquant, lancer docker/init-env.ps1}
+    ports:
+      # Console d'administration ; 15673 pour ne pas heurter le RabbitMQ natif (15672).
+      - "127.0.0.1:15673:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks: [damlink-net]
+
+  keycloak:
+    # Meme version que le poste ; mode dev (base H2 interne, dans un volume).
+    image: quay.io/keycloak/keycloak:26.8.2
+    # --import-realm : importe docker/keycloak/damlink-realm.json au premier
+    # demarrage (ignore ensuite : le realm existe deja dans le volume).
+    command: ["start-dev", "--http-port=8080", "--import-realm"]
+    restart: on-failure:3
+    logging: *logging
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD manquant, lancer docker/init-env.ps1}
+      # URL publique : le claim "iss" des jetons vaut http://localhost:8089/realms/damlink,
+      # exactement comme avec le Keycloak natif (issuer-uri des services inchange).
+      KC_HOSTNAME: http://localhost:8089
+      # Les conteneurs joignent Keycloak par http://keycloak:8080 (cles publiques).
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Valeurs injectees dans damlink-realm.json a l'import (placeholders ${...}).
+      DAMLINK_DEMO_PASSWORD: ${DAMLINK_DEMO_PASSWORD:?DAMLINK_DEMO_PASSWORD manquant, lancer docker/init-env.ps1}
+      DAMLINK_POSTMAN_CLIENT_SECRET: ${DAMLINK_POSTMAN_CLIENT_SECRET:?DAMLINK_POSTMAN_CLIENT_SECRET manquant, lancer docker/init-env.ps1}
+      DAMLINK_GATEWAY_CLIENT_SECRET: ${DAMLINK_GATEWAY_CLIENT_SECRET:?DAMLINK_GATEWAY_CLIENT_SECRET manquant, lancer docker/init-env.ps1}
+    ports:
+      - "127.0.0.1:8089:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./docker/keycloak/damlink-realm.json:/opt/keycloak/data/import/damlink-realm.json:ro
+    healthcheck:
+      # L'image Keycloak n'a ni curl ni wget : requete HTTP brute via bash.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+    networks: [damlink-net]
+
+  # ===========================================================================
+  #  Infrastructure Spring Cloud (images construites depuis le depot)
+  # ===========================================================================
+  eureka-server:
+    <<: *java-service
+    build: ./infrastructure/eureka-server
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/eureka-server:${DAMLINK_TAG:-1.0}
+    environment:
+      TZ: Africa/Tunis
+    ports:
+      - "127.0.0.1:8761:8761"
+
+  config-server:
+    <<: *java-service
+    build: ./infrastructure/config-server
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/config-server:${DAMLINK_TAG:-1.0}
+    environment:
+      # config-repo/ du depot, monte en lecture seule (modifiable sans reconstruire).
+      DAMLINK_CONFIG_REPO: file:/config-repo/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: config-server
+      TZ: Africa/Tunis
+    volumes:
+      - ./config-repo:/config-repo:ro
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+
+  gateway-service:
+    <<: *java-service
+    build: ./infrastructure/gateway-service
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/gateway-service:${DAMLINK_TAG:-1.0}
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: gateway-service
+      # Meme principe que config-repo/application-docker.properties : iss
+      # verifie contre localhost:8089, cles lues par le reseau interne.
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/damlink/protocol/openid-connect/certs
+      TZ: Africa/Tunis
+    ports:
+      # Seul point d'entree de l'API : http://localhost:8090/api/v1/...
+      - "127.0.0.1:8090:8090"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  # ===========================================================================
+  #  Services metier (aucun port publie : on passe par la Gateway)
+  # ===========================================================================
+  donor-service:
+    <<: *java-service
+    build: ./services/donor-service
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/donor-service:${DAMLINK_TAG:-1.0}
+    environment:
+      <<: *business-env
+    volumes:
+      - donor-data:/app/data
+    depends_on:
+      <<: *business-deps
+
+  collection-service:
+    <<: *java-service
+    build: ./services/collection-service
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/collection-service:${DAMLINK_TAG:-1.0}
+    environment:
+      <<: *business-env
+    volumes:
+      - collection-data:/app/data
+    depends_on:
+      <<: *business-deps
+
+  lab-service:
+    <<: *java-service
+    build: ./services/lab-service
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/lab-service:${DAMLINK_TAG:-1.0}
+    environment:
+      <<: *business-env
+    volumes:
+      - lab-data:/app/data
+    depends_on:
+      <<: *business-deps
+
+  stock-service:
+    <<: *java-service
+    build: ./services/stock-service
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/stock-service:${DAMLINK_TAG:-1.0}
+    environment:
+      <<: *business-env
+      SPRING_DATASOURCE_USERNAME: damlink
+      SPRING_DATASOURCE_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant, lancer docker/init-env.ps1}
+    depends_on:
+      <<: *business-deps
+      mariadb:
+        condition: service_healthy
+    networks: [damlink-net, damlink-data]
+
+  transfusion-service:
+    <<: *java-service
+    build: ./services/transfusion-service
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/transfusion-service:${DAMLINK_TAG:-1.0}
+    environment:
+      <<: *business-env
+      SPRING_DATASOURCE_USERNAME: damlink
+      SPRING_DATASOURCE_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD manquant, lancer docker/init-env.ps1}
+    depends_on:
+      <<: *business-deps
+      mariadb:
+        condition: service_healthy
+      # Ordre documente dans DEMO-FINALE.md : MS4 demarre, puis MS5.
+      stock-service:
+        condition: service_healthy
+    networks: [damlink-net, damlink-data]
+
+  geo-service:
+    <<: *java-service
+    build: ./services/geo-service
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/geo-service:${DAMLINK_TAG:-1.0}
+    environment:
+      <<: *business-env
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant, lancer docker/init-env.ps1}
+    depends_on:
+      <<: *business-deps
+      postgres:
+        condition: service_healthy
+    networks: [damlink-net, damlink-data]
+
+  # Modele de service : verifications seulement, demarre a la demande
+  # (docker compose --profile template up -d template-service).
+  template-service:
+    <<: *java-service
+    profiles: [template]
+    build: ./services/_template-service
+    image: ${DOCKERHUB_NAMESPACE:-damlink}/template-service:${DAMLINK_TAG:-1.0}
+    environment:
+      <<: *business-env
+    volumes:
+      - template-data:/app/data
+    depends_on:
+      <<: *business-deps
+
+# ---- Reseaux -------------------------------------------------------------------
+networks:
+  # Reseau applicatif : Gateway, annuaire, configuration, Keycloak, RabbitMQ, services.
+  damlink-net:
+    name: damlink-net
+  # Reseau des bases : interne (aucune sortie), joint seulement par MS4, MS5 et MS7.
+  damlink-data:
+    name: damlink-data
+    internal: true
+
+# ---- Volumes nommes : les donnees survivent a "docker compose down" -------------
+#  (elles ne disparaissent qu'avec "docker compose down -v").
+volumes:
+  mariadb-data:
+  postgres-data:
+  rabbitmq-data:
+  keycloak-data:
+  donor-data:
+  collection-data:
+  lab-data:
+  template-data:

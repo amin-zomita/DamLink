@@ -1,0 +1,25 @@
+// DamLink (lot D) : environnement GitHub Codespaces pour tester la pile Docker
+// (le poste d'Amin ne peut pas executer de conteneurs). Linux + Docker dans le
+// codespace (Docker-in-Docker). Mode d'emploi : docker/README.md, section
+// "Tester dans GitHub Codespaces". Les tests Maven restent sur le poste.
+{
+  "name": "DamLink - pile Docker",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  // 13 conteneurs (9 JVM, Keycloak, MariaDB, PostgreSQL, RabbitMQ) : 4 coeurs / 16 Go.
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "16gb"
+  },
+  // jq pour les scripts de verification ; .env neuf, secrets aleatoires (jamais commite).
+  "postCreateCommand": "sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends jq && bash docker/init-env.sh",
+  "forwardPorts": [8090, 8761, 8089, 15673],
+  "portsAttributes": {
+    "8090": { "label": "Gateway", "onAutoForward": "silent" },
+    "8761": { "label": "Eureka", "onAutoForward": "silent" },
+    "8089": { "label": "Keycloak", "onAutoForward": "silent" },
+    "15673": { "label": "Console RabbitMQ", "onAutoForward": "silent" }
+  }
+}
